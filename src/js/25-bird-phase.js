@@ -695,6 +695,29 @@
     return f;
   }
   function applyBirdDraft(){
+    /* beta.45: the one validation gate, here at the apply
+       entrance. A breed draft aimed at the specialized seeds of
+       a type the player holds none of must not take: the modal's
+       disabled segment only guards the moment of the pick, so a
+       特化型 choice made on a stocked type could be carried
+       across a type switch, and nothing downstream ever
+       re-checked — the job then bred specialized seeds of a
+       type never crafted, out of nothing. Only a combination
+       this apply would newly establish is checked, measured
+       against the live job exactly as birdDraftChanges measures
+       it, so a job already running is never disturbed by an
+       unrelated re-confirm. Holding the stock is enough; no
+       deeper consistency is demanded of the state. */
+    var fellBack = false;
+    if(birdDraft && birdDraft.job === 'breed' && birdDraft.sp){
+      var liveJob = bphase().jobs[birdModalIdx];
+      var comboNew = !liveJob || liveJob.job !== 'breed' || liveJob.type !== birdDraft.type || !liveJob.sp;
+      if(comboNew && spStockCount(birdDraft.type) <= 0){
+        birdDraft.sp = false;
+        fellBack = true;
+      }
+    }
+    if(fellBack) toast(spSeedName(birdDraft.type) + 'は持っていないから、基本型を増やす仕事にしたわ');
     var f = birdDraftChanges();
     if(!f) return false;
     var idx = birdModalIdx;
@@ -802,6 +825,18 @@
           { value:'sp', label:'特化型', disabled: spStockCount(d.type) <= 0 && !d.sp }
         ], d.sp ? 'sp' : 'base', function(v){ d.sp = (v === 'sp'); renderBirdModal(); }));
       }
+      /* beta.45: the selected type's current stocks, inside the
+         modal itself. The panel's variety list behind the modal
+         shows per-type stocks, but nothing in here did — why the
+         特化型 segment is disabled, or how close a craft sits to
+         its material, was invisible while deciding. The modal
+         rebuilds on every pick, so this line always reads the
+         live counts for the type now selected. */
+      var stockLine = document.createElement('p');
+      stockLine.className = 'note';
+      stockLine.style.marginBottom = '6px';
+      stockLine.textContent = '選択中の種：' + seedDef(d.type).name + ' 基本型 ×' + fmt(seedStockCount(d.type)) + '・特化型 ×' + fmt(spStockCount(d.type));
+      body.appendChild(stockLine);
       var info = document.createElement('p');
       info.className = 'note';
       info.style.marginBottom = '12px';
