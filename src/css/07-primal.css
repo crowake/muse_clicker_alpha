@@ -1,0 +1,54 @@
+  /* ---- Primal mastery tree （原初掌握）: fog & silhouettes ----
+     The ptree map reuses the root tree's screen classes; only the
+     world size, the mist layer and the silhouette node look are
+     its own. The fog is pure CSS: layered soft veils over the map.
+     Nodes render above it (z-index 2), so the single visible node
+     floats in the mist while everything else stays drowned. */
+  .ptree-world{width:1200px;height:1200px;}
+  .ptree-fog{position:absolute;inset:0;z-index:1;pointer-events:none;background:
+    radial-gradient(520px 380px at 28% 24%, color-mix(in srgb, var(--bg) 68%, transparent) 0%, transparent 70%),
+    radial-gradient(640px 460px at 74% 62%, color-mix(in srgb, var(--bg) 72%, transparent) 0%, transparent 72%),
+    radial-gradient(460px 340px at 55% 88%, color-mix(in srgb, var(--bg) 66%, transparent) 0%, transparent 70%),
+    linear-gradient(color-mix(in srgb, var(--bg) 30%, transparent), color-mix(in srgb, var(--bg) 30%, transparent));}
+  .ptree-fog.dense{background:
+    radial-gradient(700px 520px at 30% 30%, color-mix(in srgb, var(--bg) 88%, transparent) 0%, transparent 75%),
+    radial-gradient(760px 560px at 72% 66%, color-mix(in srgb, var(--bg) 90%, transparent) 0%, transparent 76%),
+    radial-gradient(560px 420px at 52% 90%, color-mix(in srgb, var(--bg) 86%, transparent) 0%, transparent 72%),
+    linear-gradient(color-mix(in srgb, var(--bg) 62%, transparent), color-mix(in srgb, var(--bg) 62%, transparent));}
+  .tnode.fogged .tglyph{border-style:dashed;background:var(--bg);filter:blur(1.2px) grayscale(1);opacity:.55;}
+
+  .stat-table{width:100%;border-collapse:collapse;font-size:14px;}
+  .stat-table th{text-align:left;color:var(--ink-soft);font-weight:500;padding:8px 6px;border-bottom:1px solid var(--card-line);}
+  .stat-table td{text-align:right;font-weight:700;color:var(--emerald-deep);padding:8px 6px;border-bottom:1px solid var(--card-line);font-variant-numeric:tabular-nums;}
+  .stat-table tr:last-child th,.stat-table tr:last-child td{border-bottom:none;}
+
+  .setrow{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--card-line);flex-wrap:wrap;}
+  .setrow:last-child{border-bottom:none;}
+  .setrow .sname{font-weight:700;font-size:14px;}
+  .setrow .sdesc{font-size:12px;color:var(--ink-soft);line-height:1.5;}
+  .setrow .seg{display:flex;gap:6px;}
+  .setrow .seg button,.btn{font-family:inherit;font-size:13px;font-weight:700;padding:8px 14px;border-radius:999px;border:1px solid var(--card-line);background:transparent;color:var(--ink-soft);cursor:pointer;}
+  .setrow .seg button.active{background:var(--emerald);color:#fff;border-color:var(--emerald);}
+  .btn.primary{background:var(--emerald);color:#fff;border-color:var(--emerald);}
+  .btn.danger{color:#b03a2e;border-color:#b03a2e;}
+  textarea.savebox{width:100%;min-height:92px;font-family:ui-monospace,monospace;font-size:11px;border:1px solid var(--card-line);border-radius:10px;padding:10px;background:var(--bg);color:var(--ink);resize:vertical;word-break:break-all;}
+  .btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;}
+
+  .garden-log{background:var(--card);border:1px solid var(--card-line);border-radius:14px;padding:14px 16px;}
+  .garden-log h2{font-family:"Kaisei Decol",serif;font-size:20px;margin:0 0 4px;color:var(--emerald-deep);}
+  .garden-log ul{margin:8px 0 0;padding:0;list-style:none;font-size:13.5px;line-height:1.9;color:var(--ink-soft);}
+  .garden-log li b{color:var(--emerald-deep);font-weight:700;}
+  .garden-log li.locked{opacity:.45;}
+
+  .modal-wrap{position:fixed;inset:0;background:rgba(8,25,14,.55);display:none;align-items:center;justify-content:center;z-index:120;padding:18px;}
+  .modal-wrap.open{display:flex;}
+  .modal{background:var(--card);border:1px solid var(--card-line);border-radius:18px;padding:24px;max-width:440px;width:100%;box-shadow:var(--shadow);text-align:center;}
+  .modal h3{font-family:"Kaisei Decol",serif;color:var(--emerald-deep);margin:0 0 10px;font-size:22px;}
+  .modal p{font-size:14px;line-height:1.8;color:var(--ink-soft);margin:0 0 14px;}
+  .modal p b{color:var(--emerald-deep);}
+  .modal img{width:120px;height:90px;object-fit:cover;border-radius:12px;margin-bottom:10px;}
+  #offlineModal{z-index:130;}
+  .offline-modal{text-align:left;max-height:calc(100vh - 36px);max-height:calc(100dvh - 36px);overflow-y:auto;}
+  .offline-modal h3{text-align:center;}
+  .offline-modal img{display:block;margin-left:auto;margin-right:auto;}
+  .offline-modal .offline-foot{text-align:center;margin-bottom:14px;}

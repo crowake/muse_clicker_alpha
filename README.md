@@ -1,37 +1,64 @@
 # muse_clicker_alpha — 森のミューズ クリッカー α版（開発ソース）
 
 α版アーティファクト（sen-nomiyuzu-kurituka-b）の **Git 正本**。
-現行: GAME_VERSION `3.6.6-beta.40`（アーティファクト側ソース形、画像は Resource/ の外部ファイル）。
+現行: GAME_VERSION `3.6.6-beta.40`。
+
+このリポジトリは通常の Web プロジェクトの形をしており、**トップの
+`index.html` からそのまま遊べる**（静的サーバで配信するだけ）。
 
 ## 構成
 
-- `src/` — 単一ファイル index.html を節見出しに沿って切り分けた 25 ピース
-  （html 3 + css 1 + js 21）。連結順がそのまま実行順。画像データは含まない
-  （base64 埋め込みなし。画像はすべて Resource/ を正本とし、ビルド成果物は
-  アーティファクト側配置の `assets/…` パスを文字列として参照する）。
-- `Resource/` — 画像データの正本置き場。全画像を個別ファイルで格納する
+- `index.html` — 起点。`src/css/*.css` を link、`src/js/*.js` を script で
+  読み込み、画像は `Resource/…` を相対パスで参照する。
+- `src/css/` — コンポーネント単位の CSS 8 ファイル（読み込み順＝カスケード順）。
+- `src/js/` — 機能・システム単位の JS 40 ファイル。script タグの読み込み順が
+  そのまま実行順。元は 1 本の IIFE に包まれていたため、各ファイル冒頭に
+  `"use strict";` を置き、IIFE の開閉行だけは export.py 側が保持する
+  （下記「書き出し」参照）。字下げが全体に 2 スペース残っているのは、
+  書き出しのバイト一致を優先したため。
+- `Resource/` — 画像データの正本置き場
   （muse.webp／alraune.webp／spirit.gif／bloom.gif／icon.webp）。
-- `assets/` — 画像以外の外部ファイル（debug.html のみ）。
-- `split.py` — 起点ソースからピースを切り分けた記録（行番号表は現行版用）。
-- `build.py` — `manifest.json` の順にピースを純粋連結し `dist/index.html` を再生成する。
-- `manifest.json` — ピースの連結順。
+- `assets/` — 画像以外の外部ファイル（debug.html のみ。ゲームからは
+  `assets/debug.html` として参照される）。
+- `manifest.json` — css／js の読み込み順の正本（export.py もこれを使う）。
+- `export.py` — 書き出し専用変換（後述）。リポジトリの実行形ではない。
+- `split.py` — 初期分割の記録（歴史的資料。現行の分割はこれより細かい）。
 
-## ビルドと検証
+## 遊ぶ／動作確認する
 
 ```
-python3 build.py            # -> dist/index.html
+python3 -m http.server 8000
+# ブラウザで http://localhost:8000/ を開く
 ```
 
-ピース無変更なら、再生成物は起点ソースと **バイト完全一致** する（移行時の必須ゲート）。
-初回投入時の確認結果: sha256 `593b287de2d6b8f4beec37c92dd8e600101499ff33eacb0d626bcf62fc166d78`
-（起点 ts-spaces 側 index.html と一致）。
+編集したらブラウザを再読み込みするだけ。ビルドは要らない。
+
+## 書き出し（export.py）
+
+連結（単一ファイル化）は書き出し専用の変換としてのみ存在する。
+
+```
+python3 export.py          # -> dist/index.html       アーティファクト側ソース形
+python3 export.py --prod   # -> dist/index-prod.html  本番形（単一ファイル）
+```
+
+- ソース形: CSS を `<style>` に、JS を単一 `<script>` に内包し、元の IIFE で
+  包み直し、画像パスを `Resource/` → `assets/` に書き換えたもの。
+  ソース無変更ならアーティファクト側ソースと **バイト完全一致** する
+  （beta.40 で sha256 `58780cdd…` 一致を確認済み）。
+- 本番形: ソース形の `assets/…` 参照をすべて data URI に埋め込んだ単一
+  ファイル（参照に付いた `?v=N` は落とす）。変換規則は本番 v3.10.0 の
+  実ファイルで検証済みで、export.py の変換を通すと本番 index.html と
+  **バイト完全一致** する（sha256 `7cf3845f…`）。
 
 ## 運用メモ
 
-- 編集はピース単位（便＝ブランチ）。共有コア（01–04, 20）を触る便は同時 1 本まで。
-- アーティファクトへの反映は、ビルド成果物で置き換える経路に切り替える（移行フェーズ 2）。
+- 編集はファイル単位（便＝ブランチ）。基盤ファイル（01–09 あたり）を触る
+  便は同時 1 本までが安全。
+- アーティファクトへの反映は、export.py のソース形で置き換える経路を使う。
   画像の配置対応: Resource/muse.webp・alraune.webp・spirit.gif・bloom.gif は
   アーティファクト側 `assets/` 配下へ、Resource/icon.webp はアーティファクト側
-  ルートの `icon.webp` へ置く（ビルド成果物 index.html の参照文字列は
-  アーティファクト側配置のまま不変）。
+  ルートの `icon.webp` へ置く。
+- 分割の対応表（新ファイル ⇄ 旧ピース／元の節）と再構成の判断点:
+  ワークスペースの `alpha-repo-prod-build-2026-11-30.md` を参照。
 - 経緯と移行計画: ワークスペースの `git-split-migration-plan-2026-11-30.md` を参照。

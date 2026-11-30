@@ -1,0 +1,926 @@
+"use strict";
+  /* ================= state ================= */
+  function defaultBee(){ return { started:false, hives:1, bees:0, alloc:{ gather:0, pollinate:0, auto:0 }, autoAcc:0, unpollinated:0, pollinated:0, lifePollinated:0, honey:0, offered:0, fields:{}, swarms:0, freeHives:0, swarmLatch:0 }; }
+  /* The bee job-split percentages are a PLAYER SETTING, so they are
+     kept OUTSIDE state.bee — the per-run garden ascension resets —
+     in the permanent-side state.beeCfg, the same separation the
+     birds' job settings get with state.bphase. Ascension never
+     touches beeCfg, so the split survives structurally instead of
+     being rescued and restored at every reset. */
+  function defaultBeeCfg(){ return { allocPct:{ gather:5, pollinate:5, auto:90 } }; }
+  /* Percentages are the source of truth for the job split (they must
+     be integers summing to exactly 100); state.bee.alloc holds the
+     derived head counts, apportioned from the percentages — see
+     beeAllocCounts / syncBeeAlloc. fixPct repairs any drift. */
+  function fixPct(p){
+    var jobs = ['gather','pollinate','auto'];
+    var out = {}, sum = 0;
+    jobs.forEach(function(j){ var v = Math.round(Number(p && p[j]) || 0); v = Math.max(0, Math.min(100, v)); out[j] = v; sum += v; });
+    if(sum === 0){ return { gather:5, pollinate:5, auto:90 }; }
+    var diff = 100 - sum;
+    if(diff !== 0){
+      var big = jobs[0];
+      jobs.forEach(function(j){ if(out[j] > out[big]) big = j; });
+      out[big] = Math.max(0, Math.min(100, out[big] + diff));
+      var s2 = out.gather + out.pollinate + out.auto;
+      if(s2 !== 100) out.gather = Math.max(0, Math.min(100, out.gather + (100 - s2)));
+    }
+    return out;
+  }
+  /* Sanitize a saved bee object: coerce every numeric field and
+     deep-copy the nested alloc / fields objects. The job-split
+     percentages no longer live here — sanitizeBeeCfg owns them
+     (and their migration) now. */
+  function sanitizeBee(src){
+    var b = defaultBee();
+    if(!src || typeof src !== 'object') return b;
+    b.started = !!src.started;
+    ['hives','bees','unpollinated','pollinated','lifePollinated','honey','offered','swarms','freeHives','swarmLatch'].forEach(function(k){
+      var v = Number(src[k]);
+      if(isFinite(v) && v >= 0) b[k] = v;
+    });
+    /* saves from before the lifetime pollination total existed seed
+       it from the current run's pollinated stock — the one figure
+       that proves at least that much lifetime pollination */
+    if(!isFinite(Number(src.lifePollinated))) b.lifePollinated = b.pollinated;
+    b.hives = Math.max(1, Math.floor(b.hives));
+    b.swarms = Math.floor(b.swarms);
+    b.freeHives = Math.floor(b.freeHives);
+    b.swarmLatch = Math.floor(b.swarmLatch);
+    var ac = Number(src.autoAcc);
+    if(isFinite(ac) && ac > 0) b.autoAcc = Math.min(ac, 0.999);
+    if(src.fields && typeof src.fields === 'object'){
+      for(var fk in src.fields){ if(src.fields[fk]) b.fields[fk] = true; }
+    }
+    if(src.alloc && typeof src.alloc === 'object'){
+      b.alloc = { gather: Math.max(0, Math.floor(Number(src.alloc.gather) || 0)), pollinate: Math.max(0, Math.floor(Number(src.alloc.pollinate) || 0)), auto: Math.max(0, Math.floor(Number(src.alloc.auto) || 0)) };
+    }
+    return b;
+  }
+  /* Sanitize the bee job-split config (state.beeCfg), migrating the
+     percentages out of their legacy homes. Priority: (a) a valid
+     saved beeCfg.allocPct, (b) the old in-garden bee.allocPct,
+     (c) the even older count-based bee.alloc (converted the same
+     way the pre-split sanitizeBee did), (d) the default split.
+     "Valid" means an object whose three jobs sum to more than 0;
+     whatever wins is normalized through fixPct. */
+  function sanitizeBeeCfg(cfgSrc, beeSrc){
+    var cfg = defaultBeeCfg();
+    var p = (cfgSrc && typeof cfgSrc === 'object') ? cfgSrc.allocPct : null;
+    if(p && typeof p === 'object' && ((Number(p.gather) || 0) + (Number(p.pollinate) || 0) + (Number(p.auto) || 0)) > 0){
+      cfg.allocPct = fixPct(p);
+      return cfg;
+    }
+    var bp = (beeSrc && typeof beeSrc === 'object') ? beeSrc.allocPct : null;
+    if(bp && typeof bp === 'object' && ((Number(bp.gather) || 0) + (Number(bp.pollinate) || 0) + (Number(bp.auto) || 0)) > 0){
+      cfg.allocPct = fixPct(bp);
+      return cfg;
+    }
+    var ac = (beeSrc && typeof beeSrc === 'object') ? beeSrc.alloc : null;
+    if(ac && typeof ac === 'object' && ((Number(ac.gather) || 0) + (Number(ac.pollinate) || 0)) > 0){
+      var g = Number(ac.gather) || 0, pl = Number(ac.pollinate) || 0, tt = g + pl;
+      var gp = Math.round(100 * g / tt);
+      cfg.allocPct = { gather: gp, pollinate: 100 - gp, auto: 0 };
+    }
+    return cfg;
+  }
+  function beeIsPristine(b){
+    if(!b) return true;
+    var f = 0;
+    if(b.fields) for(var fk in b.fields){ if(b.fields[fk]) f++; }
+    return !b.started && (b.bees || 0) <= 0 && (b.honey || 0) <= 0 && (b.pollinated || 0) <= 0 && (b.lifePollinated || 0) <= 0 && (b.unpollinated || 0) <= 0 && (b.offered || 0) <= 0 && (b.hives || 1) <= 1 && f === 0;
+  }
+  /* ---- per-plot auto-replant config (state.replantCfg, beta.32) --
+     The 植え継ぎの掌握 designation, rebuilt from the old single
+     pick (state.replant) into a per-plot setting: a fixed array of
+     8 slots (fruitSlots() never exceeds 8), each either null or
+     { t: seed type id or null, sp: 0|1, on: bool }. Like the bee
+     job split (state.beeCfg), it is a player setting and lives on
+     the permanent side: the ascension reset never touches it.
+     sanitizeReplantCfg normalizes a saved array element by
+     element; a save from before the config existed (no array)
+     migrates the legacy single pick onto EVERY plot, switched on
+     — the old pick meant "that seed in every plot that frees
+     up", so the migration keeps exactly that reach. */
+  function defaultReplantCfg(){ return [null, null, null, null, null, null, null, null]; }
+  function sanitizeReplantCfg(src, legacyPick){
+    var out = defaultReplantCfg();
+    if(Array.isArray(src)){
+      for(var i = 0; i < out.length; i++){
+        var e = src[i];
+        if(!e || typeof e !== 'object') continue;
+        var t = seedTypeKnown(e.t) ? e.t : null;
+        out[i] = { t: t, sp: (t && e.sp) ? 1 : 0, on: !!e.on };
+      }
+      return out;
+    }
+    if(seedTypeKnown(legacyPick)){
+      for(var j = 0; j < out.length; j++) out[j] = { t: legacyPick, sp: 0, on: true };
+    }
+    return out;
+  }
+  /* Does this config hold at least one plot entry at all? (The
+     fruit-backup reconcile compares configs with this: a main
+     save whose config is entirely null has lost the setting.) */
+  function replantCfgHasEntry(cfg){
+    if(!Array.isArray(cfg)) return false;
+    for(var i = 0; i < cfg.length; i++){
+      if(cfg[i] && typeof cfg[i] === 'object') return true;
+    }
+    return false;
+  }
+  /* ---- soil / birds / vines layer state. Soil is two numbers
+     (level = whole steps grown, frac = seconds banked toward the
+     next step). Birds carry a per-run flock plus a LIFETIME carried
+     total (the permanent side, like offered honey); groves are
+     { t: seed type, u: expiry } records of the distant plants,
+     mirroring fruit.plants.
+     Vines carry a per-run web plus a LIFETIME woven total. The
+     sanitizers coerce every field the way sanitizeBee does, so a
+     stale or partial save can never lose or corrupt a layer. */
+  function defaultSoil(){ return { started:false, level:0, frac:0, lastAt:0 }; }
+  function defaultBird(){ return { started:false, birds:0, song:0, carried:0, groves:[], carryAcc:0 }; }
+  function defaultVine(){ return { started:false, web:0, woven:0, peak:0 }; }
+  /* vine2 （巡る蔦フェーズ基盤, STAGE 1): the redesigned vine
+     phase's permanent state. growth is the length grown by the new
+     system (timer + quest rewards, metres, never reset by
+     ascension); tapBank banks the tap-grown length
+     (state.segments x 0.03 m) so the strand count never drops when
+     segments resets at ascension. */
+  /* beta.15 family frames: the thirteen repeatable families
+     (env 5 / self 4 / evt 4; the cycle capstone is NOT framed).
+     beta.21: 節を増やして手を増やす (selfn) was merged into
+     風を掴んで速く巡る (selfw) — both banked the same questPow
+     ladder — so the self group is four families now and the
+     framed repeatable set is 13 families / 52 quests. The
+     save-side merge lives in sanitizeVine2 (beta.21 note).
+     Each family is one frame carrying its own check state, its
+     selected load (tier) and its integer weight; the per-tier
+     quest states keep only prog / count. This table lives next
+     to the sanitizer because sanitizeVine2 must derive frame
+     state from legacy per-tier saves, long before VINE_QUESTS
+     is defined further down. ids are in tier order I..IV and
+     must match the VINE_QUESTS definitions exactly. */
+  var VINE2_FAM_DEFS = [
+    { fam:'花壇巡り', ids:['env1','env2','env3','env4'] },
+    { fam:'蜂の巣房に絡む', ids:['envb1','envb2','envb3','envb4'] },
+    { fam:'鳥の止まり木を編む', ids:['envt1','envt2','envt3','envt4'] },
+    { fam:'種の眠る土を撫でる', ids:['envs1','envs2','envs3','envs4'] },
+    { fam:'菌糸の網と結ぶ', ids:['envm1','envm2','envm3','envm4'] },
+    { fam:'幹を太らせる', ids:['self1','self2','self3','self4'] },
+    { fam:'陽だまりへ伸びる', ids:['selfs1','selfs2','selfs3','selfs4'] },
+    { fam:'深く根を張る', ids:['selfr1','selfr2','selfr3','selfr4'] },
+    { fam:'風を掴んで速く巡る', ids:['selfw1','selfw2','selfw3','selfw4'] },
+    { fam:'気配を集める', ids:['evt1','evt2','evt3','evt4'] },
+    { fam:'花の香りを運ぶ', ids:['evtf1','evtf2','evtf3','evtf4'] },
+    { fam:'鳥の歌を集める', ids:['evts1','evts2','evts3','evts4'] },
+    { fam:'露の雫を溜める', ids:['evtd1','evtd2','evtd3','evtd4'] }
+  ];
+  /* beta.16 thin-and-wide channels: the environment families'
+     repeatable bonuses no longer land on their layer's production
+     alone — each completion's ladder value is shared thinly across
+     ALL of the layer's benefit channels, so the whole layer is
+     gradually set in order. The production share keeps banking
+     into vine2.layerLog (the production channel's authoritative
+     store, exactly as beta.14 left it); every other channel banks
+     into vine2.chan[layer][id] as a plain permanent accumulation,
+     read at the SAME aggregation point the layer passives and the
+     equipment properties already feed (never a new formula).
+     kind: 'mult' channels are applied as a (1 + acc) factor at
+     their site (the dig growth/quest property idiom) and bank
+     10^share - 1 per share; 'add' channels bank the same value
+     into an existing (1 + 0.05n)-style additive frame; 'steps'
+     banks share / SOIL_LOG_PER_STEP as extra soil steps (the 土
+     passive's power-side unit). Capacity / count stats (hive
+     counts, frame caps, job-bird counts) are deliberately NOT
+     channels: they stay the province of main / one-time rewards.
+     This table lives beside the sanitizer because sanitizeVine2
+     coerces vine2.chan against it, long before the vine2 section
+     proper. ALL increments are PROVISIONAL (beta.16 first pass). */
+  var VINE2_CHAN_DEFS = {
+    flower: [
+      { id:'bloom',   kind:'mult',  name:'開花の供給量' }
+    ],
+    bee: [
+      { id:'grow',    kind:'mult',  name:'増殖' },
+      { id:'poll',    kind:'mult',  name:'受粉速度' },
+      { id:'honey',   kind:'mult',  name:'蜂蜜生産速度' },
+      { id:'hbuff',   kind:'mult',  name:'蜂蜜の加護獲得倍率' }
+    ],
+    bird: [
+      { id:'work',    kind:'mult',  name:'さえずり・種運び' },
+      { id:'breed',   kind:'mult',  name:'増殖の間隔短縮' },
+      { id:'craft',   kind:'add',   name:'特化作成の効率' },
+      { id:'improve', kind:'add',   name:'品種改良の効率' }
+    ],
+    seed: [
+      { id:'gain',    kind:'mult',  name:'種の獲得' },
+      { id:'passive', kind:'mult',  name:'収穫パッシブの獲得' }
+    ],
+    soil: [
+      { id:'steps',   kind:'steps', name:'追加段数' },
+      { id:'time',    kind:'mult',  name:'成長速度・成熟時間' }
+    ]
+  };
+  function defaultVine2(){ return { v:3, growth:0, quests:{}, frames:{}, skills:{}, pendingSkill:null, bonusSkill:null, milestonesHit:0, envLog:0, layerLog:{ flower:0, bee:0, bird:0, seed:0, soil:0 }, chan:{ flower:{ bloom:0 }, bee:{ grow:0, poll:0, honey:0, hbuff:0 }, bird:{ work:0, breed:0, craft:0, improve:0 }, seed:{ gain:0, passive:0 }, soil:{ steps:0, time:0 } }, collapsed:{}, selfPow:0, questPow:0, retPow:0, rewardPow:0, eventPower:0, evtBoost:{ dew:0, bloom:0, song:0, sign:0 }, oqFlags:{}, parallelBonus:0, tapBank:0, lastSeg:0, evtBuff:null, evtTimer:0, evtNext:0, evtHistory:[], cycleLog:0, cycleTurns:0 }; }
+  function sanitizeVine2(src, segNow){
+    var v2 = defaultVine2();
+    var segN = Number(segNow) || 0;
+    if(!src || typeof src !== 'object'){ v2.tapBank = segN * 0.03; v2.lastSeg = segN; return v2; }
+    ['growth','envLog','selfPow','questPow','retPow','rewardPow','cycleLog'].forEach(function(k){ var v = Number(src[k]); if(isFinite(v) && v > 0) v2[k] = v; });
+    /* beta.19: rewardPow (the repeat-quest reward multiplier's
+       raw stack, banked by 陽だまりへ伸びる) rides the same
+       never-throw positive read above — a pre-beta.19 save has
+       none and starts from 0; what older saves already banked in
+       selfPow is kept exactly as stored. evtBoost (the named-event
+       boosts banked by the event-direction families) reads the
+       same way per key: missing or broken keys start from 0. */
+    if(src.evtBoost && typeof src.evtBoost === 'object'){
+      ['dew','bloom','song','sign'].forEach(function(k){ var v = Number(src.evtBoost[k]); if(isFinite(v) && v > 0) v2.evtBoost[k] = v; });
+    }
+    /* beta.14: the per-layer environment accumulation (layerLog)
+       and the quest-panel collapse state (collapsed) ride the same
+       never-throw coercion — a missing or broken layerLog starts
+       from zeroes, a missing or broken collapsed map means every
+       section is expanded. The generic envLog above is untouched:
+       what older saves already banked there stays there, and only
+       new completions route into the layers. */
+    if(src.layerLog && typeof src.layerLog === 'object'){
+      ['flower','bee','bird','seed','soil'].forEach(function(k){ var v = Number(src.layerLog[k]); if(isFinite(v) && v > 0) v2.layerLog[k] = v; });
+    }
+    /* beta.16: the thin-and-wide channel accumulations ride the
+       same never-throw coercion — only the channel ids the defs
+       table knows are read, each as a positive finite number;
+       a missing or broken chan map starts every channel from 0.
+       layerLog banked up to beta.15 is kept exactly as stored
+       above (no retroactive re-split): only completions from
+       beta.16 on spread thinly. */
+    if(src.chan && typeof src.chan === 'object'){
+      for(var lk in VINE2_CHAN_DEFS){
+        var srcLayer = src.chan[lk];
+        if(!srcLayer || typeof srcLayer !== 'object') continue;
+        VINE2_CHAN_DEFS[lk].forEach(function(cd){ var v = Number(srcLayer[cd.id]); if(isFinite(v) && v > 0) v2.chan[lk][cd.id] = v; });
+      }
+    }
+    if(src.collapsed && typeof src.collapsed === 'object'){
+      for(var ck in src.collapsed){ if(typeof ck === 'string' && ck && src.collapsed[ck]) v2.collapsed[ck] = true; }
+    }
+    ['eventPower','milestonesHit','parallelBonus','cycleTurns'].forEach(function(k){ var v = Math.floor(Number(src[k]) || 0); if(v > 0) v2[k] = v; });
+    if(src.quests && typeof src.quests === 'object'){
+      var rawQ = [], pctQ = [];
+      for(var qid in src.quests){
+        var qs = src.quests[qid];
+        if(!qs || typeof qs !== 'object') continue;
+        var st = (qs.st === 'prog' || qs.st === 'done') ? qs.st : 'avail';
+        /* beta.7-era saves keyed the six starter repeatables with
+           an rq_ prefix (rq_env1 etc.); STAGE 2 aligns the ids with
+           the design names (env1 etc.), so migrate those keys and
+           keep their completion counts. */
+        var qid2 = qid.indexOf('rq_') === 0 ? qid.slice(3) : qid;
+        var entry = { st: st, prog: Math.max(0, Number(qs.prog) || 0), w: 1, on: (typeof qs.on === 'boolean') ? qs.on : (st === 'prog'), count: Math.max(0, Math.floor(Number(qs.count) || 0)), cd: 0, autoTried: (qs.autoTried === true) };
+        /* legacy repeat-cooldown value: beta.11 removed the
+           cooldown, so any value stored by an older save is
+           dropped here (entry.cd stays 0) and can never hold a
+           quest back; prog and count are kept exactly as stored */
+        /* Weight (beta.13): a current save stores the integer
+           weight directly (w) and it wins as-is (min 1). Older
+           saves stored a percentage split (pct, beta.10–beta.12)
+           or, older still, absolute strand allocations (alloc,
+           beta.7–beta.9); both are collected here — checked or
+           not, every stored value — and converted to weights
+           below, so the effective split survives the change of
+           scheme. A quest with no usable stored value keeps the
+           default weight 1. */
+        var wv = Number(qs.w);
+        if(isFinite(wv)) entry.w = Math.max(1, Math.round(wv));
+        else {
+          var pv = Number(qs.pct);
+          if(isFinite(pv)) pctQ.push({ id: qid2, val: pv });
+          else { var av = Math.max(0, Number(qs.alloc) || 0); if(av > 0) rawQ.push({ id: qid2, alloc: av }); }
+        }
+        v2.quests[qid2] = entry;
+      }
+      /* Weight migration (beta.13): convert a stored split into
+         small integer weights — round each value to an integer,
+         then divide them all by their greatest common divisor
+         (75:25 -> 3:1, 60:30:10 -> 6:3:1, 50:50 -> 1:1), so the
+         effective shares are unchanged within rounding. Values
+         that are 0, missing or broken become weight 1 (the
+         minimum weight), and an all-zero split becomes all 1s.
+         The percentage pool and the older absolute-allocation
+         pool are normalised separately, each within its own
+         scale. Every value was coerced above, so a broken split
+         can never throw here. */
+      var gcd2 = function(a, b){ a = Math.abs(a); b = Math.abs(b); while(b){ var t = a % b; a = b; b = t; } return a; };
+      var applyWeights = function(list, getVal){
+        if(!list.length) return;
+        var ints = list.map(function(r){ var v = Math.round(getVal(r)); return (isFinite(v) && v > 0) ? v : 0; });
+        var g = 0; ints.forEach(function(v){ if(v > 0) g = gcd2(g, v); });
+        list.forEach(function(r, i){ var e = v2.quests[r.id]; if(e) e.w = (ints[i] > 0 && g > 0) ? Math.max(1, Math.round(ints[i] / g)) : 1; });
+      };
+      applyWeights(pctQ, function(r){ return r.val; });
+      applyWeights(rawQ, function(r){ return r.alloc; });
+      /* beta.11 migration: the main quest's auto-check is now a
+         one-time service spent at the moment the quest becomes
+         available. A pre-beta.11 save carries no boolean
+         autoTried on its quest entries, and its current main
+         became available in the past — so treat that one quest's
+         attempt as already spent, WITHOUT touching its check
+         state, prog or count (the load must never re-check it).
+         Later mains keep autoTried:false: their own unlock
+         moment still gets its single attempt. A current main
+         with no stored entry was never materialised (the phase
+         has not begun in that save), so nothing is marked and
+         mq1's phase-start attempt stays intact. */
+      if(typeof VINE_QUESTS !== 'undefined' && VINE_QUESTS){
+        for(var mi = 0; mi < VINE_QUESTS.length; mi++){
+          var mq = VINE_QUESTS[mi];
+          if(mq.kind !== 'main') continue;
+          var me = v2.quests[mq.id];
+          if(me && me.st === 'done') continue;
+          /* first non-done main with a stored entry = current main */
+          if(me){
+            var rawMq = src.quests[mq.id];
+            if(!rawMq || typeof rawMq !== 'object' || typeof rawMq.autoTried !== 'boolean') me.autoTried = true;
+          }
+          break;
+        }
+      }
+    }
+    /* beta.21 questPow family merge: 節を増やして手を増やす
+       (selfn1-4) is folded into 風を掴んで速く巡る (selfw1-4).
+       Both families banked the identical questPow ladder, so the
+       merge changes no balance: vine2.questPow itself was read
+       as-is above and is NOT touched — rewards already paid stay
+       paid exactly once, and nothing is re-granted here. Only
+       the records move, per tier (same tier number to same tier
+       number; the two ladders' reqs are identical):
+       - completion counts are SUMMED into the surviving tier
+         (a record merge only — no completion is replayed, so no
+         reward can be paid twice);
+       - in-progress prog keeps the LARGER of the two values, so
+         no work is lost and no work is double-counted either;
+       - the frame: if the surviving family has no usable stored
+         frame, the removed family's frame (on / tier / w) is
+         adopted as-is; if both have one and only the removed
+         family's was checked, its on / tier / w carries over, so
+         an active assignment never silently stops. If both were
+         checked, the surviving family's own frame wins.
+       The selfn quest entries are then dropped, so a re-save no
+       longer carries them. Runs before the frame derivation
+       below, which therefore sees only the merged state. */
+    (function(){
+      var wIds = ['selfw1','selfw2','selfw3','selfw4'];
+      var nIds = ['selfn1','selfn2','selfn3','selfn4'];
+      for(var qi = 0; qi < 4; qi++){
+        var nq = v2.quests[nIds[qi]];
+        if(!nq) continue;
+        var wq = v2.quests[wIds[qi]];
+        var created = !wq;
+        if(created){ wq = { st:'avail', prog:0, w:1, on:false, count:0, cd:0, autoTried:false }; v2.quests[wIds[qi]] = wq; }
+        wq.count = (wq.count || 0) + (nq.count || 0);
+        if((nq.prog || 0) > (wq.prog || 0)) wq.prog = nq.prog;
+        if(nq.st === 'prog' && wq.st === 'avail') wq.st = 'prog';
+        /* a tier that was checked on either side stays checked
+           (the frame normalisation below re-derives the final
+           on flags from the merged frame anyway), and a tier
+           entry created by this merge inherits the removed
+           tier's stored weight, so legacy per-tier saves keep
+           their split. */
+        if(nq.on) wq.on = true;
+        if(created) wq.w = Math.max(1, Math.round(Number(nq.w) || 1));
+        delete v2.quests[nIds[qi]];
+      }
+      if(src.frames && typeof src.frames === 'object'){
+        var nFr = src.frames['節を増やして手を増やす'];
+        var wFr = src.frames['風を掴んで速く巡る'];
+        var nOk = !!(nFr && typeof nFr === 'object');
+        var wOk = !!(wFr && typeof wFr === 'object');
+        if(nOk && !wOk){
+          src.frames['風を掴んで速く巡る'] = { on: nFr.on === true, tier: nFr.tier, w: nFr.w };
+        }else if(nOk && wOk && nFr.on === true && wFr.on !== true){
+          src.frames['風を掴んで速く巡る'] = { on: true, tier: nFr.tier, w: nFr.w };
+        }
+        if(nOk) delete src.frames['節を増やして手を増やす'];
+      }
+    })();
+    /* beta.15 family frames: vine2.frames is the authoritative
+       store for each repeatable family's check state, selected
+       load (tier) and weight. A current save carries frames and
+       they are read as-is (coerced, never throwing). A legacy
+       save has none, so each frame is DERIVED from the per-tier
+       quest states parsed above:
+       - if any tier of the family was checked, the frame is
+         checked, its load is the HIGHEST checked tier, and its
+         weight is that tier's stored weight;
+       - otherwise the frame is unchecked, its load is the
+         highest tier that still holds progress (prog > 0 or
+         count > 0), falling back to tier I, and its weight is
+         that tier's stored weight (default 1).
+       Per-tier prog / count are never rewritten by the
+       derivation. A derived load may name a tier that is still
+       locked by the tier gates: the load is kept as selected
+       and the frame simply does not advance until it opens
+       (the beta.11 rule — records kept, progress paused).
+       Finally the per-tier on flags are normalised to the
+       frame, so the saved shape is consistent: only the
+       selected tier may carry on:true, and it does exactly
+       while the frame is checked. */
+    var srcFrames = (src.frames && typeof src.frames === 'object') ? src.frames : null;
+    VINE2_FAM_DEFS.forEach(function(fd){
+      var entries = fd.ids.map(function(qid){ return v2.quests[qid] || null; });
+      var fr = null;
+      var rawFr = srcFrames ? srcFrames[fd.fam] : null;
+      if(rawFr && typeof rawFr === 'object'){
+        var rt = Math.floor(Number(rawFr.tier) || 0);
+        var rw = Math.round(Number(rawFr.w) || 0);
+        fr = { on: rawFr.on === true, tier: (rt >= 1 && rt <= 4) ? rt : 1, w: (isFinite(rw) && rw >= 1) ? rw : 1 };
+      }else{
+        var hiChecked = 0, hiProg = 0;
+        entries.forEach(function(e, i){
+          if(!e) return;
+          if(e.st === 'prog' && e.on) hiChecked = i + 1;
+          if((e.prog || 0) > 0 || (e.count || 0) > 0) hiProg = i + 1;
+        });
+        if(hiChecked > 0){
+          fr = { on: true, tier: hiChecked, w: Math.max(1, Math.round(entries[hiChecked - 1].w || 1)) };
+        }else{
+          var lt = hiProg > 0 ? hiProg : 1;
+          fr = { on: false, tier: lt, w: entries[lt - 1] ? Math.max(1, Math.round(entries[lt - 1].w || 1)) : 1 };
+        }
+      }
+      v2.frames[fd.fam] = fr;
+      entries.forEach(function(e, i){
+        var isSel = (i + 1 === fr.tier);
+        if(isSel && fr.on){
+          if(!e){ e = { st:'prog', prog:0, w:1, on:true, count:0, cd:0, autoTried:false }; v2.quests[fd.ids[i]] = e; }
+          else { e.st = 'prog'; e.on = true; }
+        }else if(e){
+          e.on = false;
+        }
+      });
+    });
+    if(src.skills && typeof src.skills === 'object'){ for(var sk in src.skills){ if(src.skills[sk]) v2.skills[sk] = true; } }
+    if(Array.isArray(src.pendingSkill)) v2.pendingSkill = src.pendingSkill.filter(function(x){ return typeof x === 'string'; });
+    if(Array.isArray(src.bonusSkill)) v2.bonusSkill = src.bonusSkill.filter(function(x){ return typeof x === 'string'; });
+    /* STAGE 2 event state: the timed buff, the tick-driven event
+       timer and the recent-event history all default in here, so a
+       beta.7-era vine2 (v:1, no event fields) loads untouched. */
+    if(src.evtBuff && typeof src.evtBuff === 'object'){
+      var ebk = src.evtBuff.kind, ebm = Number(src.evtBuff.mult), ebu = Number(src.evtBuff.until);
+      if((ebk === 'prod' || ebk === 'growth' || ebk === 'quest') && isFinite(ebm) && ebm > 1 && isFinite(ebu) && ebu > 0)
+        v2.evtBuff = { kind: ebk, mult: ebm, until: ebu };
+    }
+    var et = Number(src.evtTimer); if(isFinite(et) && et > 0) v2.evtTimer = et;
+    var en = Number(src.evtNext); if(isFinite(en) && en > 0) v2.evtNext = en;
+    if(Array.isArray(src.evtHistory)){
+      v2.evtHistory = src.evtHistory.filter(function(h){ return h && typeof h === 'object' && typeof h.text === 'string'; }).slice(0, 5)
+        .map(function(h){ return { kind: String(h.kind || ''), text: h.text }; });
+    }
+    if(src.oqFlags && typeof src.oqFlags === 'object'){ for(var fk in src.oqFlags){ if(src.oqFlags[fk]) v2.oqFlags[fk] = true; } }
+    var tb = Number(src.tapBank);
+    v2.tapBank = (isFinite(tb) && tb >= 0) ? tb : segN * 0.03;
+    var ls = Number(src.lastSeg);
+    v2.lastSeg = (isFinite(ls) && ls >= 0) ? ls : segN;
+    return v2;
+  }
+  /* dig （発掘・装備， STAGE 3): permanent state for the roots'
+     excavation and the amber/fossil equipment it digs up. Follows
+     the defaultVine2/sanitizeVine2 pattern exactly: start from
+     defaults, coerce and clamp, never throw on garbage. Property
+     VALUES are never stored on an item — only property ids; every
+     value is computed from the item's level (see digPropValue), so
+     rarity can never affect a value. Equipment, inventory and
+     points are permanent: ascension never touches state.dig. */
+  function defaultDig(){ return { v:1, tier:1, prog:0, items:[], equipped:[], points:0, slotsBonus:0, totalFound:0, totalDug:0 }; }
+  function sanitizeDig(src, host){
+    var d = defaultDig();
+    if(!src || typeof src !== 'object') return d;
+    var hv2 = (host && host.vine2 && typeof host.vine2 === 'object') ? host.vine2 : null;
+    var tierMax = 1 + ((hv2 && hv2.oqFlags && hv2.oqFlags.depth2) ? 1 : 0) + ((hv2 && hv2.oqFlags && hv2.oqFlags.depth3) ? 1 : 0);
+    var t = Math.floor(Number(src.tier) || 0);
+    d.tier = Math.min(Math.max(1, t || 1), tierMax);
+    var pg = Number(src.prog); if(isFinite(pg) && pg > 0) d.prog = pg;
+    ['points','slotsBonus','totalFound','totalDug'].forEach(function(k){ var v = Math.floor(Number(src[k]) || 0); if(v > 0) d[k] = v; });
+    if(Array.isArray(src.items)){
+      src.items.forEach(function(it){
+        if(!it || typeof it !== 'object') return;
+        var mat = (it.mat === 'amber' || it.mat === 'fossil') ? it.mat : null;
+        if(!mat) return;
+        var cat = (typeof it.cat === 'string' && DIG_CAT_DEFS[mat] && DIG_CAT_DEFS[mat][it.cat]) ? it.cat : null;
+        if(!cat) return;
+        var level = Math.floor(Number(it.level) || 0);
+        if(!(level >= 1)) level = 1;
+        if(level > 999) level = 999;
+        var rarity = Math.floor(Number(it.rarity) || 0);
+        if(rarity < 0) rarity = 0;
+        if(rarity > 4) rarity = 4;
+        var need = rarity + 1;
+        var props = [];
+        if(Array.isArray(it.props)){
+          it.props.forEach(function(p){ if(typeof p === 'string' && DIG_PROP_SET[p] && props.length < need) props.push(p); });
+        }
+        while(props.length < need) props.push(digRollProp(mat, cat));
+        var uid = (typeof it.uid === 'string' && it.uid) ? it.uid : digNewUid();
+        d.items.push({ uid: uid, mat: mat, cat: cat, level: level, rarity: rarity, props: props });
+      });
+    }
+    if(Array.isArray(src.equipped)){
+      var byUid = {};
+      d.items.forEach(function(it){ byUid[it.uid] = true; });
+      var seen = {};
+      src.equipped.forEach(function(u){
+        if(typeof u === 'string' && byUid[u] && !seen[u]){ seen[u] = true; d.equipped.push(u); }
+      });
+    }
+    /* trim the equipped list to the slot max derivable from the
+       host save (mq7 / mq10 completion + the saved slotsBonus) */
+    var hq = (hv2 && hv2.quests && typeof hv2.quests === 'object') ? hv2.quests : {};
+    var slotMax = 1 + ((hq.mq7 && hq.mq7.st === 'done') ? 1 : 0) + ((hq.mq10 && hq.mq10.st === 'done') ? 1 : 0) + d.slotsBonus;
+    if(d.equipped.length > slotMax) d.equipped.length = Math.max(0, slotMax);
+    return d;
+  }
+  function sanitizeSoil(src){
+    var s = defaultSoil();
+    if(!src || typeof src !== 'object') return s;
+    s.started = !!src.started;
+    var lv = Number(src.level), fr = Number(src.frac);
+    if(isFinite(lv) && lv > 0) s.level = Math.floor(lv);
+    if(isFinite(fr) && fr > 0) s.frac = Math.min(fr, 1e9);
+    var la = Number(src.lastAt);
+    if(isFinite(la) && la > 0) s.lastAt = la;
+    return s;
+  }
+  function sanitizeBird(src){
+    var b = defaultBird();
+    if(!src || typeof src !== 'object') return b;
+    b.started = !!src.started;
+    ['birds','song','carried','carryAcc'].forEach(function(k){
+      var v = Number(src[k]);
+      if(isFinite(v) && v > 0) b[k] = v;
+    });
+    b.carried = Math.floor(b.carried);
+    if(b.carryAcc > 1e9) b.carryAcc = 1e9;
+    if(Array.isArray(src.groves)){
+      /* groves are { t: seed type, u: expiry } — a grove grows the
+         seed the bird carried. Older saves hold bare expiry
+         timestamps: those groves carried the only seed kind that
+         existed then, so they migrate to the 全増加の種 ('all')
+         with their remaining time untouched. */
+      src.groves.forEach(function(g){
+        if(typeof g === 'number'){ if(isFinite(g) && g > 0) b.groves.push({ t:'all', u:g }); return; }
+        if(g && typeof g === 'object'){
+          var u = Number(g.u != null ? g.u : g.until);
+          if(isFinite(u) && u > 0) b.groves.push({ t: seedTypeKnown(g.t) ? g.t : 'all', u: u });
+        }
+      });
+    }
+    return b;
+  }
+  function sanitizeVine(src){
+    var v0 = defaultVine();
+    if(!src || typeof src !== 'object') return v0;
+    v0.started = !!src.started;
+    ['web','woven'].forEach(function(k){
+      var v = Number(src[k]);
+      if(isFinite(v) && v > 0) v0[k] = v;
+    });
+    /* beta.18: peak is the run's remembered high-water mark for
+       the return acceleration. A stored positive finite peak is
+       kept as-is; a missing or broken one is conservatively
+       initialised from the CURRENT web only (never from woven —
+       woven is a lifetime total, not a single run's reach, and
+       must not inflate the mark). Existing web / woven values
+       are never rewritten by this. */
+    var pk = Number(src.peak);
+    v0.peak = (isFinite(pk) && pk > 0) ? pk : (v0.web || 0);
+    return v0;
+  }
+  /* ---- bird phase state --------------------------------------
+     A NEW top-level field, added with safe defaults only: old
+     saves simply have no bphase and start from the empty shape
+     below. It holds the per-individual bird jobs (parallel to
+     the working-bird count — see syncBirdJobs), the per-type
+     variety levels and improvement progress, the per-type
+     stock of specialized （特化型） seeds, the specialized
+     passive pool (spPassive) and the lifetime improvement
+     total (impTotal) the 改良 achievements measure. Nothing in
+     the pre-existing bird layer reads or writes this field,
+     and ascension never resets it either (the one addition
+     since v3.6.3: planted specialized株 hand their seed back
+     into spStock as they return — jobs, levels and passives
+     are never touched): the jobs reconcile against the
+     working-bird count every tick, so a locked layer just
+     leaves the job slots dormant until birds can work again.
+     The jobs also ride in a dedicated backup save, reconciled
+     at load like the bee and fruit gardens' — see
+     reconcileBPhaseBackup. */
+  function defaultBPhase(){ return { jobs: [], jobsTouchedAt: 0, levels: emptySeedStock(), vprog: emptySeedStock(), spStock: emptySeedStock(), spPassive: emptySeedStock(), impTotal: 0 }; }
+  function sanitizeBPhaseJob(j){
+    var o = { job:'idle', type:'all', start:0, stopAfter:false, sp:false };
+    if(!j || typeof j !== 'object') return o;
+    if(j.job === 'breed' || j.job === 'craft') o.job = j.job;
+    if(seedTypeKnown(j.type)) o.type = j.type;
+    var st = Number(j.start);
+    if(isFinite(st) && st > 0) o.start = st;
+    o.stopAfter = !!j.stopAfter;
+    o.sp = !!j.sp; /* 増殖の対象が特化型かどうか（旧セーブには無いので false が既定） */
+    return o;
+  }
+  function sanitizeBPhase(src){
+    var p = defaultBPhase();
+    if(!src || typeof src !== 'object') return p;
+    if(Array.isArray(src.jobs)){
+      src.jobs.slice(0, 1024).forEach(function(j){ p.jobs.push(sanitizeBPhaseJob(j)); });
+    }
+    if(src.levels && typeof src.levels === 'object'){
+      SEED_TYPE_IDS.forEach(function(id){
+        var lv = Math.floor(Number(src.levels[id]) || 0);
+        if(lv > 0) p.levels[id] = Math.min(lv, 1000000);
+      });
+    }
+    if(src.vprog && typeof src.vprog === 'object'){
+      SEED_TYPE_IDS.forEach(function(id){
+        var vp = Number(src.vprog[id]);
+        if(isFinite(vp) && vp > 0) p.vprog[id] = Math.min(vp, 1e12);
+      });
+    }
+    if(src.spStock && typeof src.spStock === 'object'){
+      SEED_TYPE_IDS.forEach(function(id){
+        var sp = Math.floor(Number(src.spStock[id]) || 0);
+        if(sp > 0) p.spStock[id] = sp;
+      });
+    }
+    /* 特化パッシブ pt の専用プール（本実装で追加した新規サブ
+       フィールド：旧セーブには無いので 0 から始まる）と、改良
+       実績の指標になる生涯累計の改良 pt。どちらも転輪では
+       消えない生涯側の値として、既存フィールドと同じ流儀で
+       安全に復元する。 */
+    if(src.spPassive && typeof src.spPassive === 'object'){
+      SEED_TYPE_IDS.forEach(function(id){
+        var pp = Number(src.spPassive[id]);
+        if(isFinite(pp) && pp > 0) p.spPassive[id] = Math.min(pp, 1e12);
+      });
+    }
+    var it = Number(src.impTotal);
+    if(isFinite(it) && it > 0) p.impTotal = Math.min(it, 1e15);
+    /* jobsTouchedAt: the last deliberate in-page job change,
+       stamped by the bird-modal setters (and by a deliberate
+       restore). The job backup's guards read it to tell a flock
+       the player idled on purpose from one whose jobs were lost
+       somewhere on the save / load path — see
+       reconcileBPhaseBackup. Old saves have none: 0. */
+    var jt = Number(src.jobsTouchedAt);
+    if(isFinite(jt) && jt > 0) p.jobsTouchedAt = jt;
+    return p;
+  }
+  /* ---- typed seeds: the garden's stock is kept PER SEED TYPE and
+     every planting (garden plot or bird grove) remembers which
+     type it grows. The full type table (names, bonuses, fruit art)
+     lives with the fruit-garden code below; the sanitizers only
+     need the id list, which is fixed here so load-time migration
+     never depends on definition order. */
+  var SEED_TYPE_IDS = ['all','tsuru','spirit','flower','bee','soil','bird','tsuta'];
+  function seedTypeKnown(id){ return SEED_TYPE_IDS.indexOf(id) >= 0; }
+  function emptySeedStock(){
+    var o = {};
+    SEED_TYPE_IDS.forEach(function(id){ o[id] = 0; });
+    return o;
+  }
+  /* Sanitize + migrate the fruit garden. MIGRATION (seed typing):
+     saves from before seed types existed hold the stock as one
+     plain number and plantings as bare expiry timestamps. Every
+     one of those seeds was the all-production kind — the only
+     kind there was — so the stock converts wholesale to 全増加の種
+     and each growing plant becomes an 'all' plant with its expiry
+     (and therefore its remaining boost time) untouched. No
+     re-roll: what the player had keeps exactly its old effect.
+     MIGRATION (two-phase lifecycle): plants are now
+     { t, m, u, r, f, tp } — m: maturation ends (production
+     starts), u: production ends (the株's life), r: next
+     ripening, f: a ripe fruit is held, tp: hourly time-supply
+     ticks already paid (see plantPaidTicks). A plant saved by the old single-phase
+     code has no m: it resumes IN PRODUCTION (per the migration
+     rule), keeping its saved expiry u as the production end —
+     or, for a bare timestamp plant, that timestamp IS u. A plant
+     whose u already passed stays expired, so the load-time
+     settle still returns its seeds exactly as before. */
+  /* Paid-tick counter for the time-based passive supply (see
+     settlePassiveTicks): p.tp records how many of a株's hourly
+     production ticks have already been paid into its type's
+     harvest passive. A plant saved before the counter existed
+     starts with every tick that had already arrived by load
+     time marked as paid — the update never mints a retroactive
+     backlog out of old gardens. */
+  function plantPaidTicks(srcTp, m, u, now){
+    var v = Math.floor(Number(srcTp));
+    if(srcTp != null && isFinite(v) && v >= 0) return v;
+    var cap = Math.min(now, u);
+    if(!(m > 0) || cap < m + 3600000) return 0;
+    return Math.floor((cap - m) / 3600000);
+  }
+  function sanitizeFruit(src){
+    var f = { nextAt: 0, plants: [], stock: emptySeedStock(), plots: 0, kind: null, started: false, lastLayout: [] };
+    if(!src || typeof src !== 'object') return f;
+    var na = Number(src.nextAt);
+    if(isFinite(na) && na > 0) f.nextAt = na;
+    if(src.stock != null && typeof src.stock !== 'object'){
+      var n0 = Math.floor(Number(src.stock) || 0);
+      if(n0 > 0) f.stock.all = n0;
+    }else if(src.stock && typeof src.stock === 'object'){
+      SEED_TYPE_IDS.forEach(function(id){
+        var v = Math.floor(Number(src.stock[id]) || 0);
+        if(v > 0) f.stock[id] = v;
+      });
+    }
+    if(Array.isArray(src.plants)){
+      var migNow = Date.now();
+      src.plants.forEach(function(p){
+        if(typeof p === 'number'){
+          if(isFinite(p) && p > 0){
+            var np0 = { t:'all', m: Math.min(migNow, p), u: p, r: Math.min(p, migNow + 900000), f: 0 };
+            np0.tp = plantPaidTicks(null, np0.m, np0.u, migNow);
+            f.plants.push(np0);
+          }
+          return;
+        }
+        if(p && typeof p === 'object'){
+          var u = Number(p.u != null ? p.u : p.until);
+          if(!isFinite(u) || u <= 0) return;
+          var t = seedTypeKnown(p.t) ? p.t : 'all';
+          var m = Number(p.m);
+          if(isFinite(m) && m > 0){
+            var r = Number(p.r);
+            var np1 = { t: t, m: m, u: u, r: (isFinite(r) && r > 0) ? r : u, f: p.f ? 1 : 0 };
+            if(p.sp) np1.sp = 1; /* 特化型の株： the specialized flag survives the round trip */
+            np1.tp = plantPaidTicks(p.tp, np1.m, np1.u, migNow);
+            f.plants.push(np1);
+          }else{
+            /* legacy single-phase plant: resume in production */
+            var np2 = { t: t, m: Math.min(migNow, u), u: u, r: Math.min(u, migNow + 900000), f: 0 };
+            if(p.sp) np2.sp = 1;
+            np2.tp = plantPaidTicks(p.tp, np2.m, np2.u, migNow);
+            f.plants.push(np2);
+          }
+        }
+      });
+    }
+    var pl = Math.floor(Number(src.plots) || 0);
+    if(pl > 0) f.plots = pl;
+    if(typeof src.kind === 'string') f.kind = src.kind;
+    /* started: the garden's one-time unlock line has fired (the
+       same latch the other layers keep — bee / soil / bird / vine
+       all carry one). Old saves have no such field and simply
+       start unlatched, so the line plays once on their next
+       unlocked refresh and never again. */
+    f.started = !!src.started;
+    /* clearedAt: the last time THIS garden was emptied by a
+       legitimate in-page act (ascension reset, thinning the last
+       株, natural expiry of the last株, a deliberate restore).
+       The backup reconcile and the backup writer both consult
+       it: an empty garden WITH a clear recorded after the
+       backup was written is intentional and stays empty; an
+       empty garden with NO such record is a loss (the reported
+       update-reload bug: plants gone, stock untouched, no act
+       ever emptied the field) and the backup's plantings are
+       restored / preserved. Planting again clears the record. */
+    var ca = Number(src.clearedAt);
+    if(isFinite(ca) && ca > 0) f.clearedAt = ca;
+    /* lastLayout (beta.30): the planting layout remembered at the
+       last ascension for 「前回の構成で植える」. Only entries of a
+       known seed type survive, normalized to { t, sp:0/1 }, capped
+       at 99 entries. Saves from before the memory existed have no
+       such field and simply start with an empty layout — nothing
+       else about them changes. */
+    if(Array.isArray(src.lastLayout)){
+      src.lastLayout.forEach(function(e){
+        if(f.lastLayout.length >= 99) return;
+        if(e && typeof e === 'object' && seedTypeKnown(e.t)) f.lastLayout.push({ t: e.t, sp: e.sp ? 1 : 0 });
+      });
+    }
+    return f;
+  }
+  /* Harvest passives: per-type lifetime points, earned by
+     harvesting株 fruits (see the fruit section). They live at the
+     top level of the save — NOT inside state.fruit — because they
+     are生涯累計： natural rotation never resets them. Old saves
+     simply have none and start from 0 on every type. */
+  function sanitizePassive(src){
+    var o = emptySeedStock();
+    if(src && typeof src === 'object'){
+      SEED_TYPE_IDS.forEach(function(id){
+        var v = Number(src[id]);
+        if(isFinite(v) && v > 0) o[id] = v;
+      });
+    }
+    return o;
+  }
+  /* One-time plot migration: the first time a save is loaded under
+     the new plot schedule, record the plot count the OLD schedule
+     had already granted (base 3, 区画の拡張Ⅰ +2, 区画の拡張Ⅱ +3)
+     into fruit.plots as a permanent floor, so moving to the new
+     schedule (到達実績 +3 / ツリー +2) can never shrink a garden
+     that already grew. The achievement side needs no floor of its
+     own: checkAchievements re-grants the e125 / e175 / e225 plot
+     achievements from the saved maxRunLog on its first pass, so
+     plots follow the player's recorded reach retroactively. */
+  /* Back-fill for the primal discovery flag: a save written
+     before stats.primalDiscovered existed must not lock its
+     player out of the ？？？ panel — anyone who already bought
+     原初の恵み and has been swallowed at least once has, by
+     definition, already made the discovery. */
+  function migratePrimalDiscovery(d){
+    if(!d || !d.stats) return;
+    if(d.stats.primalDiscovered) return;
+    if(d.stats.primalBought && (d.stats.caps || 0) >= 1) d.stats.primalDiscovered = true;
+  }
+  /* Sanitize for the cap-grant flag: run.capGranted can only stand
+     legitimately on a save that bought 原初の恵み — it is set in the
+     same breath as the grant and holds the forced-ascension modal's
+     re-entry across a reload. On a save that never bought it, a
+     standing flag can only be the trace of a spurious grant; left in
+     place it would also suppress the first legitimate grant after
+     the purchase, so clear it. Granted numbers (stats.caps, mystery
+     totals) are never rewritten here — only the flag is touched. */
+  function sanitizeCapGranted(d){
+    if(!d || !d.run) return;
+    if(!(d.stats && d.stats.primalBought) && d.run.capGranted) d.run.capGranted = false;
+  }
+  function migratePlotFloor(d){
+    if(!d || !d.fruit) return;
+    var stored = Math.floor(Number(d.fruit.plots) || 0);
+    if(stored >= 3) return;
+    var legacy = 3 + (d.tree && d.tree.fr_plot1 ? 2 : 0) + (d.tree && d.tree.fr_plot2 ? 3 : 0);
+    d.fruit.plots = Math.max(stored, legacy);
+  }
+  /* One-time migration for the abolished ceiling tree （旧「原初掌握」）:
+     the six core-bought nodes are retired, so any cores already spent
+     on them are refunded in full — exactly once. The flag
+     migCeilRefundV1 records that the refund has run; once it stands,
+     this only guarantees the (now permanently unused) ceiltree map
+     stays empty. A save that never bought a node changes nothing but
+     the flag. The CEILTREE definitions themselves stay in the code:
+     the wiki catalog, the defs snapshot and this price lookup still
+     read them. */
+  function migrateCeilAbolition(d){
+    if(!d) return;
+    if(d.migCeilRefundV1){
+      if(d.ceiltree && Object.keys(d.ceiltree).length) d.ceiltree = {};
+      return;
+    }
+    var refund = 0;
+    if(d.ceiltree){
+      for(var cid in d.ceiltree){
+        if(d.ceiltree[cid] && CEILTREE_BY_ID[cid]) refund += CEILTREE_BY_ID[cid].cost || 0;
+      }
+    }
+    if(refund > 0) d.cores = (Number(d.cores) || 0) + refund;
+    d.ceiltree = {};
+    d.migCeilRefundV1 = true;
+  }
+  function defaultState(){
+    return {
+      v: 3,
+      dew: { m:0, e:0 }, flowers: 0, clicks: 0, segments: 0,
+      lv: { power:0, spirit:0, bloom:0, crystal:0, roots:0, dewpot:0, starspirit:0, mycelium:0, sunres:0 },
+      once: {},
+      ms: {},
+      cores: 0,
+      tree: {},
+      evtree: {},
+      ceiltree: {},
+      mtree: {},
+      ptree: {},
+      mystery: 0,
+      limitBroken: false,
+      migCeilRefundV1: false,
+      lastAscAt: 0,
+      fruit: { nextAt: 0, plants: [], stock: { all:0, tsuru:0, spirit:0, flower:0, bee:0, soil:0, bird:0, tsuta:0 }, plots: 0, kind: null, started: false, lastLayout: [] },
+      passive: { all:0, tsuru:0, spirit:0, flower:0, bee:0, soil:0, bird:0, tsuta:0 },
+      /* the per-plot auto-replant config is a player setting, so
+         it lives OUTSIDE the ascension reset targets, the same
+         separation as beeCfg below — see defaultReplantCfg */
+      replantCfg: defaultReplantCfg(),
+      bee: defaultBee(),
+      /* the bee job-split percentages are a player setting, so they
+         live OUTSIDE state.bee (the ascension reset target) — see
+         defaultBeeCfg */
+      beeCfg: defaultBeeCfg(),
+      soil: defaultSoil(),
+      bird: defaultBird(),
+      bphase: defaultBPhase(),
+      vine: defaultVine(),
+      vine2: defaultVine2(),
+      dig: defaultDig(),
+      ach: {},
+      news: {},
+      newsSeen: {},
+      newsLog: [],
+      run: { dew: { m:0, e:0 }, flowers: 0, capGranted: false },
+      stats: { totalClicks:0, totalDew:{ m:0, e:0 }, totalFlowers:0, ascensions:0, totalCores:0, playSeconds:0, upgradesBought:0, maxOnceOwned:0, onceBought:0, caps:0, primalDiscovered:false, mysteryTotal:0, eventsSeen:0, alrauneSeen:0, maxRunLog:0, fruits:0 },
+      settings: { sound:true, fx:true, notation:'ja', bulkMode:1, offlineEnabled:true, chainConfirm:true, breedPay:'base', toastLines:0, toastPos:'bottom', toastMs:3400 },
+      offlineReport: null,
+      rev: 0,
+      savedAt: Date.now()
+    };
+  }

@@ -1,0 +1,52 @@
+  /* Wiki （図鑑）: every list is generated from the live definitions
+     (UPGRADES / ONCE / MILESTONES / ACHS / TREE / CEILTREE / MTREE),
+     so it can never drift from the game itself. Rows mirror the
+     achievement list's look; the growth chart is a hand-built SVG
+     whose axes stay labelled in log10 （桁）. */
+  .wiki-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px;}
+  .wiki-tools .seg button{font-family:inherit;font-size:13px;font-weight:700;padding:8px 14px;border-radius:999px;border:1px solid var(--card-line);background:transparent;color:var(--ink-soft);cursor:pointer;}
+  .wiki-tools .seg button.active{background:var(--emerald);color:#fff;border-color:var(--emerald);}
+  .wiki-tools input[type="text"]{flex:1 1 180px;font-family:inherit;font-size:14px;padding:9px 13px;border-radius:999px;border:1px solid var(--card-line);background:var(--bg);color:var(--ink);}
+  .wiki-sec{margin-top:20px;}
+  .wiki-sec:first-of-type{margin-top:4px;}
+  .wiki-sec h3{font-family:"Kaisei Decol",serif;font-size:17px;margin:0 0 4px;color:var(--emerald-deep);}
+  .wiki-sec h3 .wcnt{font-size:12.5px;color:var(--gold);margin-left:6px;font-variant-numeric:tabular-nums;}
+  .wiki-sec p.note{margin:0 0 10px;}
+  .wrow{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--card-line);border-radius:12px;padding:9px 12px;background:var(--bg);margin-bottom:7px;}
+  .wrow .wbody{flex:1;min-width:0;}
+  .wrow .wname{font-weight:700;font-size:14px;}
+  .wrow .wname .wstate{font-size:11px;font-weight:700;border-radius:999px;padding:1px 8px;margin-left:7px;vertical-align:1px;border:1px solid var(--btn-disabled);color:var(--ink-soft);white-space:nowrap;}
+  .wrow .wname .wstate.on{border-color:var(--emerald);color:var(--emerald-deep);}
+  .wrow .wmeta{font-size:12px;color:var(--gold);font-weight:700;line-height:1.55;margin-top:1px;font-variant-numeric:tabular-nums;}
+  .wrow .wdesc{font-size:12px;color:var(--ink-soft);line-height:1.55;margin-top:2px;}
+  .wiki-chart{width:100%;height:auto;display:block;background:var(--bg);border:1px solid var(--card-line);border-radius:12px;}
+  .wiki-chart .grid{stroke:var(--card-line);stroke-width:1;opacity:.7;}
+  .wiki-chart .axis{font-size:11px;fill:var(--ink-soft);font-family:inherit;}
+  .wiki-chart .curve{fill:none;stroke:var(--emerald);stroke-width:2.5;stroke-linejoin:round;}
+  .wiki-chart .curve-gold{fill:none;stroke:var(--gold);stroke-width:2;stroke-linejoin:round;}
+  .wiki-chart .mdot{fill:var(--gold);opacity:.75;}
+  .wiki-chart .cdot{fill:var(--gold-bright);stroke:var(--gold);stroke-width:1.5;}
+  .wiki-chart .clab{font-size:11.5px;font-weight:700;fill:var(--gold);font-family:inherit;}
+  .wiki-chart .ptlab{font-size:10px;fill:var(--ink-soft);font-family:inherit;}
+
+  .asc-head{display:flex;gap:14px;align-items:center;flex-wrap:wrap;}
+  .asc-head img{width:110px;height:82px;object-fit:cover;border-radius:12px;border:1px solid var(--card-line);}
+  .asc-big{font-family:"Kaisei Decol",serif;font-size:26px;color:var(--emerald-deep);}
+  .core-breakdown{display:block;margin-top:8px;}
+  .core-breakdown .cb-total{display:block;font-size:15px;color:var(--ink);}
+  .core-breakdown .cb-total b{color:var(--emerald-deep);font-size:17px;}
+  .core-breakdown .cb-label{display:block;font-size:12px;font-weight:700;color:var(--ink-soft);letter-spacing:.06em;margin-top:6px;}
+  .core-breakdown .cb-row{display:block;font-size:14px;line-height:1.7;padding-left:12px;font-variant-numeric:tabular-nums;}
+  .core-breakdown .cb-detail{display:block;margin-top:8px;padding-top:6px;border-top:1px dashed var(--card-line);font-size:11.5px;line-height:1.65;color:var(--ink-soft);}
+  .core-breakdown .cb-detail-label{font-weight:700;}
+  .modal .core-breakdown{text-align:left;max-width:320px;margin-left:auto;margin-right:auto;}
+  .tree-screen{position:fixed;inset:0;z-index:110;display:none;flex-direction:column;background:var(--bg-deep);}
+  .tree-screen.open{display:flex;}
+  .tree-screen .ts-head{display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--card);border-bottom:1px solid var(--card-line);flex-wrap:wrap;}
+  .tree-screen .ts-title{font-family:"Kaisei Decol",serif;font-size:19px;color:var(--emerald-deep);font-weight:700;}
+  .tree-screen .ts-cores{font-size:13px;font-weight:700;color:var(--gold);font-variant-numeric:tabular-nums;}
+  .tree-screen .ts-head .sp{flex:1;}
+  .tree-screen .ts-head .btn{padding:7px 13px;}
+  .tree-view{position:relative;flex:1;overflow:hidden;touch-action:none;background-color:var(--bg);background-image:radial-gradient(var(--card-line) 1.2px, transparent 1.4px);background-size:26px 26px;cursor:grab;}
+  .tree-view.grabbing{cursor:grabbing;}
+  .tree-world{position:absolute;left:0;top:0;width:2400px;height:2400px;transform-origin:0 0;}

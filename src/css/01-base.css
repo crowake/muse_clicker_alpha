@@ -1,0 +1,147 @@
+  :root{
+    color-scheme: light dark;
+    --bg:#e9f3e2; --bg-deep:#d7e9cb;
+    --ink:#1e3a26; --ink-soft:#44624e;
+    --card:#f7fbf1; --card-line:#b9d3a8;
+    --emerald:#2e7d4f; --emerald-deep:#1d5c38;
+    --gold:#a87f14; --gold-bright:#c9a227;
+    --bubble:#ffffff;
+    --shadow:0 18px 40px rgba(29,92,56,.22);
+    --btn-disabled:#9db8a2;
+    --track:#dcebd2;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0a1f12; --bg-deep:#06150c;
+      --ink:#e7f3df; --ink-soft:#a9c6ab;
+      --card:#12291a; --card-line:#2c5238;
+      --emerald:#3f9e66; --emerald-deep:#8fd6ab;
+      --gold:#e3c565; --gold-bright:#f0d47a;
+      --bubble:#173420;
+      --shadow:0 18px 44px rgba(0,0,0,.5);
+      --btn-disabled:#3d5a46;
+      --track:#1d3a26;
+    }
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;}
+  html{overflow-x:hidden;overscroll-behavior-x:none;}
+  html{overflow-x:clip;}
+  body{
+    font-family:"Zen Kaku Gothic New", system-ui, sans-serif;
+    color:var(--ink);
+    background: radial-gradient(120% 60% at 50% -10%, var(--bg) 0%, var(--bg-deep) 78%);
+    min-height:100vh; min-height:100dvh; overflow-x:hidden; overflow-x:clip;
+  }
+  .wrap{max-width:1060px;margin:0 auto;padding:20px 16px 48px;overflow-x:clip;}
+  header.top{text-align:center;padding:8px 0 4px;}
+  header.top h1{font-family:"Kaisei Decol", serif;font-size:clamp(28px,6vw,44px);margin:0 0 6px;letter-spacing:.04em;color:var(--emerald-deep);}
+  header.top p{margin:0;color:var(--ink-soft);font-size:15px;}
+  .pillrow{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px;}
+  .stage-name{display:inline-block;padding:4px 16px;border:1px solid var(--gold);border-radius:999px;color:var(--gold);font-weight:700;font-size:14px;letter-spacing:.08em;background:var(--card);}
+  .core-pill{display:inline-block;padding:4px 16px;border:1px solid var(--emerald);border-radius:999px;color:var(--emerald-deep);font-weight:700;font-size:14px;background:var(--card);}
+  .core-pill.mystery{border-color:#7a5fb5;color:#7a5fb5;}
+  @media (prefers-color-scheme: dark){ .core-pill.mystery{color:#cdbcf2;} }
+  .frame.critical{border-color:#d94f30;animation:critPulse 1s ease-in-out infinite;}
+  @keyframes critPulse{0%,100%{box-shadow:0 0 0 0 rgba(217,79,48,0), var(--shadow);}50%{box-shadow:0 0 34px 8px rgba(217,79,48,.55), var(--shadow);}}
+  body.critical-mode .bubble{border-color:#d94f30;}
+  /* Critical演出 is staged by the critical timer (critT), never instant-max:
+     stage 1 is a faint warm tint with a slow, weak pulse, stage 2
+     warms up, and only stage 3 is the full red pulse above. */
+  .frame.crit-warm{border-color:#cf8a3d;animation:critPulseWarm 2.6s ease-in-out infinite;}
+  @keyframes critPulseWarm{0%,100%{box-shadow:0 0 0 0 rgba(207,138,61,0), var(--shadow);}50%{box-shadow:0 0 16px 3px rgba(207,138,61,.28), var(--shadow);}}
+  .frame.crit-hot{border-color:#d96a30;animation:critPulseHot 1.7s ease-in-out infinite;}
+  @keyframes critPulseHot{0%,100%{box-shadow:0 0 0 0 rgba(217,106,48,0), var(--shadow);}50%{box-shadow:0 0 26px 6px rgba(217,106,48,.42), var(--shadow);}}
+  body.crit-warm-mode .bubble{border-color:#cf8a3d;}
+  body.crit-hot-mode .bubble{border-color:#d96a30;}
+  .buffbar{display:none;gap:8px;flex-wrap:wrap;}
+  .buffbar.on{display:flex;}
+  .buffchip{background:var(--card);border:1px solid var(--gold-bright);color:var(--gold);border-radius:999px;padding:5px 12px;font-size:12.5px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;}
+  /* beta.20 layout-shift guard: lines whose numbers update every
+     tick (or whose conditional segments come and go) reserve the
+     tallest line count they can reach, so a digit swing or a
+     segment appearing never pushes the content below them. The
+     vine2 summary / progress / event-buff lines also shape their
+     big numbers through fmt() (see v2Num / v2Int in the script). */
+  #vineSummary{min-height:calc(1.6em * 3);}
+  #vineBoostInfo{min-height:calc(1.6em * 3);}
+  #vine2Box .v2sum{min-height:calc(1.6em * 3);}
+  #vine2Box .v2evt{min-height:1.6em;white-space:nowrap;font-variant-numeric:tabular-nums;overflow:hidden;}
+  #vine2Box .v2evt.off{visibility:hidden;}
+  #vine2Box .v2prog{font-variant-numeric:tabular-nums;}
+  #vine2Box .v2reward{font-variant-numeric:tabular-nums;}
+  .event-orb{position:absolute;z-index:9;width:72px;height:72px;border-radius:50%;border:3px solid var(--gold-bright);background:radial-gradient(circle at 35% 30%, #fff8dc, #f3d67a 60%, #d9a92c);font-size:32px;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 8px 22px rgba(0,0,0,.35);animation:orbBob 1.6s ease-in-out infinite;padding:0;font-family:inherit;}
+  .event-orb img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;pointer-events:none;}
+  .event-orb.alraune{width:94px;height:94px;border-color:#e58bb1;}
+  /* Ripe-fruit harvest on the main screen: when a fruit ripens it
+     hangs in the frame like something growing off Muse's vines;
+     tapping it runs the exact same harvestFruit() as the garden
+     panel's button (same yield, timer and seed handling). */
+  .fruit-orb{position:absolute;z-index:8;right:12px;top:12px;width:88px;height:88px;border-radius:50%;border:3px solid var(--gold-bright);background:radial-gradient(circle at 35% 28%, #fffdf4, #fdf0d2 58%, #f3dd9a);box-shadow:0 8px 22px rgba(0,0,0,.3);cursor:pointer;padding:0;font-family:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;transform-origin:50% -12px;animation:fruitSway 2.8s ease-in-out infinite;}
+  .fruit-orb svg{width:52px;height:52px;display:block;pointer-events:none;}
+  .fruit-orb .fruit-orb-name{font-size:11px;font-weight:700;color:#7a5410;line-height:1.2;pointer-events:none;white-space:nowrap;}
+  @keyframes fruitSway{0%,100%{transform:rotate(-3.5deg);}50%{transform:rotate(3.5deg);}}
+  @keyframes orbBob{0%,100%{transform:translateY(0) scale(1);}50%{transform:translateY(-7px) scale(1.05);}}
+  .bee-bar{display:flex;height:10px;border-radius:999px;overflow:hidden;background:var(--track);margin-bottom:4px;}
+  .bee-bar > div{height:100%;transition:width .3s ease;}
+  .fruit-box{margin-top:16px;display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--card-line);border-radius:18px;padding:10px 10px 10px 18px;font-size:13.5px;max-width:400px;width:100%;justify-content:space-between;flex-wrap:wrap;}
+  .fruit-box .btn{padding:7px 14px;flex:0 0 auto;}
+  .fruit-box .fruit-btns{display:flex;gap:6px;flex-wrap:wrap;}
+  /* Typed-seed garden management (inside the 果実園 pane): the seed
+     stock is kept per type and planted by choice, and every plot
+     shows the fruit unique to the seed planted in it. */
+  .garden-manage{display:flex;flex-direction:column;gap:14px;}
+  .garden-manage h3{font-family:"Kaisei Decol",serif;font-size:16px;margin:0 0 6px;color:var(--emerald-deep);}
+  .seed-stock{display:flex;flex-direction:column;gap:8px;}
+  .seed-row{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--card-line);border-radius:12px;padding:8px 12px;}
+  .seed-row .sic{flex:0 0 40px;width:40px;height:40px;display:flex;align-items:center;justify-content:center;}
+  .seed-row .sic svg{width:38px;height:38px;display:block;}
+  .seed-row .sbody{flex:1;min-width:0;}
+  .seed-row .sname{font-weight:700;font-size:14px;}
+  .seed-row .sname .scount{color:var(--gold);margin-left:6px;font-variant-numeric:tabular-nums;}
+  .seed-row .sdesc{font-size:12px;color:var(--ink-soft);line-height:1.5;}
+  .seed-row button{flex:0 0 auto;font-family:inherit;font-weight:700;font-size:13px;border:none;border-radius:10px;padding:9px 13px;cursor:pointer;background:var(--emerald);color:#fff;}
+  .seed-row button:disabled{background:var(--btn-disabled);cursor:not-allowed;opacity:.75;}
+  .seed-row.empty{opacity:.55;}
+  .plot-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;}
+  .plot-cell{border:1px solid var(--card-line);border-radius:12px;padding:10px;background:var(--bg);display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center;}
+  .plot-cell svg{width:46px;height:46px;display:block;}
+  .plot-cell .pname{font-weight:700;font-size:13.5px;}
+  .plot-cell .pinfo{font-size:11.5px;color:var(--ink-soft);line-height:1.5;font-variant-numeric:tabular-nums;}
+  .plot-cell .thin{margin-top:4px;font-family:inherit;font-size:12px;font-weight:700;padding:6px 12px;border-radius:999px;border:1px solid #b03a2e;background:transparent;color:#b03a2e;cursor:pointer;}
+  .plot-cell .harv{margin-top:4px;font-family:inherit;font-size:12px;font-weight:700;padding:6px 12px;border-radius:999px;border:none;background:var(--emerald);color:#fff;cursor:pointer;}
+  .plot-cell.vacant{justify-content:center;color:var(--ink-soft);font-size:12.5px;min-height:110px;border-style:dashed;}
+  /* Vacant plots are tappable: tapping one opens the seed-pick
+     modal (see #plantModal), so choosing a seed never pushes the
+     field around or needs a scroll back up. */
+  .plot-cell.vacant.pickable{cursor:pointer;}
+  .plot-cell.vacant.pickable:hover{border-color:var(--emerald);border-style:solid;}
+  .plot-cell.vacant .pick-hint{font-size:11px;color:var(--emerald-deep);font-weight:700;}
+  /* Seed-pick modal list: one full-width row per stocked type. */
+  .plant-list{display:flex;flex-direction:column;gap:8px;margin-bottom:14px;}
+  .plant-opt{display:flex;align-items:center;gap:10px;width:100%;font-family:inherit;font-size:14px;font-weight:700;padding:10px 14px;border-radius:12px;border:1px solid var(--card-line);background:var(--bg);color:var(--ink);cursor:pointer;text-align:left;}
+  .plant-opt:active{background:var(--emerald);color:#fff;}
+  .plant-opt svg{width:26px;height:26px;display:block;flex:none;}
+  .plant-opt .po-count{margin-left:auto;color:var(--ink-soft);font-weight:700;font-variant-numeric:tabular-nums;}
+  .plant-opt:active .po-count{color:#fff;}
+  .plant-empty{font-size:13.5px;color:var(--ink-soft);line-height:1.8;margin:0 0 14px;}
+  .grove-line{font-size:12.5px;color:var(--ink-soft);line-height:1.7;}
+  /* Bird-phase skeleton （鳥たち一人ひとり）: one tappable row per
+     individual bird — name, current job, progress bar, remaining
+     time. The whole row opens that bird's settings (no per-row
+     button), mirroring the vacant-plot tap target. */
+  .bird-phase h3{font-family:"Kaisei Decol",serif;font-size:16px;margin:14px 0 6px;color:var(--emerald-deep);}
+  .bird-list{display:flex;flex-direction:column;gap:8px;}
+  .bird-row{display:block;width:100%;text-align:left;font-family:inherit;background:var(--card);border:1px solid var(--card-line);border-radius:12px;padding:8px 12px;cursor:pointer;color:var(--ink);}
+  .bird-row:active{border-color:var(--emerald);}
+  .bird-row .bhead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;}
+  .bird-row .bname{font-weight:700;font-size:14px;}
+  .bird-row .btime{color:var(--ink-soft);font-size:12.5px;font-variant-numeric:tabular-nums;white-space:nowrap;}
+  .bird-row .bjob{font-size:12.5px;color:var(--ink-soft);line-height:1.5;margin:2px 0 6px;}
+  .bird-row .bee-bar{margin-bottom:0;}
+  .bird-modal-sec{margin-bottom:14px;}
+  .bird-modal-sec .bm-label{font-size:12.5px;font-weight:700;color:var(--ink-soft);margin-bottom:6px;}
+
+  .layout{display:grid;gap:22px;margin-top:22px;grid-template-columns:1fr;align-items:start;}
+  @media (min-width:880px){.layout{grid-template-columns:minmax(320px,430px) 1fr;}}
+

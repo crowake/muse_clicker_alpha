@@ -1,0 +1,34 @@
+  /* Explanation popup: a help section shown in place, in the same
+     modal style as the bird settings. Long sections scroll inside
+     the modal; the title and close button stay put. */
+  .help-modal{text-align:left;max-height:calc(100vh - 36px);max-height:calc(100dvh - 36px);overflow-y:auto;}
+  .help-modal h3{text-align:center;}
+  .help-modal .help-popup-body p.note{font-size:13.5px;line-height:1.75;color:var(--ink-soft);margin:0 0 8px;}
+  .help-modal .help-popup-body p.note:last-child{margin-bottom:0;}
+  .help-modal .btn{display:block;margin:14px auto 0;}
+  /* Tappable items that open the explanation popup. */
+  .stat[data-help]{cursor:pointer;}
+  .stat[data-help]:active{transform:scale(.97);}
+  .upg.has-help{cursor:pointer;}
+  .ach{cursor:pointer;}
+  .offline-list{list-style:none;margin:2px 0 14px;padding:0;}
+  .offline-list li{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:7px 2px;border-bottom:1px solid var(--card-line);font-size:13.5px;line-height:1.55;}
+  .offline-list li:last-child{border-bottom:none;}
+  .offline-list .ok{color:var(--ink-soft);flex:0 0 auto;}
+  .offline-list .ov{font-weight:700;color:var(--emerald-deep);text-align:right;font-variant-numeric:tabular-nums;}
+  #toasts{position:fixed;left:50%;bottom:calc(var(--taskbar-h) + 12px);transform:translateX(-50%);z-index:140;display:flex;flex-direction:column;gap:8px;align-items:center;width:min(92vw,430px);pointer-events:none;}
+  .toast{background:var(--bubble);border:1px solid var(--gold-bright);color:var(--ink);border-radius:12px;padding:10px 16px;font-size:13.5px;box-shadow:0 10px 26px rgba(0,0,0,.25);width:100%;text-align:center;animation:toastIn .3s ease both;pointer-events:auto;cursor:pointer;}
+  /* toast position variants (settings): the unclassed default is
+     the bottom placement above; these only move the stack. */
+  #toasts.pos-top{bottom:auto;top:calc(env(safe-area-inset-top, 0px) + 12px);}
+  #toasts.pos-center{bottom:auto;top:50%;transform:translate(-50%,-50%);}
+  .toast b{color:var(--gold);}
+  @keyframes toastIn{from{opacity:0;transform:translateY(10px);}to{opacity:1;transform:none;}}
+  footer{margin-top:28px;text-align:center;color:var(--ink-soft);font-size:12.5px;line-height:1.8;}
+  .build-ver{margin:2px 0 0;padding:10px 4px 2px;text-align:right;font-size:11px;color:var(--ink-soft);opacity:.55;letter-spacing:.04em;user-select:none;-webkit-user-select:none;}
+  @media (prefers-reduced-motion: reduce){
+    .bloom,.leafpop,.toast,.event-orb,.fruit-orb,.frame.critical,.frame.crit-warm,.frame.crit-hot,.tnode.preblink .tglyph,.tree-world svg.tlinks line.preblink{animation:none;}
+    .frame img.portrait{transition:none;}
+    .frame .loading{transition:none;}
+    .frame .loading .seed{animation:none;}
+  }

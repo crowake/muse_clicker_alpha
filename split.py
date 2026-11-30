@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""One-time splitter: cut the artifact-side source (index.html) into src/ pieces.
+"""HISTORICAL (2026-11-30): the repo was restructured into a runnable
+web-project form (root index.html + finer functional splits). The pieces
+this script produced no longer exist in that form; kept as the record of
+the original split. See README.md and alpha-repo-prod-build-2026-11-30.md.
+
+One-time splitter: cut the artifact-side source (index.html) into src/ pieces.
 
 Pieces are exact line-range slices of the source (bytes preserved), so
 build.py can reassemble a byte-identical index.html by pure concatenation.

@@ -1,0 +1,55 @@
+  /* beta.40: the help tab is a three-tier accordion — category
+     (the old .helpsec cards) -> word -> the original paragraph.
+     Headers follow the vine panel's collapse manner: a full-width,
+     left-aligned button whose prefix is ▾ while open and ▸ while
+     closed (drawn by ::before so the h2's own text — read as the
+     popup title — stays exactly the section title), with
+     aria-expanded swapped on toggle. Open state lives only in
+     classes on the live DOM (.open = the player's own toggle,
+     .s-open = the search's transient expansion); nothing is saved.
+     Spoiler gates keep their inline display:none from renderHelp,
+     which always wins over these class rules, so gated words and
+     fragments can never be unfolded into view. */
+  .help-cat-head{display:block;width:100%;text-align:left;font-family:inherit;background:none;border:none;padding:0;cursor:pointer;color:inherit;}
+  .help-cat-head h2{display:inline;margin:0;}
+  .help-cat-head::before{content:"▸ ";color:var(--emerald-deep);}
+  .helpsec.open>.help-cat-head::before,.helpsec.s-open>.help-cat-head::before{content:"▾ ";}
+  .help-cat-body{display:none;margin-top:10px;}
+  .helpsec.open>.help-cat-body,.helpsec.s-open>.help-cat-body{display:block;}
+  .help-word{border-top:1px solid var(--card-line);padding:2px 0;}
+  .help-cat-body>.help-word:first-child{border-top:none;}
+  .help-word-head{display:block;width:100%;text-align:left;font-family:inherit;font-size:14.5px;font-weight:700;color:var(--emerald-deep);background:none;border:none;padding:8px 0;cursor:pointer;}
+  .help-word-head::before{content:"▸ ";color:var(--gold);}
+  .help-word.open>.help-word-head::before,.help-word.s-open>.help-word-head::before{content:"▾ ";}
+  .help-word-body{display:none;padding:0 0 8px 16px;}
+  .help-word.open>.help-word-body,.help-word.s-open>.help-word-body{display:block;}
+  .help-word-body p.note:last-child{margin-bottom:0;}
+  /* The same word rows inside the explanation popup: a light
+     divider rhythm, and the body text keeps the popup's sizing. */
+  .help-modal .help-popup-body .help-word{border-top:1px solid var(--card-line);padding:2px 0;}
+  .help-modal .help-popup-body .help-word:first-child{border-top:none;}
+  .help-modal .help-popup-body .help-word-body p.note{font-size:13.5px;line-height:1.75;color:var(--ink-soft);margin:0 0 8px;}
+  .help-modal .help-popup-body .help-word-body p.note:last-child{margin-bottom:0;}
+  .upg.done{opacity:.85;}
+  .upg.done button{background:var(--gold);color:#3a2c00;}
+
+  .subtabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;}
+  .subtabs button{font-family:inherit;font-size:12.5px;font-weight:700;padding:6px 12px;border-radius:999px;border:1px solid var(--card-line);background:transparent;color:var(--ink-soft);cursor:pointer;}
+  .subtabs button.active{background:var(--gold);border-color:var(--gold);color:#3a2c00;}
+  .ach-summary{font-size:13px;color:var(--ink-soft);line-height:1.7;margin-bottom:6px;}
+  .ach-summary b{color:var(--emerald-deep);}
+  .bigbar{height:12px;border-radius:999px;background:var(--track);overflow:hidden;margin:6px 0 14px;}
+  .bigbar > div{height:100%;background:linear-gradient(90deg,var(--emerald),var(--gold-bright));border-radius:999px;transition:width .4s ease;}
+  .ach-list{display:flex;flex-direction:column;gap:8px;}
+  .ach{display:flex;gap:12px;align-items:center;border:1px solid var(--card-line);border-radius:12px;padding:10px 12px;background:var(--bg);}
+  .ach .medal{flex:0 0 36px;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:17px;background:var(--track);color:var(--ink-soft);}
+  .ach.unlocked .medal{background:var(--gold-bright);color:#3a2c00;}
+  .ach .abody{flex:1;min-width:0;}
+  .ach .aname{font-weight:700;font-size:14px;}
+  .ach .adesc{font-size:12px;color:var(--ink-soft);line-height:1.5;}
+  .ach .abonus{font-size:12px;color:var(--gold);font-weight:700;}
+  .ach.locked{opacity:.62;}
+  .ach .abar{height:7px;border-radius:999px;background:var(--track);overflow:hidden;margin-top:6px;}
+  .ach .abar > div{height:100%;background:var(--emerald);border-radius:999px;}
+  .ach .aprog{font-size:11.5px;color:var(--ink-soft);margin-top:3px;font-variant-numeric:tabular-nums;}
+

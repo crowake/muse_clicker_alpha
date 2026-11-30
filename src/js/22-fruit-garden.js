@@ -1,0 +1,824 @@
+"use strict";
+  /* ---- 株の実り: ripening settle + hand harvest -----------------
+     During the production phase each株 ripens on its own
+     fruitCycleMs cadence. When a ripening moment passes, the株
+     holds a fruit if it holds none; the timer is consumed either
+     way, so cycles that pass while a fruit waits (or while the
+     player is away) are simply lost — neglect is loss, online
+     and offline alike, because the settle is pure timestamp
+     arithmetic capped at the production end. Harvesting the
+     fruit is by hand only (the main-screen fruit and the garden
+     panel share harvestPlantFruit) — offline time ripens fruit
+     but never harvests it. The passive POINTS have a second
+     source, though: the hourly time-based supply pays producing
+     株 online and offline alike (see settlePassiveTicks); the
+     fruit itself is still never auto-harvested. */
+  function settlePlantFruits(now){
+    if(!state.fruit || !state.fruit.plants) return;
+    /* each new ripening cycle starts as the previous one
+       completes, so it takes the bees' duration discount in
+       force at that start (see beeTimerDivisor) */
+    var cycle = beeTimerDurationMs(fruitCycleMs());
+    if(!(cycle > 0)) return;
+    state.fruit.plants.forEach(function(p){
+      if(p.m == null || p.u <= p.m) return;
+      var cap = Math.min(now, p.u);
+      var guard = 0;
+      while(p.r <= cap && guard < 10000){
+        if(!p.f) p.f = 1;
+        p.r += cycle;
+        guard++;
+      }
+      if(p.r <= now && p.u > now){
+        /* the production phase is still running but the stored
+           next-ripening fell behind the cap loop (long absence):
+           skip the consumed cycles in one step */
+        var skip = Math.floor((now - p.r) / cycle) + 1;
+        p.r += skip * cycle;
+      }
+    });
+  }
+  function ripePlantCount(now){
+    if(!state.fruit || !state.fruit.plants) return 0;
+    var n = 0;
+    state.fruit.plants.forEach(function(p){ if(p.f && p.u > now) n++; });
+    return n;
+  }
+  function firstRipePlantIdx(now){
+    if(!state.fruit || !state.fruit.plants) return -1;
+    for(var i = 0; i < state.fruit.plants.length; i++){
+      var p = state.fruit.plants[i];
+      if(p.f && p.u > now) return i;
+    }
+    return -1;
+  }
+  /* Hand-harvest one株's ripe fruit: the fruit leaves the株
+     (its ripening cadence is untouched — the next fruit still
+     arrives on schedule) and its type banks passive points at
+     the CURRENT orchard multiplier. Points banked earlier are
+     never re-valued. This harvest is FIXED: base and
+     specialized株 alike bank exactly the unit price
+     (基礎5pt × G × the variety sub-connection), with no roll.
+     The randomness lives on the garden fruit instead (see
+     harvestFruit / rollGardenFruitPassive). */
+  function harvestPlantFruit(idx){
+    if(!state.fruit || !state.fruit.plants) return;
+    var now = Date.now();
+    settlePlantFruits(now);
+    settleExpiredPlants(now, false);
+    var p = state.fruit.plants[idx];
+    if(!p || !p.f || p.u <= now) { renderFruit(); return; }
+    p.f = 0;
+    var gain = passiveHarvestGain(p.t);
+    var subNote = passiveSubMult(p.t) > 1 ? ' × 品種改良の副接続 ' + passiveSubMult(p.t).toFixed(2) : '';
+    if(p.sp){
+      addSpPassive(p.t, gain);
+    }else{
+      if(!state.passive || typeof state.passive !== 'object') state.passive = emptySeedStock();
+      state.passive[p.t] = passivePt(p.t) + gain;
+    }
+    state.stats.fruits = (state.stats.fruits || 0) + 1;
+    var def = seedDef(p.t);
+    lastGardenSig = null;
+    if(p.sp){
+      say(def.fruitName + '（特化型）を収穫したわ。特化パッシブに +' + fmtPt(gain) + 'pt。' + def.short + 'の特化パッシブは累計 ' + fmtPt(spPassivePt(p.t)) + 'pt・' + spPassiveEffectText(p.t) + ' よ。');
+      toast(def.fruitName + '（特化型）を収穫 <b>特化パッシブ +' + fmtPt(gain) + 'pt</b>（累計 ' + fmtPt(spPassivePt(p.t)) + 'pt）');
+    }else if(p.t === 'soil'){
+      say(def.fruitName + 'を収穫したわ。' + def.short + 'の収穫パッシブに +' + fmtPt(gain) + 'pt。' + def.short + 'のパッシブは累計 ' + fmtPt(passivePt(p.t)) + 'pt・土壌の実効段数への追加 +' + soilPassiveExtraSteps().toFixed(2) + ' 段・時間側の倍率 ×' + fmtPassiveMult('soil') + ' よ。');
+      toast(def.fruitName + 'を収穫 <b>' + def.short + 'パッシブ +' + fmtPt(gain) + 'pt</b>（累計 ' + fmtPt(passivePt(p.t)) + 'pt）');
+    }else{
+      say(def.fruitName + 'を収穫したわ。' + def.short + 'の収穫パッシブに +' + fmtPt(gain) + 'pt。' + def.short + 'のパッシブは累計 ' + fmtPt(passivePt(p.t)) + 'pt・倍率 ×' + fmtPassiveMult(p.t) + ' よ。');
+      toast(def.fruitName + 'を収穫 <b>' + def.short + 'パッシブ +' + fmtPt(gain) + 'pt</b>（累計 ' + fmtPt(passivePt(p.t)) + 'pt）');
+    }
+    chime();
+    renderFruit();
+    refresh();
+    saveGame(true);
+  }
+  /* Planting is a CHOICE now: one seed of the picked type leaves
+     the stock and grows in a free plot. The株 first matures
+     (maturationMs, from the soil depth right now), then produces
+     for productionDurationMs. */
+  function plantSeed(typeId){
+    if(!state.fruit || !seedTypeKnown(typeId)) return;
+    var now = Date.now();
+    settleExpiredPlants(now, false);
+    if(!state.fruit.plants) state.fruit.plants = [];
+    if(seedStockCount(typeId) <= 0) return;
+    if(state.fruit.plants.length >= fruitSlots()) return;
+    addSeedStock(typeId, -1);
+    state.fruit.plants.push(makePlant(typeId, now));
+    state.fruit.clearedAt = 0;
+    var def = seedDef(typeId);
+    say(def.name + 'を植えたわ。まずは成熟の時間——' + fmtTime(beeTimerDurationMs(maturationMs()) / 1000) + 'ほど静かに育って、それから' + def.target + 'を押し上げながら実り始めるわ。');
+    toast(def.name + 'を植えた <b>区画 ' + state.fruit.plants.length + ' / ' + fruitSlots() + '</b>（成熟まで ' + fmtTime(beeTimerDurationMs(maturationMs()) / 1000) + '・全体の寿命 ' + fmtTime((beeTimerDurationMs(maturationMs()) + productionDurationMs()) / 1000) + '）');
+    chime();
+    renderFruit();
+    refresh();
+    saveGame(true);
+  }
+  function spSeedName(typeId){ return '特化型の' + seedDef(typeId).name; }
+  /* Planting a specialized （特化型） seed: same plot, same
+     lifecycle clocks as a base seed (it goes through makePlant),
+     but the plant carries the sp flag. It is tallied apart from
+     base株 (spSeedCountOf) and lifts its channel through the
+     specialized bonus in seedMult — 全増加's specialized株 feed
+     the production exponent instead — its fruit and its hourly
+     ticks bank into the SPECIALIZED passive pool, and at the
+     end of its life it returns its own specialized seed instead
+     of base seeds. */
+  function plantSpecialSeed(typeId){
+    if(!state.fruit || !seedTypeKnown(typeId)) return;
+    var now = Date.now();
+    settleExpiredPlants(now, false);
+    if(!state.fruit.plants) state.fruit.plants = [];
+    if(spStockCount(typeId) <= 0) return;
+    if(state.fruit.plants.length >= fruitSlots()) return;
+    addSpStock(typeId, -1);
+    var pl = makePlant(typeId, now);
+    pl.sp = 1;
+    state.fruit.plants.push(pl);
+    state.fruit.clearedAt = 0;
+    var def = seedDef(typeId);
+    say(spSeedName(typeId) + 'を植えたわ。鳥たちが遠方で仕上げてきた種よ——まずは成熟の時間、静かに育つのを見守りましょ。');
+    toast(spSeedName(typeId) + 'を植えた <b>区画 ' + state.fruit.plants.length + ' / ' + fruitSlots() + '</b>（成熟まで ' + fmtTime(beeTimerDurationMs(maturationMs()) / 1000) + '・全体の寿命 ' + fmtTime((beeTimerDurationMs(maturationMs()) + productionDurationMs()) / 1000) + '）');
+    chime();
+    renderFruit();
+    refresh();
+    saveGame(true);
+  }
+  /* 前回の構成で植える (beta.30): the 植え継ぎ achievement's
+     one-shot restore. Replays the layout remembered at the last
+     ascension (state.fruit.lastLayout) through the same core as
+     plantSeed / plantSpecialSeed — settle expired株 once, then
+     per entry: stock check, plot check, stock -1, makePlant,
+     clearedAt = 0 — but quietly: entries the stock or the free
+     plots cannot cover are skipped, so only what is possible
+     gets planted, and the batch reports ONCE at the end (no
+     per-株 say / toast / chime). This is a manual restore and a
+     different feature from the automatic 植え継ぎの掌握 replant
+     (state.replantCfg), which keeps its own per-plot settings
+     and fires on its own two timings: when a株's life ends, and
+     when the garden opens after an ascension. */
+  function plantLastLayout(){
+    if(!state.fruit || !gardenReplantUnlocked()) return;
+    var layout = state.fruit.lastLayout || [];
+    if(!layout.length) return;
+    var now = Date.now();
+    settleExpiredPlants(now, false);
+    if(!state.fruit.plants) state.fruit.plants = [];
+    var planted = 0, skipped = 0;
+    layout.forEach(function(e){
+      if(!e || !seedTypeKnown(e.t)){ skipped++; return; }
+      if(e.sp){
+        if(spStockCount(e.t) <= 0){ skipped++; return; }
+        if(state.fruit.plants.length >= fruitSlots()){ skipped++; return; }
+        addSpStock(e.t, -1);
+        var pl = makePlant(e.t, now);
+        pl.sp = 1;
+        state.fruit.plants.push(pl);
+      }else{
+        if(seedStockCount(e.t) <= 0){ skipped++; return; }
+        if(state.fruit.plants.length >= fruitSlots()){ skipped++; return; }
+        addSeedStock(e.t, -1);
+        state.fruit.plants.push(makePlant(e.t, now));
+      }
+      planted++;
+    });
+    if(planted > 0){
+      state.fruit.clearedAt = 0;
+      say('前回の構成を思い出して、' + planted + ' 株を植え直したわ。' + (skipped > 0 ? '在庫や区画の都合で、' + skipped + ' 株は植えられなかったわ。' : '覚えていた構成は、全部植えられたわ。'));
+      toast('前回の構成で植えた <b>' + planted + ' 株</b>' + (skipped > 0 ? '（' + skipped + ' 株は植えられなかった）' : ''));
+      chime();
+    }else{
+      say('前回の構成で植え直そうとしたけれど、今は種の在庫も空き区画も足りないみたい。');
+      toast('前回の構成では <b>1株も植えられなかった</b>（在庫・区画不足）');
+    }
+    renderFruit();
+    refresh();
+    saveGame(true);
+  }
+  /* ---- per-type tallies as text: '種ID' keys are the normal
+     seed, '種ID:s' the specialized one (特化型の○○の種） ---- */
+  function plantedByText(by){
+    if(!by) return '';
+    var parts = [];
+    SEED_TYPES.forEach(function(def){
+      if(by[def.id]) parts.push(def.name + ' ×' + by[def.id]);
+      if(by[def.id + ':s']) parts.push(spSeedName(def.id) + ' ×' + by[def.id + ':s']);
+    });
+    return parts.join('・');
+  }
+  function missedText(missed){
+    if(!missed) return '';
+    var parts = [];
+    SEED_TYPES.forEach(function(def){
+      if(missed[def.id]) parts.push(def.name);
+      if(missed[def.id + ':s']) parts.push(spSeedName(def.id));
+    });
+    return parts.join('・');
+  }
+  /* ---- 転輪後の自動植え付け (beta.32): the second firing of
+     the per-plot auto-replant config. When the garden stands
+     open (state.fruit.started) with configured plots still
+     empty, each empty plot whose config is on receives its
+     designated seed from stock — called when the garden opens
+     after an ascension (doAscend), after a garden-fruit harvest
+     pays seeds out (harvestFruit), and silently beside the
+     expiry settles (the per-second loop, the boot settle),
+     where it only ever updates the panel note below. Plot i is
+     occupied exactly while i < the plantings' length: a plot
+     whose株 survived the turn of the wheel (beta.31) is
+     therefore NEVER planted into. Returns null when nothing
+     was attempted; otherwise { plantedBy, planted, missed },
+     both tallies keyed '種ID' / '種ID:s', missed holding the
+     configured plots the stock could not cover. */
+  var lastAutoPlantNote = '';
+  function autoPlantConfigured(now){
+    if(!(state.mtree && state.mtree.m_replant)) return null;
+    if(!fruitUnlocked()) return null;
+    if(!state.fruit || !state.fruit.started) return null;
+    if(!replantAnyOn()) return null;
+    if(!state.fruit.plants) state.fruit.plants = [];
+    var occupied = state.fruit.plants.length;
+    var plantedBy = {}, planted = 0, missed = {};
+    var slots = fruitSlots();
+    for(var i = 0; i < slots; i++){
+      if(i < occupied) continue; /* a株 stands here — never double-plant */
+      var cfg = replantCfgAt(i);
+      if(!cfg || !cfg.on || !seedTypeKnown(cfg.t)) continue;
+      var key = cfg.t + (cfg.sp ? ':s' : '');
+      if(cfg.sp){ if(spStockCount(cfg.t) <= 0){ missed[key] = (missed[key] || 0) + 1; continue; } }
+      else if(seedStockCount(cfg.t) <= 0){ missed[key] = (missed[key] || 0) + 1; continue; }
+      if(cfg.sp) addSpStock(cfg.t, -1); else addSeedStock(cfg.t, -1);
+      var pl = makePlant(cfg.t, now);
+      if(cfg.sp) pl.sp = 1;
+      state.fruit.plants.push(pl);
+      plantedBy[key] = (plantedBy[key] || 0) + 1;
+      planted++;
+    }
+    if(!planted && !Object.keys(missed).length) return null;
+    if(planted > 0){
+      state.fruit.clearedAt = 0;
+      /* the panel note moves only when something was actually
+         planted; a missed-only pass leaves the last note be */
+      lastAutoPlantNote = '自動植え直し：' + plantedByText(plantedBy) + ' を植えたわ' +
+        (Object.keys(missed).length ? '（' + missedText(missed) + 'は在庫がなくて植えられなかった）' : '');
+    }
+    return { plantedBy: plantedBy, planted: planted, missed: missed };
+  }
+  /* 間引き: pull a growing株 up at will, freeing its plot. The
+     seed is NOT returned — thinning is the release valve next to
+     the ascension reset, for re-composing the garden by hand. */
+  function thinPlant(idx){
+    if(!state.fruit || !state.fruit.plants) return;
+    var now = Date.now();
+    settleExpiredPlants(now, false);
+    var alive = state.fruit.plants.slice();
+    if(idx < 0 || idx >= alive.length) return;
+    var removed = alive[idx];
+    state.fruit.plants = alive.filter(function(p, i){ return i !== idx; });
+    if(!state.fruit.plants.length) state.fruit.clearedAt = Date.now();
+    var def = seedDef(removed.t);
+    say(def.fruitName + 'の株を間引いたわ。区画が空いたから、別の種を植えられるわよ。');
+    toast(def.name + 'の株を間引いた（種は戻らないわ）');
+    renderFruit();
+    refresh();
+    saveGame(true);
+  }
+  function renderFruit(force){
+    var box = $('fruitBox');
+    if(box) box.style.display = fruitUnlocked() ? '' : 'none';
+    if(!fruitUnlocked()){ var orb0 = $('fruitOrb'); if(orb0) orb0.style.display = 'none'; var gm0 = $('gardenManage'); if(gm0) gm0.innerHTML = ''; return; }
+    var status = $('fruitStatus'), hBtn = $('fruitHarvest'), pBtn = $('fruitPlant');
+    if(!status) return;
+    if(state.fruit && !state.fruit.nextAt) state.fruit.nextAt = Date.now() + beeTimerDurationMs(fruitCycleMs());
+    var now = Date.now();
+    var plants = activePlants(now);
+    var stock = seedStockTotal();
+    var tp = totalPlants(now), gv = activeGroves(now);
+    var ripeN = ripePlantCount(now);
+    var info = '区画 ' + plants + ' / ' + fruitSlots() + (gv > 0 ? '＋遠方の株 ' + gv : '') + (ripeN > 0 ? '・収穫待ちの実 ' + ripeN + ' 個' : '') + '・種の在庫 ' + stock + ' 個・果樹園倍率 ×' + orchardG().toFixed(2) + (beeUnlocked() ? '・受粉した花 ' + fmt(Math.floor(state.bee.pollinated || 0)) + ' 輪' : '');
+    if(fruitReady()){
+      var fbR = pollSeedBonus();
+      var sbR = soilSeedBonus();
+      var mR = seedYieldMult();
+      var bd = '基礎 1' + (sbR > 0 ? '＋土の実り ' + sbR : '') + (fbR > 0 ? '＋受粉 ' + fbR : '') + (mR > 1 ? '・恵み ×' + mR.toFixed(2) : '');
+      status.textContent = '✿ 果実が実ったわ！ 収穫で種 +' + seedYield() + '（' + bd + '）・しずく +' + fmt(fruitHarvestDew()) + '。' + info;
+      if(hBtn){ hBtn.style.display = ''; hBtn.textContent = '収穫する（種 +' + seedYield() + '・しずく +' + fmt(fruitHarvestDew()) + '）'; }
+    }else{
+      var remain = Math.max(0, Math.ceil(((state.fruit ? state.fruit.nextAt : now) - now) / 1000));
+      status.textContent = '✿ 次の果実まで あと ' + Math.floor(remain / 60) + ':' + String(remain % 60).padStart(2, '0') + '（タップで短縮）・' + info;
+      if(hBtn) hBtn.style.display = 'none';
+    }
+    /* the old one-button planting is gone: types are picked in the
+       stock list below (renderGarden) */
+    if(pBtn) pBtn.style.display = 'none';
+    renderFruitOrb();
+    renderGarden(force);
+  }
+  /* The garden management block inside the 果実園 pane: per-type
+     stock with plant buttons, the plot grid (each plot shows the
+     fruit unique to its seed, its remaining time and a 間引き
+     button), and the birds' distant groves. Rebuilt only when its
+     signature changes — remaining times are bucketed to minutes
+     so the once-a-second renderFruit does not churn the DOM. */
+  var lastGardenSig = null;
+  /* which plot's auto-replant seed picker is expanded in the
+     garden panel (-1 = none); part of renderGarden's signature */
+  var replantEditIdx = -1;
+  /* ---- vacant-plot seed-pick modal: tapping a vacant plot opens
+     #plantModal (markup beside the other modals), listing every
+     visible type that still has stock, with its count. Picking one
+     closes the modal and plants through the very same plantSeed()
+     as the stock list's 植える buttons (plots are fungible, so the
+     seed fills a free plot). The list is rebuilt on every open, so
+     it always reflects the current stock; when nothing is in stock
+     the modal shows the empty note instead. Cancel is the close
+     button or a tap on the dimmed wrap outside the modal. ---- */
+  function openPlantModal(){
+    var list = $('plantModalList');
+    if(!list) return;
+    list.innerHTML = '';
+    var anyStock = false;
+    SEED_TYPES.forEach(function(def){
+      if(!seedTypeVisible(def)) return;
+      var n = seedStockCount(def.id);
+      if(n <= 0) return;
+      anyStock = true;
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'plant-opt';
+      b.setAttribute('aria-label', def.name + 'を空き区画に植える');
+      var sic = document.createElement('span'); sic.setAttribute('aria-hidden', 'true'); sic.innerHTML = def.svg;
+      var stx = document.createElement('span'); stx.textContent = def.name;
+      var cnt = document.createElement('span'); cnt.className = 'po-count'; cnt.textContent = '× ' + n;
+      b.appendChild(sic); b.appendChild(stx); b.appendChild(cnt);
+      b.addEventListener('click', function(){ closePlantModal(); plantSeed(def.id); });
+      list.appendChild(b);
+    });
+    /* specialized seeds are plantable from the same pick list */
+    SEED_TYPES.forEach(function(def){
+      if(!seedTypeVisible(def)) return;
+      var n = spStockCount(def.id);
+      if(n <= 0) return;
+      anyStock = true;
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'plant-opt';
+      b.setAttribute('aria-label', spSeedName(def.id) + 'を空き区画に植える');
+      var sic = document.createElement('span'); sic.setAttribute('aria-hidden', 'true'); sic.innerHTML = spSvgOf(def);
+      var stx = document.createElement('span'); stx.textContent = spSeedName(def.id);
+      var cnt = document.createElement('span'); cnt.className = 'po-count'; cnt.textContent = '× ' + n;
+      b.appendChild(sic); b.appendChild(stx); b.appendChild(cnt);
+      b.addEventListener('click', function(){ closePlantModal(); plantSpecialSeed(def.id); });
+      list.appendChild(b);
+    });
+    $('plantModalEmpty').hidden = anyStock;
+    list.style.display = anyStock ? '' : 'none';
+    $('plantModal').classList.add('open');
+  }
+  function closePlantModal(){
+    var m = $('plantModal');
+    if(m) m.classList.remove('open');
+  }
+  var plantModalEl = $('plantModal');
+  if(plantModalEl){
+    $('plantModalClose').addEventListener('click', closePlantModal);
+    plantModalEl.addEventListener('click', function(ev){ if(ev.target === plantModalEl) closePlantModal(); });
+  }
+  function renderGarden(force){
+    var box = $('gardenManage');
+    if(!box || !fruitUnlocked()) return;
+    if(!force && !paneOpen('fruit')) return;
+    var now = Date.now();
+    var alive = (state.fruit.plants || []).filter(function(p){ return p.u > now; });
+    var groves = (state.bird && state.bird.groves ? state.bird.groves : []).filter(function(g){ return g.u > now; });
+    var sig = seedStockTotal() + '|' + SEED_TYPE_IDS.map(function(id){ return seedStockCount(id); }).join(',') + '|' +
+      alive.map(function(p){ return p.t + (p.sp ? 's' : '') + ':' + Math.floor(p.m / 60000) + ':' + Math.floor(p.u / 60000) + ':' + Math.floor(p.r / 60000) + ':' + (p.f ? 1 : 0); }).join(',') + '|' +
+      groves.map(function(g){ return g.t + Math.floor(g.u / 60000); }).join(',') + '|' + fruitSlots() + '|' + orchardG() + '|' + plantMult() + '|' + lastPlantReturnNote + '|' +
+      SEED_TYPE_IDS.map(function(id){ return Math.floor(passivePt(id) * 10); }).join(',') + '|' +
+      SEED_TYPE_IDS.map(function(id){ return Math.floor(spPassivePt(id) * 10); }).join(',') + '|' +
+      (state.replantCfg || []).map(function(e){ return e ? (e.t || '-') + (e.sp ? 's' : '') + (e.on ? '1' : '0') : '.'; }).join(',') + '|' + replantEditIdx + '|' + lastAutoPlantNote + '|' + (state.mtree && state.mtree.m_replant ? 'R' : '') + '|' +
+      (birdUnlocked() ? 'B' : '') + (vineUnlocked() ? 'V' : '') + '|' +
+      SEED_TYPE_IDS.map(function(id){ return spStockCount(id); }).join(',') + '|' +
+      SEED_TYPE_IDS.map(function(id){ return varietyLevel(id); }).join(',') + '|' +
+      (state.fruit.lastLayout || []).map(function(e){ return e.t + (e.sp ? 's' : ''); }).join(',') + '|' + (gardenReplantUnlocked() ? 'U' : '');
+    if(sig === lastGardenSig && box.children.length) return;
+    lastGardenSig = sig;
+    box.innerHTML = '';
+    var full = alive.length >= fruitSlots();
+    var G = orchardG();
+    var gLine = document.createElement('div');
+    gLine.className = 'grove-line';
+    gLine.textContent = '果樹園倍率：×' + G.toFixed(2) + '——植えた種すべての効果（ボーナス部分）にかかる倍率で、収穫パッシブの獲得量（1個につき基礎 ' + PASSIVE_BASE_PT + 'pt × 果樹園倍率）にも乗るわ。' + (G >= 3 ? '最終段まで育ったわ。' : '根の力ツリーで、土壌の枝から伸びる果樹園倍率の枝を育てると上がっていくの。');
+    box.appendChild(gLine);
+    if(lastPlantReturnNote){
+      var prn = document.createElement('div');
+      prn.className = 'grove-line';
+      prn.textContent = lastPlantReturnNote;
+      box.appendChild(prn);
+    }
+    if(lastAutoPlantNote){
+      var apn = document.createElement('div');
+      apn.className = 'grove-line';
+      apn.textContent = lastAutoPlantNote;
+      box.appendChild(apn);
+    }
+    /* ---- harvest passives: per-type lifetime pt + current factor */
+    var ph = document.createElement('h3');
+    ph.textContent = '収穫パッシブ（種類別・生涯累計）';
+    box.appendChild(ph);
+    var pIntro = document.createElement('div');
+    pIntro.className = 'grove-line';
+    pIntro.textContent = '株の実を手で収穫するたび、その種類に ' + PASSIVE_BASE_PT + 'pt × 果樹園倍率 × 品種改良の副接続 が固定で積み上がるわ。それとは別に、園の果実の収穫では追加供給として、ランダムに選ばれた種類の通常パッシブが基準の0.8〜1.2倍の穏やかな範囲で付くわ（特化型の種や特化パッシブはここからは出ないわ）。自然転輪でも消えず、後から果樹園倍率が上がっても積んだ分はそのまま。効きは別枠の乗算で、その種類に関わる要素全部にかかるの。倍率は種類ごとの係数 k で 10^(k×pt)——全増加 k＝0.0025／精霊 k＝0.0020／つる k＝0.0030／花・蜂・鳥・蔦 k＝0.0008。土だけは形が違って、力の側は追加段数 2.0×log10(1＋pt/50)、時間の側は 10^(0.0001×pt) で効くわ。生産中の株は、1時間ごとに基準どおり固定で収穫1回分（' + PASSIVE_BASE_PT + 'pt × 果樹園倍率）のパッシブを自動で得るわ。手で収穫した分とは別に積み上がるの。';
+    box.appendChild(pIntro);
+    var pBox = document.createElement('div');
+    pBox.className = 'seed-stock';
+    SEED_TYPES.forEach(function(def){
+      if(!seedTypeVisible(def)) return;
+      var pt = passivePt(def.id);
+      var row = document.createElement('div');
+      row.className = 'seed-row' + (pt <= 0 ? ' empty' : '');
+      var ic = document.createElement('span'); ic.className = 'sic'; ic.setAttribute('aria-hidden', 'true'); ic.innerHTML = def.svg;
+      var body = document.createElement('div'); body.className = 'sbody';
+      var nm = document.createElement('div'); nm.className = 'sname';
+      nm.textContent = def.short + 'のパッシブ';
+      var cnt = document.createElement('span'); cnt.className = 'scount'; cnt.textContent = fmtPt(pt) + ' pt';
+      nm.appendChild(cnt);
+      var ds = document.createElement('div'); ds.className = 'sdesc';
+      if(def.id === 'soil'){
+        ds.textContent = '土壌の実効段数への追加 +' + soilPassiveExtraSteps().toFixed(2) + ' 段（2.0×log10(1＋pt/50)・実効段数＝通常段数＋この追加で、生産・成熟・収穫の種ボーナスに効くわ）・時間側の倍率 ×' + fmtPassiveMult('soil') + '（10^(0.0001×pt)・成長速度は乗算／成熟時間は除算）';
+      }else{
+        ds.textContent = def.target + 'まわり全部への倍率 ×' + fmtPassiveMult(def.id) + '（10^(' + passiveK(def.id).toFixed(4) + '×pt)）';
+      }
+      body.appendChild(nm); body.appendChild(ds);
+      row.appendChild(ic); row.appendChild(body);
+      pBox.appendChild(row);
+    });
+    box.appendChild(pBox);
+    /* ---- specialized passives: the bird-phase pool beside the
+       base one, same lifetime rules, per-type unique effects
+       shown at their CURRENT effective values ---- */
+    var spH = null, spIntro = null, spBox = null;
+    if(typeof birdUnlocked === 'function' && birdUnlocked()){
+      spH = document.createElement('h3');
+      spH.textContent = '特化パッシブ（種類別・生涯累計）';
+      box.appendChild(spH);
+      spIntro = document.createElement('div');
+      spIntro.className = 'grove-line';
+      spIntro.textContent = '特化型の株の実を収穫すると、その種類の特化パッシブに ' + PASSIVE_BASE_PT + 'pt × 果樹園倍率 × 品種改良の副接続 が積み上がるわ（生産中の特化株も1時間ごとに同じ単価を供給）。基本パッシブとは別枠で、効きは種類ごとに固有——全増加は生産指数への Δe、つるはタップ系、精霊はオフライン生産だけ、花は開花の供給側、蜂は採蜜、土は成熟時間、鳥は増殖の間隔、蔦は自前蓄積の速度に効くの。';
+      box.appendChild(spIntro);
+      spBox = document.createElement('div');
+      spBox.className = 'seed-stock';
+      SEED_TYPES.forEach(function(def){
+        if(!seedTypeVisible(def)) return;
+        var pt = spPassivePt(def.id);
+        var row = document.createElement('div');
+        row.className = 'seed-row' + (pt <= 0 ? ' empty' : '');
+        var ic = document.createElement('span'); ic.className = 'sic'; ic.setAttribute('aria-hidden', 'true'); ic.innerHTML = spSvgOf(def);
+        var body = document.createElement('div'); body.className = 'sbody';
+        var nm = document.createElement('div'); nm.className = 'sname';
+        nm.textContent = def.short + 'の特化パッシブ';
+        var cnt = document.createElement('span'); cnt.className = 'scount'; cnt.textContent = fmtPt(pt) + ' pt';
+        nm.appendChild(cnt);
+        var ds = document.createElement('div'); ds.className = 'sdesc';
+        ds.textContent = spPassiveEffectText(def.id);
+        body.appendChild(nm); body.appendChild(ds);
+        row.appendChild(ic); row.appendChild(body);
+        spBox.appendChild(row);
+      });
+      box.appendChild(spBox);
+    }
+    /* ---- auto-replant per-plot config （植え継ぎの掌握, beta.32):
+       one row per plot — an on/off check, the plot's current
+       designation, and a 変更 button that expands the seed
+       picker inside the row. Every change saves at once and
+       re-renders, the same manners as the old single pick. ---- */
+    var rh = null, rIntro = null, rList = null;
+    if(state.mtree && state.mtree.m_replant){
+      rh = document.createElement('h3');
+      rh.textContent = '自動植え直し（植え継ぎの掌握）';
+      box.appendChild(rh);
+      rIntro = document.createElement('div');
+      rIntro.className = 'grove-line';
+      rIntro.textContent = '区画ごとに、自動で植える種を決めておけるわ。チェックを入れた区画には、転輪後に園が開いたときと、株が寿命を終えて空いたときに、指定した種を在庫から自動で植えるの（在庫がある間だけ）。転輪で株が残った区画には、植え足さないわ。';
+      box.appendChild(rIntro);
+      rList = document.createElement('div');
+      rList.className = 'seed-stock';
+      for(var pi = 0; pi < fruitSlots(); pi++){
+        (function(i){
+          var cfg = replantCfgAt(i);
+          var row = document.createElement('div');
+          row.className = 'seed-row';
+          var chk = document.createElement('input');
+          chk.type = 'checkbox';
+          chk.checked = !!(cfg && cfg.on);
+          chk.style.cssText = 'flex:0 0 auto;width:17px;height:17px;accent-color:var(--emerald);cursor:pointer;';
+          chk.setAttribute('aria-label', '区画 ' + (i + 1) + ' の自動植え直しを有効にする');
+          chk.addEventListener('change', function(){
+            if(!Array.isArray(state.replantCfg)) state.replantCfg = defaultReplantCfg();
+            var cur = replantCfgAt(i);
+            if(cur) cur.on = chk.checked;
+            else state.replantCfg[i] = { t: null, sp: 0, on: chk.checked };
+            lastGardenSig = null;
+            renderFruit();
+            saveGame(true);
+          });
+          var rBody = document.createElement('div');
+          rBody.className = 'sbody';
+          var rNm = document.createElement('div');
+          rNm.className = 'sname';
+          rNm.textContent = '区画 ' + (i + 1);
+          var rDs = document.createElement('div');
+          rDs.className = 'sdesc';
+          rDs.textContent = (cfg && seedTypeKnown(cfg.t)) ? seedDef(cfg.t).name + (cfg.sp ? '（特化型）' : '') : '指定なし';
+          rBody.appendChild(rNm); rBody.appendChild(rDs);
+          var chBtn = document.createElement('button');
+          chBtn.type = 'button';
+          chBtn.textContent = '変更';
+          chBtn.setAttribute('aria-label', '区画 ' + (i + 1) + ' に自動で植える種を変更する');
+          chBtn.addEventListener('click', function(){
+            replantEditIdx = (replantEditIdx === i) ? -1 : i;
+            lastGardenSig = null;
+            renderFruit();
+          });
+          row.appendChild(chk); row.appendChild(rBody); row.appendChild(chBtn);
+          rList.appendChild(row);
+          if(replantEditIdx === i){
+            var mkPick = function(label, val, sp){
+              var b = document.createElement('button');
+              b.type = 'button';
+              b.textContent = label;
+              var cur2 = replantCfgAt(i);
+              if(val === null){ if(!(cur2 && seedTypeKnown(cur2.t))) b.className = 'active'; }
+              else if(cur2 && cur2.t === val && (cur2.sp ? 1 : 0) === sp) b.className = 'active';
+              b.addEventListener('click', function(){
+                if(!Array.isArray(state.replantCfg)) state.replantCfg = defaultReplantCfg();
+                if(val === null){
+                  state.replantCfg[i] = null;
+                }else{
+                  var prev = replantCfgAt(i);
+                  state.replantCfg[i] = { t: val, sp: sp, on: prev ? !!prev.on : true };
+                }
+                replantEditIdx = -1;
+                lastGardenSig = null;
+                renderFruit();
+                saveGame(true);
+              });
+              return b;
+            };
+            var pickRow = document.createElement('div');
+            pickRow.className = 'subtabs';
+            pickRow.style.marginBottom = '0';
+            pickRow.appendChild(mkPick('指定なし', null, 0));
+            SEED_TYPES.forEach(function(def){
+              if(!seedTypeVisible(def)) return;
+              pickRow.appendChild(mkPick(def.name, def.id, 0));
+            });
+            rList.appendChild(pickRow);
+            if(birdUnlocked()){
+              var pickSpRow = document.createElement('div');
+              pickSpRow.className = 'subtabs';
+              pickSpRow.style.marginBottom = '0';
+              SEED_TYPES.forEach(function(def){
+                if(!seedTypeVisible(def)) return;
+                pickSpRow.appendChild(mkPick('特化型の' + def.name, def.id, 1));
+              });
+              rList.appendChild(pickSpRow);
+            }
+          }
+        })(pi);
+      }
+      box.appendChild(rList);
+    }
+    /* ---- 前回の構成で植える (beta.30, 植え継ぎ achievement):
+       shown ONLY once gardenReplantUnlocked(). Deliberately a
+       separate block from the automatic replant above: that one
+       re-plants a designated type whenever a株's life ends; this
+       one restores, by hand and in one press, the layout the
+       garden had when the wheel last turned (state.fruit.
+       lastLayout), as far as the current stock and free plots
+       allow. The line breaks the remembered layout down per type
+       (specialized株 marked as such) and the button carries the
+       count that can actually be planted right now; when nothing
+       can be planted it is disabled. */
+    var llH = null, llLine = null, llRow = null;
+    if(gardenReplantUnlocked()){
+      var layout = state.fruit.lastLayout || [];
+      llH = document.createElement('h3');
+      llH.textContent = '前回の構成で植える（植え継ぎ）';
+      box.appendChild(llH);
+      llLine = document.createElement('div');
+      llLine.className = 'grove-line';
+      var byKey = {}, keyOrder = [];
+      layout.forEach(function(e){
+        if(!e || !seedTypeKnown(e.t)) return;
+        var k = e.t + (e.sp ? ':s' : '');
+        if(!byKey[k]){ byKey[k] = { t: e.t, sp: e.sp ? 1 : 0, n: 0 }; keyOrder.push(k); }
+        byKey[k].n++;
+      });
+      var freePlots = fruitSlots() - alive.length;
+      var simStock = {}, simSp = {}, plantable = 0;
+      SEED_TYPE_IDS.forEach(function(id){ simStock[id] = seedStockCount(id); simSp[id] = spStockCount(id); });
+      layout.forEach(function(e){
+        if(!e || !seedTypeKnown(e.t)) return;
+        if(freePlots <= 0) return;
+        if(e.sp){ if(simSp[e.t] <= 0) return; simSp[e.t]--; }
+        else{ if(simStock[e.t] <= 0) return; simStock[e.t]--; }
+        freePlots--; plantable++;
+      });
+      if(!layout.length){
+        llLine.textContent = 'まだ覚えている構成はないわ。転輪のときに植わっていた株の構成を、森が覚えていてくれるの。';
+      }else{
+        var llParts = keyOrder.map(function(k){
+          var g = byKey[k];
+          return seedDef(g.t).name + (g.sp ? '（特化型）' : '') + ' ×' + g.n;
+        }).join('・');
+        llLine.textContent = '前回の構成：' + llParts + '——転輪のときに覚えた植え付けよ。種の在庫の範囲で、一括で植え直せるわ（寿命を終えた株を自動で植え直す「自動植え直し」とは別の、手で押す植え継ぎよ）。';
+      }
+      box.appendChild(llLine);
+      llRow = document.createElement('div');
+      llRow.className = 'subtabs';
+      llRow.style.marginBottom = '0';
+      var llBtn = document.createElement('button');
+      llBtn.type = 'button';
+      llBtn.textContent = '前回の構成で植える（' + plantable + ' 株）';
+      llBtn.disabled = plantable <= 0;
+      llBtn.setAttribute('aria-label', '前回の構成で植える');
+      llBtn.addEventListener('click', function(){ plantLastLayout(); });
+      llRow.appendChild(llBtn);
+      box.appendChild(llRow);
+    }
+    var h1 = document.createElement('h3');
+    h1.textContent = '種のストック（種類を選んで植える）';
+    box.appendChild(h1);
+    var stockBox = document.createElement('div');
+    stockBox.className = 'seed-stock';
+    SEED_TYPES.forEach(function(def){
+      if(!seedTypeVisible(def)) return;
+      var n = seedStockCount(def.id);
+      var row = document.createElement('div');
+      row.className = 'seed-row' + (n <= 0 ? ' empty' : '');
+      var ic = document.createElement('span'); ic.className = 'sic'; ic.setAttribute('aria-hidden', 'true'); ic.innerHTML = def.svg;
+      var body = document.createElement('div'); body.className = 'sbody';
+      var nm = document.createElement('div'); nm.className = 'sname';
+      nm.textContent = def.name;
+      var cnt = document.createElement('span'); cnt.className = 'scount'; cnt.textContent = '× ' + n;
+      nm.appendChild(cnt);
+      var ds = document.createElement('div'); ds.className = 'sdesc';
+      if(def.id === 'all'){
+        /* 全増加の種だけは固定の基本値ではなく現在の実効値を出す:
+           1株あたりの増分 = (株ブースト plantMult − 1) × 果樹園倍率 G。
+           表示専用で、倍率そのものは seedMult('all') の従来式のまま。 */
+        var pmNow = plantMult();
+        var perPct = Math.round((pmNow - 1) * G * 1000) / 10;
+        ds.textContent = '全生産が 1株ごとに +' + perPct + '%（株ブースト×' + (Math.round(pmNow * 100) / 100) + '・果樹園倍率×' + (Math.round(G * 100) / 100) + '）';
+      }else{
+        ds.textContent = def.desc + (G > 1 ? '（果樹園倍率 ×' + G + ' がボーナスにかかっているわ）' : '');
+      }
+      body.appendChild(nm); body.appendChild(ds);
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = full ? '区画が満杯' : '植える';
+      btn.disabled = n <= 0 || full;
+      btn.setAttribute('aria-label', def.name + 'を空き区画に植える');
+      btn.addEventListener('click', function(){ plantSeed(def.id); });
+      row.appendChild(ic); row.appendChild(body); row.appendChild(btn);
+      stockBox.appendChild(row);
+    });
+    /* specialized （特化型） seed stock: one row per type, planted
+       through plantSpecialSeed into the same plots */
+    SEED_TYPES.forEach(function(def){
+      if(!seedTypeVisible(def)) return;
+      var n = spStockCount(def.id);
+      if(n <= 0) return;
+      var row = document.createElement('div');
+      row.className = 'seed-row' + (n <= 0 ? ' empty' : '');
+      var ic = document.createElement('span'); ic.className = 'sic'; ic.setAttribute('aria-hidden', 'true'); ic.innerHTML = spSvgOf(def);
+      var body = document.createElement('div'); body.className = 'sbody';
+      var nm = document.createElement('div'); nm.className = 'sname';
+      nm.textContent = spSeedName(def.id);
+      var cnt = document.createElement('span'); cnt.className = 'scount'; cnt.textContent = '× ' + n;
+      nm.appendChild(cnt);
+      var ds = document.createElement('div'); ds.className = 'sdesc';
+      ds.textContent = def.id === 'all'
+        ? '鳥たちが仕上げてきた特化型。植えると生産指数の源泉になるわ（Δe ＝ 0.0018×ln(1＋品種Lv) × 株数/(株数＋2)・今の植株分 +' + spDeltaEPlants().toFixed(4) + '）。実りを終えると特化型の種が戻ってくるわ。'
+        : '鳥たちが仕上げてきた特化型。植えると ' + def.target + ' へ特化ボーナス +' + spBonusOf(def.id).toFixed(2) + '／株（ルーツの品種Lvで伸びる）で効くわ。実りを終えると特化型の種が戻ってくるわ。';
+      body.appendChild(nm); body.appendChild(ds);
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = full ? '区画が満杯' : '植える';
+      btn.disabled = n <= 0 || full;
+      btn.setAttribute('aria-label', spSeedName(def.id) + 'を空き区画に植える');
+      btn.addEventListener('click', function(){ plantSpecialSeed(def.id); });
+      row.appendChild(ic); row.appendChild(body); row.appendChild(btn);
+      stockBox.appendChild(row);
+    });
+    box.appendChild(stockBox);
+    var h2 = document.createElement('h3');
+    h2.textContent = '区画（' + alive.length + ' / ' + fruitSlots() + '）';
+    box.appendChild(h2);
+    var grid = document.createElement('div');
+    grid.className = 'plot-grid';
+    alive.forEach(function(p, idx){
+      var def = seedDef(p.t);
+      var cell = document.createElement('div');
+      cell.className = 'plot-cell';
+      var pic = document.createElement('span'); pic.setAttribute('aria-hidden', 'true'); pic.innerHTML = p.sp ? spSvgOf(def) : def.svg;
+      var nm = document.createElement('div'); nm.className = 'pname'; nm.textContent = def.fruitName + (p.sp ? '（特化）' : '');
+      var inf = document.createElement('div'); inf.className = 'pinfo';
+      if(p.sp){
+        if(now < p.m){
+          inf.textContent = '成熟中（まだ生産しない）・成熟まで あと ' + fmtTime(Math.max(0, (p.m - now) / 1000)) + '（タップで短縮）・全体の残り あと ' + fmtTime(Math.max(0, (p.u - now) / 1000));
+        }else if(p.f){
+          inf.textContent = '収穫待ち・特化型の株（' + (p.t === 'all' ? '生産指数の源泉 Δe +' + spDeltaEPlants().toFixed(4) : def.target + 'への特化ボーナス +' + spBonusOf(p.t).toFixed(2) + '／株') + '）・生産の残り あと ' + fmtTime(Math.max(0, (p.u - now) / 1000));
+        }else{
+          inf.textContent = '生産中・特化型の株（' + (p.t === 'all' ? '生産指数の源泉 Δe +' + spDeltaEPlants().toFixed(4) : def.target + 'への特化ボーナス +' + spBonusOf(p.t).toFixed(2) + '／株') + '）・次の実りまで あと ' + fmtTime(Math.max(0, (p.r - now) / 1000)) + '・生産の残り あと ' + fmtTime(Math.max(0, (p.u - now) / 1000));
+        }
+      }else if(now < p.m){
+        inf.textContent = '成熟中（まだ生産しない）・成熟まで あと ' + fmtTime(Math.max(0, (p.m - now) / 1000)) + '（タップで短縮）・全体の残り あと ' + fmtTime(Math.max(0, (p.u - now) / 1000));
+      }else if(p.f){
+        inf.textContent = '収穫待ち・' + def.target + ' ×' + seedMult(p.t).toFixed(2) + '（この種類の合計）・生産の残り あと ' + fmtTime(Math.max(0, (p.u - now) / 1000));
+      }else{
+        inf.textContent = '生産中・' + def.target + ' ×' + seedMult(p.t).toFixed(2) + '（この種類の合計）・次の実りまで あと ' + fmtTime(Math.max(0, (p.r - now) / 1000)) + '・生産の残り あと ' + fmtTime(Math.max(0, (p.u - now) / 1000));
+      }
+      cell.appendChild(pic); cell.appendChild(nm); cell.appendChild(inf);
+      if(p.f && now >= p.m){
+        var hv = document.createElement('button');
+        hv.type = 'button'; hv.className = 'harv'; hv.textContent = '収穫する（' + def.short + (p.sp ? '特化' : '') + ' +' + fmtPt(passiveHarvestGain(p.t)) + 'pt）';
+        hv.setAttribute('aria-label', def.fruitName + 'を収穫する');
+        hv.addEventListener('click', function(){ harvestPlantFruit(idx); });
+        cell.appendChild(hv);
+      }
+      var th = document.createElement('button');
+      th.type = 'button'; th.className = 'thin'; th.textContent = '間引く';
+      th.setAttribute('aria-label', def.fruitName + 'の株を間引く');
+      th.addEventListener('click', function(){ thinPlant(idx); });
+      cell.appendChild(th);
+      grid.appendChild(cell);
+    });
+    for(var e = alive.length; e < fruitSlots(); e++){
+      var vac = document.createElement('div');
+      vac.className = 'plot-cell vacant pickable';
+      vac.setAttribute('role', 'button');
+      vac.setAttribute('tabindex', '0');
+      vac.setAttribute('aria-label', '空き区画：タップで植える種を選ぶ');
+      var vacT = document.createElement('div'); vacT.textContent = '空き区画';
+      var vacH = document.createElement('div'); vacH.className = 'pick-hint'; vacH.textContent = 'タップで種を選んで植える';
+      vac.appendChild(vacT); vac.appendChild(vacH);
+      vac.addEventListener('click', openPlantModal);
+      vac.addEventListener('keydown', function(ev){ if(ev.key === 'Enter' || ev.key === ' '){ ev.preventDefault(); openPlantModal(); } });
+      grid.appendChild(vac);
+    }
+    box.appendChild(grid);
+    if(groves.length){
+      var gl = document.createElement('div');
+      gl.className = 'grove-line';
+      var byType = {};
+      groves.forEach(function(g){ byType[g.t] = (byType[g.t] || 0) + 1; });
+      var parts = SEED_TYPES.filter(function(d){ return byType[d.id]; }).map(function(d){ return d.fruitName + ' ×' + byType[d.id]; }).join('・');
+      gl.textContent = '遠方の株（鳥が運んだ種）：' + parts + '——成熟すると、運んだ種と同じ種類が ' + seedGainBoosted(groveReturnCount()) + ' 個ずつ戻ってくるわ。';
+      box.appendChild(gl);
+    }
+    /* ---- section order in the pane: ① the field (plot heading,
+       grid, distant groves) at the very top, ② the seed stock,
+       ③ the other controls (auto-replant), and ④ the harvest
+       passives — reference-only information — at the very bottom,
+       with the 果樹園倍率 note just above them. Opening the garden
+       now lands straight on the field and its harvest buttons
+       instead of the passive list pushing every operation down.
+       The blocks above are still built in their historical order;
+       re-appending each root here relocates it into this final
+       order (appendChild moves a node already in the tree). The
+       displayed content and the update behaviour are unchanged. */
+    box.appendChild(h2); box.appendChild(grid);
+    if(groves.length) box.appendChild(gl);
+    if(lastPlantReturnNote) box.appendChild(prn);
+    if(lastAutoPlantNote) box.appendChild(apn);
+    box.appendChild(h1); box.appendChild(stockBox);
+    if(state.mtree && state.mtree.m_replant){ box.appendChild(rh); box.appendChild(rIntro); box.appendChild(rList); }
+    if(llH){ box.appendChild(llH); box.appendChild(llLine); box.appendChild(llRow); }
+    box.appendChild(gLine);
+    box.appendChild(ph); box.appendChild(pIntro); box.appendChild(pBox);
+    if(spH){ box.appendChild(spH); box.appendChild(spIntro); box.appendChild(spBox); }
+  }
+  var fruitBtn = $('fruitHarvest');
+  if(fruitBtn) fruitBtn.addEventListener('click', harvestFruit);
+  /* Main-screen harvest: the ripe fruit hangs in the frame (see
+     renderFruitOrb); tapping it is the same harvestFruit() as the
+     panel button. pointerdown is stopped so the tap does not also
+     count as a clicker tap on the frame, mirroring the event orbs. */
+  var fruitOrbBtn = $('fruitOrb');
+  if(fruitOrbBtn){
+    fruitOrbBtn.addEventListener('pointerdown', function(e){ e.stopPropagation(); });
+    fruitOrbBtn.addEventListener('click', function(){
+      /* the orb serves株 fruit first (harvest passive), then the
+         garden's seed fruit — the same priority renderFruitOrb
+         draws by */
+      var ri = firstRipePlantIdx(Date.now());
+      if(ri >= 0) harvestPlantFruit(ri);
+      else harvestFruit();
+    });
+  }
+  /* (the old fruitPlant button is retired — planting picks a type
+     in the stock list rendered by renderGarden) */
+

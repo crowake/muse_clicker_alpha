@@ -1,0 +1,269 @@
+"use strict";
+  /* ================= stats ================= */
+  function fmtMult(m){
+    var r = Math.round(m * 100) / 100;
+    if(Math.abs(r) >= 10000) return '×' + fmt(r);
+    return '×' + (r % 1 === 0 ? String(r) : r.toFixed(2).replace(/0$/, ''));
+  }
+  function onceOwnedNow(){
+    var n = 0;
+    ONCE.forEach(function(def){ if(state.once[def.id]) n++; });
+    return n;
+  }
+  var lastOnceStatsSig = null;
+  function renderOnceStats(){
+    var box = $('onceStatsList');
+    if(!box) return;
+    var owned = ONCE.filter(function(def){ return state.once[def.id]; });
+    var ownedMs = MILESTONES.filter(function(def){ return state.ms[def.id]; });
+    var sig = owned.map(function(def){ return def.id; }).join(',') + '|' + ownedMs.map(function(def){ return def.id; }).join(',') + '|' + (capRevealed() ? 'R' : 'H');
+    if(sig === lastOnceStatsSig && box.children.length) return;
+    lastOnceStatsSig = sig;
+    box.innerHTML = '';
+    if(!owned.length && !ownedMs.length){
+      var p = document.createElement('p');
+      p.className = 'note';
+      p.style.margin = '0';
+      p.textContent = 'まだ受けていないわ。強化タブの「一度きりの恵み」から受けられるの。';
+      box.appendChild(p);
+      return;
+    }
+    owned.forEach(function(def){
+      var row = document.createElement('div');
+      row.className = 'upg done';
+      row.innerHTML =
+        '<div class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.5" stroke="#c9a227" stroke-width="1.8"/><path d="M12 6.5l1.7 3.4 3.8.6-2.7 2.7.6 3.8L12 15.4 8.6 17l.6-3.8-2.7-2.7 3.8-.6z" fill="#e9b949"/></svg></div>' +
+        '<div class="body"><div class="name">' + onceName(def) + '<span class="owned">恵み中</span></div>' +
+        '<div class="desc">' + (onceMasked(def) ? '名も、力も、まだ伏せられている。' : fxText(def) + '（価格 ' + fmt(onceCost(def)) + ' しずく）') + '</div></div>';
+      row.innerHTML = named(row.innerHTML);
+      rowHelpTap(row, null, 'help-once');
+      box.appendChild(row);
+    });
+    ownedMs.forEach(function(def){
+      var row = document.createElement('div');
+      row.className = 'upg done';
+      row.innerHTML =
+        '<div class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#a87f14" stroke-width="1.8" stroke-linecap="round"><path d="M12 21c0-6 1-10 5-14"/><path d="M12 13C9 13 6.5 11 6 7.5 9.5 7.5 12 9.5 12 13Z" fill="#c9a227" stroke="none"/><path d="M13 8c.3-3 2-5 5-5.5C18 6 16.5 8 13 8Z" fill="#e9b949" stroke="none"/></svg></div>' +
+        '<div class="body"><div class="name">' + def.name + '<span class="owned">恵み中</span></div>' +
+        '<div class="desc">' + UPG_BY_ID[def.upg].name + 'の生産 ×' + def.mult + '（Lv.' + def.need + ' 到達の節目の恵み・価格 ' + fmt(msCost(def)) + ' しずく）</div></div>';
+      row.innerHTML = named(row.innerHTML);
+      rowHelpTap(row, null, 'help-once');
+      box.appendChild(row);
+    });
+  }
+  var statsRowCache = null;
+  function renderStats(){
+    var rows = [
+      ['総クリック数', fmt(state.stats.totalClicks)],
+      ['総生産量（累計しずく）', fmt(state.stats.totalDew)],
+      ['この周回の生産量', fmt(state.run.dew)],
+      ['咲かせた花（累計）', fmt(state.stats.totalFlowers)],
+      ['プレイ時間', fmtTime(state.stats.playSeconds)],
+      ['自然転輪回数', fmt(state.stats.ascensions)],
+      ['獲得した森の核（累計）', fmt(state.stats.totalCores)],
+      ['所持している森の核', fmt(state.cores)],
+      ['購入した通常強化（累計）', fmt(state.stats.upgradesBought)],
+      ['受けた一度きりの恵み（この周回）', onceOwnedNow() + ' / ' + ONCE.length + ' 種'],
+      ['一度きりの恵み 購入回数（累計）', fmt(state.stats.onceBought || 0) + ' 回'],
+      ['一度きりの恵み（最大同時・周回）', fmt(state.stats.maxOnceOwned) + ' 種'],
+      ['恵みの倍率（タップ／自動／花）', fmtMult(onceMult('click')) + ' ／ ' + fmtMult(onceMult('auto')) + ' ／ ' + fmtMult(onceMult('flower'))],
+      ['生産指数ブースト（指数への加算）', expBoost() > 0 ? ('指数 + ' + expBoost().toFixed(3) + '（ツリー +' + treeExpBoost().toFixed(3) + ' ／ 恵み +' + onceExpBoost().toFixed(3) + ((state.stats && state.stats.primalDiscovered) ? ' ／ 第二層 +' + mtreeExpBoost().toFixed(3) : '') + '）— 生産量は 生産量^(1＋指数) で計算') : ('なし（ツリーの指数ノード／指数の恵み' + ((state.stats && state.stats.primalDiscovered) ? '／第二層' : '') + 'で増える）')],
+      ['自然転輪必要量', 'この周回で1億しずく生産（毎回固定・割引なし）'],
+      ['上限突破（到達実績の報酬）', capBreakTier() >= 3 ? '参まで獲得済み（上限は第3段・全生産 ×125）' : capBreakTier() >= 2 ? '弐まで獲得済み（上限は第2段・全生産 ×25／参は e125 到達実績の報酬）' : capBreakTier() >= 1 ? '獲得済み（上限は第1段・全生産 ×5／弐は e50 到達実績の報酬）' : '未獲得（e17 到達実績の報酬で解放）'],
+      ['この周回の最高到達（生産の指数）', 'e' + Math.floor(state.stats.maxRunLog || 0) + (capRevealed() ? '（旧き天井は e308）' : '')],
+      ['ランダムイベント遭遇', fmt(state.stats.eventsSeen || 0) + ' 回（うちアルラウネ ' + fmt(state.stats.alrauneSeen || 0) + ' 回）'],
+      ['収穫した果実', fmt(state.stats.fruits || 0) + ' 回（種の在庫 ' + seedStockTotal() + ' 個・区画 ' + activePlants(Date.now()) + ' / ' + fruitSlots() + '・全増加の株で全生産 ×' + seedMult('all').toFixed(2) + '）'],
+      ['ツリー割引（通常強化の価格）', upgPriceMult() >= 1 ? 'なし' : '×' + upgPriceMult() + '（' + Math.round((1 - upgPriceMult()) * 100) + '%引き）'],
+      ['ツリー割引（恵みの価格）', oncePriceMult() >= 1 ? 'なし' : '×' + oncePriceMult() + '（' + Math.round((1 - oncePriceMult()) * 100) + '%引き）'],
+      ['節目の恵みの倍率', UPGRADES.map(function(u){ return u.name + ' ' + fmtMult(msMult(u.id)); }).join(' ／ ')],
+      ['実績達成数', achCount() + ' / ' + ACHS.length],
+      ['1タップの実り', fmt(clickGain())],
+      ['タップ連動（毎秒の自動生産の割合）', tapPct() > 0 ? ('+' + Math.round(tapPct() * 100) + '%（ツリー +' + Math.round(treeTapPct() * 100) + '% ／ 恵み +' + Math.round(onceTapPct() * 100) + '%）— タップで毎秒生産の割合も得る。フラワーフィーバーは連動分も含めたタップ全体にかかる') : 'なし（ツリーの連動の枝／連動の恵みで増える）'],
+      ['毎秒の生産', fmt(perSecond()) + ' / 秒'],
+      ['花のごほうび', fmt(flowerBonus()) + ' しずく / 輪']
+    ];
+    /* Ceiling-related records join the table only after the first
+       forced ascension has actually happened. */
+    if(capRevealed()){
+      rows.splice(16, 0,
+        ['カンスト回数（旧き天井到達）', fmt(state.stats.caps || 0) + ' 回'],
+        ['原初回帰', state.limitBroken ? '達成——天井を超えて生産できる' : '未達'],
+        [state.limitBroken ? '原初の核（累計獲得）' : '謎の通貨（累計獲得）', fmt(state.stats.mysteryTotal || 0) + ' 個（所持 ' + fmt(state.mystery || 0) + ' 個）']);
+    }
+    /* Bee records join once the garden has ever been opened or any
+       honey has ever been offered (the permanent side). */
+    if(state.bee && (beeUnlocked() || (state.bee.offered || 0) > 0 || beeFieldCount() > 0)){
+      syncBeeAlloc();
+      var ba = state.bee.alloc || { gather:0, pollinate:0, auto:0 };
+      var bp2 = beeAllocPct();
+      var oLog2 = (state.bee.offered || 0) > 0 ? 1.55 * Math.log10(1 + state.bee.offered) : 0;
+      rows.push(
+        ['ミツバチ（巣・蜂の数）', (state.bee.hives || 1) + ' 巣／' + fmt(Math.floor(state.bee.bees || 0)) + ' 匹（受け入れ容量 ' + fmt(beeEffCap()) + ' 匹）'],
+        ['仕事の配分（割合）', '採蜜 ' + (bp2.gather || 0) + '%（' + fmt(ba.gather || 0) + ' 匹）・受粉 ' + (bp2.pollinate || 0) + '%（' + fmt(ba.pollinate || 0) + ' 匹）・オートクリック ' + (bp2.auto || 0) + '%（' + fmt(ba.auto || 0) + ' 匹）'],
+        ['受粉した花', fmt(Math.floor(state.bee.pollinated || 0)) + ' 輪（未受粉 ' + fmt(Math.floor(state.bee.unpollinated || 0)) + ' 輪）'],
+        ['蜂蜜／捧げた累計', fmt(Math.floor(state.bee.honey || 0)) + ' 個／' + fmt(Math.floor(state.bee.offered || 0)) + ' 個（常駐ブースト 全生産 ×' + fmt(bnFromLog10(oLog2)) + '）'],
+        ['分蜂・分野', fmt(state.bee.swarms || 0) + ' 回／分野 ' + beeFieldCount() + ' / ' + BEE_FIELDS.length]
+      );
+    }
+    /* Soil records join once the layer has ever been opened. */
+    if(state.soil && (soilUnlocked() || soilLevel() > 0)){
+      var sExtra = soilPassiveExtraSteps();
+      rows.push(
+        ['土壌の深さ', soilLevel() + ' / ' + soilCap() + ' 段（時間の経過でのみ育つ・全生産 ×' + fmt(bnFromLog10(soilBoostLog())) + '／収穫の種ボーナス +' + soilSeedBonus() + '）' + (sExtra > 0 ? '・通常 ' + soilLevel() + ' 段 ＋ 土パッシブ ' + sExtra.toFixed(2) + ' 段 ＝ 実効 ' + soilEffectiveLevel().toFixed(2) + ' 段' : '') + ((state.tree && state.tree.so_home) ? '・常駐化済み' : '')]
+      );
+    }
+    /* Bird records join once the flock has ever gathered or any
+       seed has ever been carried (the permanent side). */
+    if(state.bird && (birdUnlocked() || (state.bird.carried || 0) > 0)){
+      var bgLog = (state.bird.song || 0) > 0 ? BIRD_SONG_LOG * Math.log10(1 + state.bird.song) * (state.tree.bd_song ? 1.5 : 1) : 0;
+      rows.push(
+        ['鳥たち（群れ・遠方の株）', fmt(Math.floor(state.bird.birds || 0)) + ' 羽（受け入れ ' + fmt(birdCap()) + ' 羽）／遠方の株 ' + activeGroves(Date.now()) + ' / ' + groveCap()],
+        ['さえずりの蓄積', fmt(Math.floor(state.bird.song || 0)) + '（全生産 ×' + fmt(bnFromLog10(bgLog)) + '）'],
+        ['生涯で運んだ種', fmt(Math.floor(state.bird.carried || 0)) + ' 個（常駐ブースト 全生産 ×' + fmt(bnFromLog10((state.bird.carried || 0) > 0 ? BIRD_CARRIED_LOG * Math.log10(1 + state.bird.carried) : 0)) + '）']
+      );
+    }
+    /* Vine records join once the web has ever spread or any vine
+       has ever been woven (the permanent side). */
+    if(state.vine && (vineUnlocked() || (state.vine.woven || 0) > 0)){
+      var vwLog = (state.vine.web || 0) > 0 ? VINE_WEB_LOG * Math.log10(1 + state.vine.web) : 0;
+      rows.push(
+        ['蔦の巡り（この周回）', fmt(Math.floor(state.vine.web || 0)) + '（全生産 ×' + fmt(bnFromLog10(vwLog)) + '）'],
+        ['生涯で巡らせた蔦', fmt(Math.floor(state.vine.woven || 0)) + '（常駐ブースト 全生産 ×' + fmt(bnFromLog10((state.vine.woven || 0) > 0 ? VINE_WOVEN_LOG * Math.log10(1 + state.vine.woven) : 0)) + '）'],
+        ['蔦の総延長（新システム）', (Math.floor(vine2Total() * 10) / 10) + ' m（本数 ' + vine2Strands() + ' 本／成長 ' + (Math.floor((vine2().growth || 0) * 10) / 10) + ' m・兆しの力 ' + (vine2().eventPower || 0) + '）']
+      );
+    }
+    var tb = $('statTable');
+    var statsKey = rows.map(function(r){ return r[0]; }).join('|');
+    if(!statsRowCache || statsRowCache.key !== statsKey || tb.children.length !== rows.length){
+      tb.innerHTML = '';
+      statsRowCache = { key: statsKey, cells: [] };
+      rows.forEach(function(r){
+        var tr = document.createElement('tr');
+        var th = document.createElement('th'); th.textContent = named(r[0]);
+        var td = document.createElement('td'); td.textContent = named(r[1]);
+        tr.appendChild(th); tr.appendChild(td);
+        tb.appendChild(tr);
+        statsRowCache.cells.push(td);
+      });
+    }else{
+      rows.forEach(function(r, i){ setTxt(statsRowCache.cells[i], r[1]); });
+    }
+    renderOnceStats();
+    renderNewsLog();
+  }
+
+  /* The help tab's ceiling section obeys the same spoiler gate as
+     everything else: neutral placeholder until the first cap, the
+     real explanation (filled in from JS, never in the static page)
+     afterwards. */
+  function renderHelp(force){
+    if(!force && !$('page-help').classList.contains('active')) return;
+    /* STAGE 4: the closed-cycle paragraph in the 巡る蔦 section
+       exists only for a forest whose wheel has actually closed
+       (MQ15 done); before that it is not shown at all. */
+    var cycP = $('helpVineCycle');
+    if(cycP) cycP.style.display = (state.vine2 && ((state.vine2.cycleTurns || 0) > 0 || (state.vine2.quests && state.vine2.quests.mq15 && state.vine2.quests.mq15.st === 'done'))) ? '' : 'none';
+    var locked = $('helpCeilLocked'), body = $('helpCeilBody'), title = $('helpCeilTitle');
+    if(!locked || !body) return;
+    var rev = capRevealed();
+    /* Every 原初掌握／第二層 mention in the help — the stray
+       fragments in the other sections (gateCap), the node names
+       (gateL2) and this ceiling section's revealed title/body —
+       is gated on the primal discovery itself
+       (stats.primalDiscovered), not on capRevealed() alone: a
+       save can carry caps from before the discovery existed (a
+       cap reached without 原初の恵み）, and for such a player the
+       mention's very existence is the spoiler, so before the
+       discovery nothing is shown at all. In the current flow the
+       discovery is set by the first qualifying cap, so a
+       discovered player sees exactly what capRevealed() used to
+       show; gateL2 node names additionally wait for the limit
+       break itself. General explanations that progression needs
+       (the ungated bodies of these sections) are untouched. */
+    var disc = !!(state.stats && state.stats.primalDiscovered);
+    var ceilRev = rev && disc;
+    document.querySelectorAll('.gateCap').forEach(function(el){ el.style.display = disc ? '' : 'none'; });
+    document.querySelectorAll('.gateL2').forEach(function(el){ el.style.display = (state.limitBroken && disc) ? '' : 'none'; });
+    if(title) title.textContent = ceilRev ? '原初掌握・原初回帰・原初の核' : '？？？';
+    locked.style.display = ceilRev ? 'none' : '';
+    body.style.display = ceilRev ? '' : 'none';
+    if(ceilRev && !body.getAttribute('data-filled')){
+      body.setAttribute('data-filled', '1');
+      body.innerHTML = named(
+        '<div class="help-word"><button type="button" class="help-word-head" aria-expanded="false">臨界と強制自然転輪</button><div class="help-word-body"><p class="note">生産が <b>e250</b> を超えると臨界が始まって、森は止まらなくなるわ。生産が<b>旧き天井（約1.8e308）</b>に届いた周回は、無秩序の自然に呑まれて<b>強制自然転輪</b>になるの。核は通常の計算で得られるし、カンストのたびに謎の通貨も手に入るわ。</p></div></div>' +
+        '<div class="help-word"><button type="button" class="help-word-head" aria-expanded="false">原初回帰（限界突破）</button><div class="help-word-body"><p class="note">謎の追加ツリーの最初の枝を開けた状態でカンストすると<b>原初回帰（限界突破）</b>：謎の通貨の名は「原初の核」と判明し、原初掌握が開かれて、天井を超えてどこまでも生産を伸ばせるようになるわ。第二層は、天井の先の進行と、第一層への還元（核の増加など）を支えるの。</p></div></div>' +
+        '<div class="help-word"><button type="button" class="help-word-head" aria-expanded="false">原初回帰後の原初の核</button><div class="help-word-body"><p class="note"><b>原初回帰後の原初の核</b>：供給は止まらないわ。突破後は強制自然転輪が起きない代わりに、旧き天井を超えた状態で自然転輪を行うと、その周回の実りとして原初の核が得られるの。得られる数は超えた分で増えて、ちょうど天井で 1 個、そこから天井を10桁超えるごとに +1。「混沌の実り」の +1 も、この獲得にそのまま乗るわ。</p></div></div>');
+    }
+  }
+
+  /* ================= refresh ================= */
+  function refresh(){
+    $('stDew').textContent = fmt(state.dew);
+    $('stPerSec').textContent = fmt(perSecond());
+    $('stPerClick').textContent = fmt(clickGain());
+    $('stFlowers').textContent = fmt(state.flowers);
+    $('stVine').textContent = (state.segments * 0.03).toFixed(1) + ' m';
+    $('stClicks').textContent = fmt(state.clicks);
+    $('spiritBadge').classList.toggle('on', state.lv.spirit > 0);
+    refreshShop();
+    renderAscInfo();
+    checkBeeActive();
+    renderBee();
+    checkSoilActive();
+    renderSoil();
+    checkFruitActive();
+    checkBirdActive();
+    renderBird();
+    checkVineActive();
+    renderVine();
+    /* The tree (a full-screen overlay) and the stats page are only
+       rebuilt while they are actually on screen — rebuilding hidden
+       pages four times a second was pure waste. Both are rendered
+       on open instead (openTree and switchTab call them directly),
+       so what the player sees is unchanged. */
+    if($('treeScreen').classList.contains('open')) renderTree();
+    if($('ptreeScreen').classList.contains('open')) renderPtree();
+    if($('page-stats').classList.contains('active')) renderStats();
+    renderHelp();
+    if(fruitUnlocked()) notifyNew('fruit', '果実園');
+    if(TREE.fr_garden && nodeRevealed(TREE.fr_garden)) notifyNew('tree:fr_garden', '果実園の枝（ツリー）');
+    if(TREE.so_home && nodeRevealed(TREE.so_home)) notifyNew('tree:so_home', '土壌の枝（ツリー）');
+    if(TREE.bd_home && nodeRevealed(TREE.bd_home)) notifyNew('tree:bd_home', '鳥たちの枝（ツリー）');
+    if(TREE.vn_home && nodeRevealed(TREE.vn_home)) notifyNew('tree:vn_home', '巡る蔦の枝（ツリー）');
+    renderNewsBadges();
+    syncTaskbar();
+  }
+
+  /* Rapid tapping used to run the full checkAchievements()+refresh()
+     pass inside every pointerdown. That pass (shop, every layer
+     card, ascension info, achievement metrics) costs more than
+     the interval between taps on a phone, so pointerdown handlers
+     queued up faster than they drained: the screen froze while
+     tapping, then the backlog flushed in a rush when the finger
+     stopped — every queued tap's effects bursting out at once.
+     The tap's own bookkeeping (dew, vines, sound, particles) still
+     happens synchronously per tap; only the UI/achievement pass is
+     coalesced to at most one run per animation frame, which the
+     eye cannot distinguish from instant. */
+  var tapRefreshQueued = false;
+  function queueTapRefresh(){
+    if(tapRefreshQueued) return;
+    tapRefreshQueued = true;
+    requestAnimationFrame(function(){
+      tapRefreshQueued = false;
+      checkAchievements();
+      refresh();
+    });
+  }
+  /* The frame's rect is read on every tap to place particles, and
+     each read forced a synchronous layout flush right after the
+     tap's SVG mutations. The frame only moves on resize or scroll,
+     so cache the rect and invalidate on those. */
+  var frameRectCache = null;
+  function frameRect(){
+    if(!frameRectCache) frameRectCache = frame.getBoundingClientRect();
+    return frameRectCache;
+  }
+  window.addEventListener('resize', function(){ frameRectCache = null; });
+  window.addEventListener('scroll', function(){ frameRectCache = null; }, true);
+
