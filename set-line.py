@@ -17,6 +17,7 @@ zones:
   <!-- LINE-BANNER:BEGIN -->   ... <!-- LINE-BANNER:END -->
   <!-- LINE-H1:BEGIN -->       ... <!-- LINE-H1:END -->
   <!-- LINE-BUILDVER:BEGIN --> ... <!-- LINE-BUILDVER:END -->
+  <!-- ALPHA-CHEAT:BEGIN -->   ... <!-- ALPHA-CHEAT:END -->
 
 This script rewrites each zone from headers/<line>/, copies the
 line's line.js over src/js/00-line-header.js (the LINE_MARK
@@ -45,6 +46,7 @@ ZONES = [
     ("LINE-BANNER", "banner.html"),
     ("LINE-H1", "h1.txt"),
     ("LINE-BUILDVER", "buildver.txt"),
+    ("ALPHA-CHEAT", "cheat-card.html"),
 ]
 
 

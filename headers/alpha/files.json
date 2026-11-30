@@ -1,9 +1,11 @@
 {
   "line": "alpha",
   "extraCss": [
-    "src/css/09-alpha-warning.css"
+    "src/css/09-alpha-warning.css",
+    "src/css/10-alpha-cheat.css"
   ],
   "extraJs": [
-    "src/js/41-alpha-warning.js"
+    "src/js/41-alpha-warning.js",
+    "src/js/42-alpha-cheat.js"
   ]
 }

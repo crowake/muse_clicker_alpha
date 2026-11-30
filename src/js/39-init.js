@@ -1,7 +1,8 @@
 "use strict";
   /* ================= init ================= */
   publishDefsSnapshot();
-  BetaCheat.wire();
+  /* the α-only cheat extra wires itself at the end of its own file;
+     it does not exist on the beta / production lines */
   var loadedSave = loadGame();
   if(loadedSave) state = loadedSave;
   migrateTree();

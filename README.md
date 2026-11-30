@@ -4,7 +4,7 @@
 > これは開発中のα版です。本番・β版には未反映の内容を含みます。
 
 α版アーティファクト（sen-nomiyuzu-kurituka-b）の **Git 正本**。
-現行: GAME_VERSION `3.6.6-beta.56`、ライン: alpha（manifest.json の `line`）。
+現行: GAME_VERSION `3.6.6-beta.57`、ライン: alpha（manifest.json の `line`）。
 
 このリポジトリは通常の Web プロジェクトの形をしており、**トップの
 `index.html` からそのまま遊べる**（静的サーバで配信するだけ）。

@@ -15,6 +15,7 @@
 | `LINE-BANNER` | 注意書きボックス（αのみ。βは無し） | `banner.html` |
 | `LINE-H1` | `<h1>` 行（ライン印つき） | `h1.txt` |
 | `LINE-BUILDVER` | 設定画面のバージョン表記行 | `buildver.txt` |
+| `ALPHA-CHEAT` | 設定タブのチートカード（αのみ。βは空） | `cheat-card.html` |
 
 - 部品ファイルの中身は「BEGIN 行の直後から END 行の直前まで」のバイト列
   そのもの（インデント・末尾改行を含む）。空の部品は 0 バイト。
@@ -26,7 +27,28 @@
   同期する（ランは manifest から再生成するので手で触らない）。
   - α: `src/css/09-alpha-warning.css`、`src/js/41-alpha-warning.js`
     （警告帯のスタイルと閉じる操作。本体には混ぜない）
+  - α: `src/css/10-alpha-cheat.css`、`src/js/42-alpha-cheat.js`
+    （αチートのスタイルと本体。後述）
   - β: なし
+
+## αチート（旧 BetaCheat）の分離
+
+検証用チートは **α ライン専用**で、部品はすべて extras の仕組みに
+乗っている。β／本番への除去は手作業ではなく `set-line.py` の
+ライン切替で機械的に行われる（β側の部品は空・extras は無し）。
+
+- カード HTML: `ALPHA-CHEAT` 区間（部品 `cheat-card.html`、βは0バイト）
+- JS 本体: `src/js/42-alpha-cheat.js`（extras のため全 JS の最後に
+  読み込まれる。本体 init からは呼ばれず、ファイル末尾で自分で
+  `wire()` する）
+- CSS: `src/css/10-alpha-cheat.css`（`.cheat-*` はここだけに閉じる）
+- 本体側の受け口は不活性なまま全ラインに残るのが仕様:
+  まとめ買いゲート3箇所と `__betaPrimalStart` は `typeof` ガード、
+  時間加速は `__betaTimeSpeed`（既定値 1、`19-bees.js` 宣言）＋
+  メインループの `> 1` 分岐。チート不在時は一切発動しない。
+- 表示名は「αチート」に統一。内部識別子（`BetaCheat`、
+  `__betaCheatUnlocks`、専用キー `muse-clicker-beta-cheat-v1` 等）は
+  受け口と保存済みチート状態の互換のため据え置き。
 - 看板のスタイル（`.line-banner`／`.line-tag`／`.line-mark`）は共通シェル
   CSS（`src/css/02-shell.css`）側に置く。ライン固有なのは中身（文言と印）
   であって、枠のスタイルではないため。
