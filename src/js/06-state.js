@@ -648,7 +648,7 @@
     if(src.spStock && typeof src.spStock === 'object'){
       SEED_TYPE_IDS.forEach(function(id){
         var sp = Math.floor(Number(src.spStock[id]) || 0);
-        if(sp > 0) p.spStock[id] = sp;
+        if(sp > 0) p.spStock[id] = Math.min(sp, 1000000);
       });
     }
     /* 特化パッシブ pt の専用プール（本実装で追加した新規サブ

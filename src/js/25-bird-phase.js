@@ -32,7 +32,7 @@
     BREED_MICRO_PT: 0.02,          /* 増殖の産出1個につき対象種の改良進捗 +0.02pt（実績の累計には数えない） */
     /* --- 特化型の作成 --- */
     CRAFT_COST: 200,               /* 作成1回の材料：基本型の種 200個（消費は tryStartCraft の1回だけ） */
-    CRAFT_VPROGRESS: 500,          /* 作成1回でルーツへ入る改良進捗 500pt（＝200個×2.5、作成効率が乗る） */
+    CRAFT_VPROGRESS: 500,          /* 作成1回でルーツへ入る改良進捗 500pt（＝200個×2.5、作成効率と改良効率が乗る） */
     /* --- 品種改良 --- */
     VARIETY_BONUS_PER: 0.7,        /* 主接続：実効 bonus への加算 0.7 × ln(1＋BL) */
     VARIETY_SUB_PER: 0.25,         /* 副接続：収穫パッシブ獲得量 ×(1 ＋ 0.25 × ln(1＋BL)) */
@@ -315,25 +315,32 @@
   /* Settle every working bird's job against the wall clock.
      Timestamp-based like the distant groves, so time away from
      the page settles on the next tick. Jobs DO progress
-     offline, tied to the existing offline cap (8h, extended to
-     at most 72h): the first settle after a load clamps each
-     job's start so at most one cap's worth of absence counts.
+     offline, tied to the existing offline cap (offlineCapSec):
+     EVERY settle first clamps each job's start so at most one
+     cap's worth of time counts. For a job that settles every
+     tick the clamp never bites — its start is always within
+     one cycle of now (5 minutes breeding, 6h crafting, both
+     under the 8h minimum cap) — but a job that sat DORMANT
+     past the cap would otherwise settle its whole frozen span
+     at once: the flock shrinks at an ascension (the flock-call
+     blessings are per-cycle) or the layer locks, and when the
+     birds come back in the same session, with no reload in
+     between, the frozen start was never re-clamped. Running
+     the clamp on every settle closes that resume path with
+     the same yardstick as the load-time settle (the boot-only
+     clamp this replaces covered just the reload path).
      Breeding loops arithmetically; crafting loops per
      completion (bounded — 6h cycles cannot pile up far),
      honouring 次で自動終了 and waiting out material shortages
      instead of stopping. */
-  var bphaseBootClamped = false;
   function bphaseWork(now){
     if(!birdUnlocked() || !state.bphase) return;
     syncBirdJobs();
     var p = state.bphase, n = birdIndividualCount();
-    if(!bphaseBootClamped){
-      bphaseBootClamped = true;
-      var capMs = offlineCapSec() * 1000;
-      for(var ci = 0; ci < p.jobs.length; ci++){
-        var cj = p.jobs[ci];
-        if(cj && cj.start > 0 && now - cj.start > capMs) cj.start = now - capMs;
-      }
+    var capMs = offlineCapSec() * 1000;
+    for(var ci = 0; ci < p.jobs.length; ci++){
+      var cj = p.jobs[ci];
+      if(cj && cj.start > 0 && now - cj.start > capMs) cj.start = now - capMs;
     }
     for(var i = 0; i < n && i < p.jobs.length; i++){
       var j = p.jobs[i];
@@ -360,7 +367,7 @@
         while(now - j.start >= dur && guard < 512){
           guard++;
           addSpStock(j.type, 1);
-          addVProgress(j.type, BPHASE.CRAFT_VPROGRESS * craftEffMult(), true);
+          addVProgress(j.type, BPHASE.CRAFT_VPROGRESS * craftEffMult() * improveEffMult(), true);
           var nextStart = j.start + dur;
           if(j.stopAfter){ j.job = 'idle'; j.start = 0; j.stopAfter = false; lastBirdListSig = null; break; }
           j.start = 0;
@@ -843,7 +850,7 @@
       if(d.job === 'breed'){
         info.textContent = '増殖は ' + fmtTime(breedIntervalSec(d.type)) + ' に1回、' + breedYieldCount() + ' 個ずつ増える仕事よ（間隔は実績や恵み、品種レベルと特化パッシブで縮むわ）。実るたび、その種の品種改良にも微かな進み（1個につき +' + BPHASE.BREED_MICRO_PT + 'pt）が入るの。特化型を対象にすると、特化型の在庫へ増えていくわ。';
       }else{
-        info.textContent = '特化型の作成は ' + fmtTime(BPHASE.CRAFT_SECONDS) + ' かかる土壌タイプの仕事——タップでは縮まらないわ。材料は ' + seedDef(d.type).name + ' ' + BPHASE.CRAFT_COST + ' 個／回で、消費は各回の開始時に1回だけ。作るたび、材料にした種類（ルーツ）の品種改良に ' + Math.round(BPHASE.CRAFT_VPROGRESS * craftEffMult()) + 'pt の進みが入るの。指示しておけば自動で繰り返すけれど、材料が足りない間は待機して、揃い次第その場で再開するわ。';
+        info.textContent = '特化型の作成は ' + fmtTime(BPHASE.CRAFT_SECONDS) + ' かかる土壌タイプの仕事——タップでは縮まらないわ。材料は ' + seedDef(d.type).name + ' ' + BPHASE.CRAFT_COST + ' 個／回で、消費は各回の開始時に1回だけ。作るたび、材料にした種類（ルーツ）の品種改良に ' + Math.round(BPHASE.CRAFT_VPROGRESS * craftEffMult() * improveEffMult()) + 'pt の進みが入るの。指示しておけば自動で繰り返すけれど、材料が足りない間は待機して、揃い次第その場で再開するわ。';
       }
       body.appendChild(info);
     }
