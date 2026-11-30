@@ -16,6 +16,12 @@
      rerolls with per-property locks.
      ALL numbers below are PROVISIONAL (STAGE 3 first pass). */
   var DIG_RATE = 0.0001; /* survey points per second per strand (STAGE 4 tuning: scaled to the strand counts the tuned phase actually runs at) */
+  /* beta.56: the inventory cap — PROVISIONAL 500 (the decision
+     materials' recommendation). It is a technical safety valve
+     against save bloat and render load, NOT a balance cap;
+     overflow finds become points on the spot (see digGrantFind),
+     so excavation never stalls against it. */
+  var DIG_ITEM_CAP = 500;
   /* beta.51: depth is UNCAPPED (a single counter, digDepth), so
      the old fixed 3-tier tables became formulas. The survey cost
      keeps the old x3 ladder exactly: 100 x 3^(n-1) reproduces
@@ -278,6 +284,29 @@
       return { kind:'seed', type:type, n:n };
     }
     var it = digMakeItem(t, { mat: kind });
+    /* beta.56: auto-dismantle and the cap, judged HERE — the
+       single moment a new item arrives. Existing holdings are
+       never re-scanned (decided: new acquisitions only, for
+       load), and digGrantFind is the one path every find takes,
+       offline settlement included, so the judgement lands for
+       every arrival exactly once. A fresh item is never
+       equipped or protected, so the lock / equipped exemptions
+       hold structurally. The auto rule is checked first; the
+       cap catches what the rule lets through when the inventory
+       is full, and either way the find becomes points on the
+       spot instead of entering the list. */
+    var autoWhy = '';
+    if(digFilterMatch(d.autoFilter, it)) autoWhy = '自動分解';
+    else if((d.items || []).length >= DIG_ITEM_CAP) autoWhy = '所持上限のため自動分解';
+    if(autoWhy){
+      var ay = digDismantleYield(it);
+      d.points = (d.points || 0) + ay;
+      d.totalFound = (d.totalFound || 0) + 1;
+      digNoteFind(digItemName(it) + '（' + DIG_RARITY_NAMES[it.rarity] + '・Lv' + it.level + '）→ ' + autoWhy + ' +' + ay + 'pt');
+      v2FindNotify('発掘 <b>' + digItemName(it) + '</b>（' + DIG_RARITY_NAMES[it.rarity] + '・Lv' + it.level + '）は' + autoWhy + 'で <b>' + ay + ' pt</b> に変えたわ');
+      digSig = '';
+      return { kind: kind, item: it, auto: autoWhy, yield: ay };
+    }
     d.items.push(it);
     d.totalFound = (d.totalFound || 0) + 1;
     digNoteFind(digItemName(it) + '（' + DIG_RARITY_NAMES[it.rarity] + '・Lv' + it.level + '）');
@@ -881,7 +910,9 @@
     detailUid: function(){ return digDetailUid; },
     openFilter: digOpenFilter,
     filterStage: function(){ return digFilterStage; },
-    applyFilter: digApplyFilter
+    applyFilter: digApplyFilter,
+    /* beta.56: auto-dismantle / cap surface for the harness */
+    itemCap: function(){ return DIG_ITEM_CAP; }
   };
 
   function renderVine(forceV2){
