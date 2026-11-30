@@ -257,7 +257,7 @@
                  channel here (and in the no-bee path below),
                  never the online perSecond() itself, and never
                  the bees' auto-click channel beside it */
-              if(bnCmp(sdps, BN_ZERO) > 0) stepDew = bnAdd(stepDew, bnMulNum(bnMulNum(sdps, spSpiritOfflineMult()), stepSec));
+              if(bnCmp(sdps, BN_ZERO) > 0) stepDew = bnAdd(stepDew, bnMulNum(bnMulLog(sdps, spSpiritOfflineLog()), stepSec));
               stepDew = bnAdd(stepDew, beeAutoTapOffline(stepSec));
               /* the half-strength 蜜の加護 rides on the step's
                  whole dew — both channels together — as the one
@@ -279,7 +279,7 @@
             if(bnCmp(dps, BN_ZERO) > 0){
               gained = bnFromLog10(bnLog10(dps) + Math.log10(capped * offlineRate()));
               if(bnCmp(gained, BN_ZERO) <= 0) gained = BN_ZERO;
-              gained = bnMulNum(gained, spSpiritOfflineMult());
+              gained = bnMulLog(gained, spSpiritOfflineLog());
               /* the half-strength 蜜の加護， the same constant
                  as in the bee path above */
               if(honeyOffMult !== 1) gained = bnMulNum(gained, honeyOffMult);

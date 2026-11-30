@@ -50,7 +50,39 @@
     var v = Number(state.passive[id]);
     return (isFinite(v) && v > 0) ? v : 0;
   }
-  function passiveLog(id){ return passivePt(id) * passiveK(id); }
+  /* The RAW passive log: banked pt x the type's coefficient.
+     This is a log10 multiplier by definition — the quantity
+     that used to be materialised as 10^rawLog by passiveMult,
+     which overflowed the double range (rawLog > ~308.25) into
+     Infinity and, through bnMulNum, into a fabricated
+     { m:1, e:1e12 } amount. The banked pt and K stay exactly
+     as they are; the conversion below lives on the EFFECT
+     side only, so existing saves are re-read safely. */
+  function passiveLogRaw(id){ return passivePt(id) * passiveK(id); }
+  /* beta.54 soft cap on the effective passive log — the shape
+     あけ chose (2026-12-01): "decays forever, but has no
+     ceiling". At and below the knee the effective log IS the
+     raw log, untouched; past the knee the tail is logarithmic,
+     f(x) = KNEE + B x ln(1 + (x - KNEE) / B), so the effective
+     log keeps growing without bound while its increments
+     decay towards zero. Value and slope are both continuous
+     at the knee. The finite-asymptote soft-min form was
+     considered and rejected: settling onto a finite ceiling
+     is a ceiling by another name. KNEE / B are 仮置き (alpha
+     placeholders): with them, the raw log at the old overflow
+     thresholds (~308.25) reads back as ~221.3. */
+  var PASSIVE_LOG_KNEE = 150;
+  var PASSIVE_LOG_TAIL = 50;
+  function softCapLogTail(x){
+    if(!(x > 0)) return 0;
+    if(x <= PASSIVE_LOG_KNEE) return x;
+    return PASSIVE_LOG_KNEE + PASSIVE_LOG_TAIL * Math.log(1 + (x - PASSIVE_LOG_KNEE) / PASSIVE_LOG_TAIL);
+  }
+  /* The EFFECTIVE passive log — the one every effect reader
+     (finishProd's 'all' addition, the boost logs, the channel
+     factors, the display) shares. For any finite banked pt
+     this is always a finite log. */
+  function passiveLog(id){ return softCapLogTail(passiveLogRaw(id)); }
   function passiveMult(id){ return Math.pow(10, passiveLog(id)); }
   /* 土 passive, power side: compressed extra steps, the passive's
      half of the effective soil level (see soilEffectiveLevel).
@@ -63,8 +95,15 @@
   /* 土 passive, time side: the factor for soil growth speed
      (multiplied) and maturation length (divided). Same value as
      passiveMult('soil'); named separately so the soil wiring
-     reads as time-side only. */
-  function soilPassiveTimeMult(){ return Math.pow(10, passivePt('soil') * PASSIVE_K.soil); }
+     reads as time-side only. beta.54: it reads the same
+     soft-capped effective log as every other passive, so the
+     time factor can no longer overflow to Infinity either
+     (the raw form fired at pt ~3.08M); below the knee
+     (pt <= 1.5M on the soil coefficient) it is unchanged.
+     A time-domain-specific tuning of the knee / tail is a
+     separate later decision — the shared placeholder is used
+     here so the overflow path closes now. */
+  function soilPassiveTimeMult(){ return Math.pow(10, passiveLog('soil')); }
   function fmtPt(v){
     var r = Math.round(v * 10) / 10;
     return (r % 1 === 0) ? String(Math.round(r)) : r.toFixed(1);
@@ -80,6 +119,8 @@
   function fmtPassiveMult(id){
     var m = passiveMult(id);
     if(isFinite(m) && m < 1000) return m < 1.1 ? m.toFixed(3) : m.toFixed(2);
+    /* passiveLog is the soft-capped effective log (beta.54),
+       so the fallback displays the factor actually in force */
     return fmt(bnFromLog10(passiveLog(id)));
   }
   function seedCompositionKey(now){

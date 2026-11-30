@@ -87,8 +87,10 @@
      together: permanent tree nodes (the 指数 branch of the 大樹，
      +0.047 in total, plus the fruit-garden branch's +0.007 and the
      vine branch's +0.005 — the tree's exponent sums to +0.059),
-     per-run one-time blessings carrying an `exp` field (+0.033 in
-     total), and the second layer's 指数 nodes (+0.043).
+     per-run one-time blessings carrying an `exp` field (+0.075 in
+     total — the nine 指数の blessings, 0.002..0.016; an older
+     comment here said +0.033, from before the last three were
+     added), and the second layer's 指数 nodes (+0.043).
      A tiny increment looks negligible early and grows teeth as raw
      production climbs — that is the point of exponent-space scaling. */
   function expBoost(){

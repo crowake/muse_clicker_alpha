@@ -101,8 +101,13 @@
        the つる harvest passive frames the whole tap category too.
        The つる SPECIALIZED passive joins here as its own frame:
        it covers the whole tap category, so bee auto-clicks (which
-       are paid through clickGain) inherit it from this one site. */
-    return bnMulNum(bnMulNum(bnMulNum(total, seedMult('tsuru')), passiveMult('tsuru')), spTapMult());
+       are paid through clickGain) inherit it from this one site.
+       beta.54: both passives join as LOG additions (bnMulLog) —
+       their factors are logs by definition, and materialising
+       them as doubles is what overflowed into Infinity. The
+       seed factor stays a bnMulNum: it is a bounded Mult
+       (plot counts), converted at this one boundary. */
+    return bnMulLog(bnMulNum(total, seedMult('tsuru')), passiveLog('tsuru') + spTapLog());
   }
   function perSecond(){
     var v = prodCached('ps');
@@ -116,8 +121,10 @@
     var L = logOf(base) + logOf(pct) + logOf(onceMult('auto')) + logOf(treeMult('auto')) + logOf(achBonusMult('auto')) + logOf(allPctMult()) + buffLog('auto') + heraldAssistLog();
     /* 精霊の種 lifts the auto-production stream (spirits, root
        network, crystal resonance — the whole auto category);
-       the 精霊 harvest passive frames the same whole category */
-    return bnMulNum(bnMulNum(finishProd(L), seedMult('spirit')), passiveMult('spirit'));
+       the 精霊 harvest passive frames the same whole category.
+       beta.54: the passive joins as a log addition (bnMulLog),
+       never as a materialised double — see clickGainRaw. */
+    return bnMulLog(bnMulNum(finishProd(L), seedMult('spirit')), passiveLog('spirit'));
   }
   function bloomEvery(){ return Math.max(2, 6 - state.lv.bloom); }
   function flowerBonus(){
@@ -139,8 +146,12 @@
        the reward here, and the bloom supply in bloomAt.
        vine2 (beta.14): the flower-family repeatable quests'
        layered accumulation joins this same flower channel, as a
-       log add beside the 花 harvest passive's factor */
-    return bnMulNum(bnMulNum(bnMulNum(finishProd(L), seedMult('flower')), passiveMult('flower')), Math.pow(10, vine2LayerLog('flower')));
+       log add beside the 花 harvest passive's factor.
+       beta.54: the passive AND the vine2 layer both join as log
+       additions in the one bnMulLog — neither is materialised
+       as a double any more (the layer log's Math.pow(10, ...)
+       round-trip was the same overflow shape in theory). */
+    return bnMulLog(bnMulNum(finishProd(L), seedMult('flower')), passiveLog('flower') + vine2LayerLog('flower'));
   }
   /* Two-stage price curve for the five capped upgrades
      （上限突破・参）: up to Lv.75 the raw price follows the normal

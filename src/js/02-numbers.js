@@ -9,10 +9,21 @@
      level is the design's ceiling. Old saves stored plain doubles;
      toBN() converts them losslessly, so currencies carry over at
      equal value. */
+  /* beta.54: count of non-finite inputs dropped at the numeric
+     core's boundaries (see bn / bnFromLog10 / bnMulNum below).
+     A non-finite value is not "a very large quantity" — it is
+     an input that failed to be a quantity at all, and it must
+     never be converted into a plausible-looking real amount
+     (the old bnFromLog10 Infinity -> 1e12 clamp manufactured
+     exactly such an amount). Drops land on zero, the same
+     landing as other invalid input, but are counted here so
+     the event stays diagnosable. */
+  var bnNonFiniteDrops = 0;
   function bn(m, e){
     if(COST_ON) COST.bnGen++;
     if(m == null || isNaN(m) || !isFinite(m) || m === 0) return { m:0, e:0 };
     e = Math.floor(e || 0);
+    if(!isFinite(e)){ bnNonFiniteDrops++; return { m:0, e:0 }; }
     var shift = Math.floor(Math.log10(Math.abs(m)));
     var mm = m / Math.pow(10, shift);
     mm = Math.round(mm * 1e12) / 1e12; /* shake off log-space dust (14.999999 -> 15) */
@@ -26,8 +37,15 @@
   }
   function bnFromLog10(L){
     if(COST_ON) COST.bnOps++;
-    if(L == null || isNaN(L) || L === -Infinity) return { m:0, e:0 };
-    if(L === Infinity) L = 1e12;
+    if(L == null || L === -Infinity) return { m:0, e:0 };
+    /* beta.54: a non-finite log is NOT clamped to a finite one
+       any more (the old L = 1e12 for +Infinity turned a failed
+       computation into a real { m:1, e:1e12 } amount, which
+       then grew through ordinary additions into corrupt
+       balances). NaN and +Infinity are dropped to zero and
+       counted; -Infinity above stays the plain log-of-zero
+       and lands on zero without counting. */
+    if(!isFinite(L)){ bnNonFiniteDrops++; return { m:0, e:0 }; }
     var e = Math.floor(L);
     return bn(Math.pow(10, L - e), e);
   }
@@ -65,7 +83,29 @@
     if(COST_ON) COST.bnOps++;
     a = toBN(a);
     if(!a.m || k == null || isNaN(k) || k <= 0) return { m:0, e:0 };
+    /* beta.54: a non-finite scalar is not a multiplier. Drop
+       to zero (and count it) instead of letting log10(k) =
+       Infinity flow into bnFromLog10. Finite positive scalars
+       — seconds, counts, bounded Mult values — are unaffected. */
+    if(!isFinite(k)){ bnNonFiniteDrops++; return { m:0, e:0 }; }
     return bnFromLog10(bnLog10(a) + Math.log10(k));
+  }
+  /* beta.54: multiply a BN by 10^deltaLog, adding in log space
+     without ever materialising the factor as a double. This is
+     the boundary for factors that ARE logs by definition (the
+     harvest passives' effective logs, the specialized passive
+     logs, vine2 layer logs): a factor past the double ceiling
+     (~10^308) stays an ordinary finite log here, where
+     bnMulNum(a, Math.pow(10, log)) would have produced
+     Infinity. A non-finite deltaLog is dropped to zero and
+     counted, exactly like the other boundaries. */
+  function bnMulLog(a, deltaLog){
+    if(COST_ON) COST.bnOps++;
+    a = toBN(a);
+    if(!a.m) return { m:0, e:0 };
+    if(deltaLog == null || !isFinite(deltaLog)){ bnNonFiniteDrops++; return { m:0, e:0 }; }
+    if(deltaLog === 0) return a;
+    return bnFromLog10(bnLog10(a) + deltaLog);
   }
   function bnCmp(a, b){
     if(COST_ON) COST.bnOps++;

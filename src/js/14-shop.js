@@ -528,15 +528,23 @@
     }
     function clickAfter(def, n, delta, psAfter){
       var total = CG;
-      var S = seedMult('tsuru') * passiveMult('tsuru') * spTapMult();
+      /* beta.54: the tap channel's tail factor （種 x つる
+         passive x つる特化 passive) is carried as a LOG (logS),
+         not as the double product S it used to be — that
+         product overflowed to Infinity once the passives' raw
+         factors passed the double range, which broke this
+         preview. The seed factor is a bounded Mult and enters
+         through log10 at this boundary; the two passives are
+         logs already (the same sum clickGainRaw adds). */
+      var logS = Math.log10(seedMult('tsuru')) + passiveLog('tsuru') + spTapLog();
       var pct = tapPct();
       var fever = Math.pow(10, buffLogOnly('click'));
       var linked = pct > 0 ? bnMulNum(bnMulNum(PS, pct), fever) : BN_ZERO;
-      var flat = bnSub(bnMulNum(total, 1 / S), linked);
+      var flat = bnSub(bnMulLog(total, -logS), linked);
       if(!flat.m) return fullAfter(def, n, 'cg');
       var flatAfter = bnFromLog10(bnLog10(flat) + delta * expF);
       var linkedAfter = (psAfter && pct > 0) ? bnMulNum(bnMulNum(psAfter, pct), fever) : linked;
-      return bnMulNum(bnAdd(flatAfter, linkedAfter), S);
+      return bnMulLog(bnAdd(flatAfter, linkedAfter), logS);
     }
     UPGRADES.forEach(function(def){
       if(upgLocked(def)) return;
