@@ -1,6 +1,7 @@
 {
   "entry": "index.html",
-  "gameVersion": "3.6.6-beta.42",
+  "gameVersion": "3.6.6-beta.43",
+  "line": "alpha",
   "css": [
     "src/css/01-base.css",
     "src/css/02-shell.css",
@@ -13,6 +14,7 @@
     "src/css/09-alpha-warning.css"
   ],
   "js": [
+    "src/js/00-line-header.js",
     "src/js/01-prelude.js",
     "src/js/02-numbers.js",
     "src/js/03-defs-upgrades.js",

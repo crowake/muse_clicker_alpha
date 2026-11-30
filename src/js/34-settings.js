@@ -56,7 +56,7 @@
   (function(){
     var verEl = $('buildVer');
     if(!verEl) return;
-    verEl.textContent = '森のミューズ クリッカー β v' + GAME_VERSION;
+    verEl.textContent = '森のミューズ クリッカー' + (LINE_MARK ? ' ' + LINE_MARK : '') + ' v' + GAME_VERSION;
     var taps = 0, tapTimer = null;
     verEl.addEventListener('click', function(){
       taps++;
