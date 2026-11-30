@@ -3,13 +3,21 @@
   var portrait = frame.querySelector('img.portrait');
   var imgLoading = $('imgLoading'), imgLoadingText = $('imgLoadingText');
   var IMG_SRC = 'Resource/muse.webp', ALRAUNE_SRC = 'Resource/alraune.webp?v=2', IMG_MAX_RETRIES = 4, imgAttempt = 0, imgDone = false;
+  /* alrauneShown is declared HERE, not in 18-events.js where the
+     portrait-sync machinery lives: portraitReady() below can run
+     during this file's own evaluation (cached portrait), before
+     later files have been evaluated, and in the split loading an
+     undeclared identifier is a ReferenceError (the single-file
+     IIFE only survived it through var hoisting). The assignment
+     point stays in 18-events.js, next to syncPortraitSrc(). */
+  var alrauneShown = false;
   function portraitReady(){
     if(imgDone) return;
     imgDone = true;
     frame.classList.add('ready');
     /* if an alraune swap was requested before the main portrait
        finished loading, apply it now that the image is ready
-       (alrauneShown is declared later in this scope; it is only
+       (alrauneShown is declared above in this file; it is only
        ever true after the whole script has run). Cache check:
        touch src only when it differs from the desired image. */
     if(alrauneShown && portrait.getAttribute('src') !== ALRAUNE_SRC) portrait.src = ALRAUNE_SRC;

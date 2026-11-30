@@ -178,7 +178,8 @@
      sticking on the old image. The ?v=2 query pins the portrait
      to the current illustration file rather than any earlier
      cached copy of it. */
-  var alrauneShown = false;
+  alrauneShown = false; /* declared in 10-presentation.js: portraitReady()
+     may read it during that file's evaluation, before this file runs */
   function syncPortraitSrc(){
     var want = alrauneShown ? ALRAUNE_SRC : IMG_SRC;
     if(portrait.getAttribute('src') !== want) portrait.src = want;
