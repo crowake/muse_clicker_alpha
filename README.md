@@ -1,7 +1,10 @@
 # muse_clicker_alpha — 森のミューズ クリッカー α版（開発ソース）
 
+> **⚠ α版（開発中）— 未公開の内容（ネタバレ）を含みます。セーブデータの互換性は保証されません**
+> これは開発中のα版です。本番・β版には未反映の内容を含みます。
+
 α版アーティファクト（sen-nomiyuzu-kurituka-b）の **Git 正本**。
-現行: GAME_VERSION `3.6.6-beta.40`。
+現行: GAME_VERSION `3.6.6-beta.41`。
 
 このリポジトリは通常の Web プロジェクトの形をしており、**トップの
 `index.html` からそのまま遊べる**（静的サーバで配信するだけ）。
@@ -10,12 +13,15 @@
 
 - `index.html` — 起点。`src/css/*.css` を link、`src/js/*.js` を script で
   読み込み、画像は `Resource/…` を相対パスで参照する。
-- `src/css/` — コンポーネント単位の CSS 8 ファイル（読み込み順＝カスケード順）。
-- `src/js/` — 機能・システム単位の JS 40 ファイル。script タグの読み込み順が
+- `src/css/` — コンポーネント単位の CSS 9 ファイル（読み込み順＝カスケード順）。
+  末尾の `09-alpha-warning.css` はα専用（β昇格時に除去）。
+- `src/js/` — 機能・システム単位の JS 41 ファイル。script タグの読み込み順が
   そのまま実行順。元は 1 本の IIFE に包まれていたため、各ファイル冒頭に
   `"use strict";` を置き、IIFE の開閉行だけは export.py 側が保持する
   （下記「書き出し」参照）。字下げが全体に 2 スペース残っているのは、
   書き出しのバイト一致を優先したため。
+  末尾の `41-alpha-warning.js` と index.html 内の
+  `<!-- ALPHA-WARNING:BEGIN/END -->` 区間はα専用（β昇格時に除去）。
 - `Resource/` — 画像データの正本置き場
   （muse.webp／alraune.webp／spirit.gif／bloom.gif／icon.webp）。
 - `assets/` — 画像以外の外部ファイル（debug.html のみ。ゲームからは

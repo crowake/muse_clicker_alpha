@@ -32,9 +32,16 @@
 <link rel="stylesheet" href="src/css/06-tree.css">
 <link rel="stylesheet" href="src/css/07-primal.css">
 <link rel="stylesheet" href="src/css/08-overlays.css">
+<link rel="stylesheet" href="src/css/09-alpha-warning.css">
 </head>
 <body>
 <div class="wrap">
+<!-- ALPHA-WARNING:BEGIN -->
+  <div class="alpha-warning" id="alphaWarning" role="alert">
+    <span class="alpha-warning-text">⚠ α版（開発中）— 未公開の内容（ネタバレ）を含みます。セーブデータの互換性は保証されません</span>
+    <button type="button" class="alpha-warning-close" id="alphaWarningClose" aria-label="警告を閉じる">×</button>
+  </div>
+<!-- ALPHA-WARNING:END -->
   <div class="drawer-backdrop" id="panelBackdrop" aria-hidden="true"></div>
   <aside class="panel-drawer" id="panelDrawer" aria-label="操作パネル" aria-hidden="true">
     <div class="drawer-head">
@@ -1156,7 +1163,7 @@
             </div>
           </div>
         </div>
-                <p class="build-ver" id="buildVer">森のミューズ クリッカー β v3.6.6-beta.40</p>
+                <p class="build-ver" id="buildVer">森のミューズ クリッカー β v3.6.6-beta.41</p>
       </div>
     </section>
   </div>
@@ -1363,5 +1370,6 @@
 <script src="src/js/38-debug-cost.js"></script>
 <script src="src/js/39-init.js"></script>
 <script src="src/js/40-main-loop.js"></script>
+<script src="src/js/41-alpha-warning.js"></script>
 </body>
 </html>

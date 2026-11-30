@@ -1,0 +1,19 @@
+  /* ===== ALPHA-WARNING (α専用・β昇格時にこのファイルごと除去) =====
+     帯のスタイルはこのファイルだけに閉じる。本体 CSS には触らない。 */
+  .alpha-warning{
+    display:flex;align-items:center;gap:10px;
+    margin:0 0 14px;padding:10px 14px;
+    background:#fdf3d7;border:1.5px solid var(--gold-bright);border-radius:12px;
+    color:#5c4303;font-size:13.5px;line-height:1.6;font-weight:700;
+    box-shadow:0 6px 18px rgba(168,127,20,.18);
+  }
+  @media (prefers-color-scheme: dark){
+    .alpha-warning{background:#3a2f10;color:#f5df9e;box-shadow:0 6px 18px rgba(0,0,0,.4);}
+  }
+  .alpha-warning-text{flex:1 1 auto;text-align:left;}
+  .alpha-warning-close{
+    flex:0 0 auto;width:30px;height:30px;border-radius:50%;
+    border:1px solid currentColor;background:transparent;color:inherit;
+    font-size:16px;line-height:1;cursor:pointer;padding:0;
+  }
+  .alpha-warning-close:active{transform:scale(.94);}
