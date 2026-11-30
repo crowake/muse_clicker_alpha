@@ -189,9 +189,9 @@
     if(ceilRev && !body.getAttribute('data-filled')){
       body.setAttribute('data-filled', '1');
       body.innerHTML = named(
-        '<p class="note">生産が <b>e250</b> を超えると臨界が始まって、森は止まらなくなるわ。生産が<b>旧き天井（約1.8e308）</b>に届いた周回は、無秩序の自然に呑まれて<b>強制自然転輪</b>になるの。核は通常の計算で得られるし、カンストのたびに謎の通貨も手に入るわ。</p>' +
-        '<p class="note">謎の追加ツリーの最初の枝を開けた状態でカンストすると<b>原初回帰（限界突破）</b>：謎の通貨の名は「原初の核」と判明し、原初掌握が開かれて、天井を超えてどこまでも生産を伸ばせるようになるわ。第二層は、天井の先の進行と、第一層への還元（核の増加など）を支えるの。</p>' +
-        '<p class="note"><b>原初回帰後の原初の核</b>：供給は止まらないわ。突破後は強制自然転輪が起きない代わりに、旧き天井を超えた状態で自然転輪を行うと、その周回の実りとして原初の核が得られるの。得られる数は超えた分で増えて、ちょうど天井で 1 個、そこから天井を10桁超えるごとに +1。「混沌の実り」の +1 も、この獲得にそのまま乗るわ。</p>');
+        '<div class="help-word"><button type="button" class="help-word-head" aria-expanded="false">臨界と強制自然転輪</button><div class="help-word-body"><p class="note">生産が <b>e250</b> を超えると臨界が始まって、森は止まらなくなるわ。生産が<b>旧き天井（約1.8e308）</b>に届いた周回は、無秩序の自然に呑まれて<b>強制自然転輪</b>になるの。核は通常の計算で得られるし、カンストのたびに謎の通貨も手に入るわ。</p></div></div>' +
+        '<div class="help-word"><button type="button" class="help-word-head" aria-expanded="false">原初回帰（限界突破）</button><div class="help-word-body"><p class="note">謎の追加ツリーの最初の枝を開けた状態でカンストすると<b>原初回帰（限界突破）</b>：謎の通貨の名は「原初の核」と判明し、原初掌握が開かれて、天井を超えてどこまでも生産を伸ばせるようになるわ。第二層は、天井の先の進行と、第一層への還元（核の増加など）を支えるの。</p></div></div>' +
+        '<div class="help-word"><button type="button" class="help-word-head" aria-expanded="false">原初回帰後の原初の核</button><div class="help-word-body"><p class="note"><b>原初回帰後の原初の核</b>：供給は止まらないわ。突破後は強制自然転輪が起きない代わりに、旧き天井を超えた状態で自然転輪を行うと、その周回の実りとして原初の核が得られるの。得られる数は超えた分で増えて、ちょうど天井で 1 個、そこから天井を10桁超えるごとに +1。「混沌の実り」の +1 も、この獲得にそのまま乗るわ。</p></div></div>');
     }
   }
 
@@ -741,10 +741,10 @@
      where the player is — no jump to the help tab, so the open
      panel, the active tab and every scroll position survive. The
      popup's text is cloned live from the help tab's own sections,
-     so it can never drift from the help page; the ceiling section
-     keeps its spoiler gate because the clone copies whatever the
-     help tab itself would show (renderHelp runs first for that
-     one). The wrap is the usual .modal-wrap, layered above the
+     so it can never drift from the help page; the gated sections
+     keep their spoiler gates because the clone copies whatever the
+     help tab itself would show (renderHelp runs first). The wrap
+     is the usual .modal-wrap, layered above the
      drawer and the tree screen, so while the popup is up nothing
      behind it can be tapped; closing it hands control straight
      back. Display and navigation only — no numbers, no saves. ---- */
@@ -756,16 +756,35 @@
     var sec = $(anchorId);
     var popup = $('helpPopup');
     if(!sec || !popup) return;
-    if(anchorId === 'help-ceiling' || anchorId === 'help-vine') renderHelp(true);
+    /* beta.40: renderHelp runs for every section now, not just the
+       ceiling/vine — the gates (gateCap/gateL2 fragments, the vine
+       cycle word, the ceiling body) live on inline display set by
+       renderHelp, and the clone must copy exactly the gated state
+       the help tab itself would show. */
+    renderHelp(true);
     var titleEl = sec.querySelector('h2');
     $('helpPopupTitle').textContent = titleEl ? titleEl.textContent : 'ヘルプ';
     var body = $('helpPopupBody');
     body.innerHTML = '';
-    Array.prototype.forEach.call(sec.children, function(ch){
+    var catBody = sec.querySelector('.help-cat-body');
+    Array.prototype.forEach.call(catBody ? catBody.children : sec.children, function(ch){
       if(ch.tagName === 'H2') return;
       var clone = ch.cloneNode(true);
       stripCloneIds(clone);
       body.appendChild(clone);
+    });
+    /* beta.40: inside the popup every word starts expanded — the
+       same full read the old popup gave when it showed the whole
+       section at once. Each word head still toggles in place (the
+       delegated accordion listener below covers the clones, and
+       the JS-filled ceiling words too). A gated word keeps its
+       inline display:none through the clone, so expansion here
+       can never unfold a spoiler into view. */
+    body.querySelectorAll('.help-word').forEach(function(w){
+      w.classList.add('open');
+      w.classList.remove('s-open');
+      var wh = w.querySelector('.help-word-head');
+      if(wh) wh.setAttribute('aria-expanded', 'true');
     });
     /* Help text goes through the same {PlayerName} substitution as
        every other screen (the help tab's own static text is rendered
@@ -851,6 +870,29 @@
       openHelpPopup(b.getAttribute('data-help'));
     });
   });
+  /* beta.40: help accordion toggles. One delegated listener, so
+     the words renderHelp fills into the ceiling section later and
+     the clones inside the explanation popup toggle exactly like
+     the static ones. Toggling only flips the .open class and
+     aria-expanded — the state lives in the live DOM alone and is
+     never written to the save. A gated element's inline
+     display:none is untouched by this, so a spoiler stays hidden
+     no matter which classes its word or section carries. */
+  document.addEventListener('click', function(e){
+    var t = e.target;
+    if(!t || !t.closest) return;
+    var catHead = t.closest('.help-cat-head');
+    if(catHead){
+      var sec = catHead.closest('.helpsec');
+      if(sec) catHead.setAttribute('aria-expanded', sec.classList.toggle('open') ? 'true' : 'false');
+      return;
+    }
+    var wordHead = t.closest('.help-word-head');
+    if(wordHead){
+      var w = wordHead.closest('.help-word');
+      if(w) wordHead.setAttribute('aria-expanded', w.classList.toggle('open') ? 'true' : 'false');
+    }
+  });
   var helpPopupEl = $('helpPopup');
   if(helpPopupEl){
     $('helpPopupClose').addEventListener('click', closeHelpPopup);
@@ -892,6 +934,19 @@
       var ok = !q || sec.textContent.indexOf(q) !== -1;
       sec.style.display = ok ? '' : 'none';
       if(ok) any = true;
+      /* beta.40: while a term is present, a matching category is
+         shown expanded and, inside it, every word whose text
+         contains the term is shown expanded — via the search-only
+         .s-open class, kept apart from the player's own .open
+         toggles. Clearing the term strips .s-open everywhere and
+         the player's own open state returns exactly as it was.
+         Gated elements keep renderHelp's inline display:none,
+         which wins over .s-open, so a search can never unfold a
+         spoiler either. */
+      sec.classList.toggle('s-open', !!q && ok);
+      sec.querySelectorAll('.help-word').forEach(function(w){
+        w.classList.toggle('s-open', !!q && ok && w.textContent.indexOf(q) !== -1);
+      });
     });
     var empty = $('helpSearchEmpty');
     if(empty){

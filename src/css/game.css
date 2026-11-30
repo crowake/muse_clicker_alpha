@@ -305,6 +305,38 @@
   .helpbtn:active{transform:scale(.92);}
   .helpsec p.note{margin:0 0 8px;}
   .helpsec p.note:last-child{margin-bottom:0;}
+  /* beta.40: the help tab is a three-tier accordion — category
+     (the old .helpsec cards) -> word -> the original paragraph.
+     Headers follow the vine panel's collapse manner: a full-width,
+     left-aligned button whose prefix is ▾ while open and ▸ while
+     closed (drawn by ::before so the h2's own text — read as the
+     popup title — stays exactly the section title), with
+     aria-expanded swapped on toggle. Open state lives only in
+     classes on the live DOM (.open = the player's own toggle,
+     .s-open = the search's transient expansion); nothing is saved.
+     Spoiler gates keep their inline display:none from renderHelp,
+     which always wins over these class rules, so gated words and
+     fragments can never be unfolded into view. */
+  .help-cat-head{display:block;width:100%;text-align:left;font-family:inherit;background:none;border:none;padding:0;cursor:pointer;color:inherit;}
+  .help-cat-head h2{display:inline;margin:0;}
+  .help-cat-head::before{content:"▸ ";color:var(--emerald-deep);}
+  .helpsec.open>.help-cat-head::before,.helpsec.s-open>.help-cat-head::before{content:"▾ ";}
+  .help-cat-body{display:none;margin-top:10px;}
+  .helpsec.open>.help-cat-body,.helpsec.s-open>.help-cat-body{display:block;}
+  .help-word{border-top:1px solid var(--card-line);padding:2px 0;}
+  .help-cat-body>.help-word:first-child{border-top:none;}
+  .help-word-head{display:block;width:100%;text-align:left;font-family:inherit;font-size:14.5px;font-weight:700;color:var(--emerald-deep);background:none;border:none;padding:8px 0;cursor:pointer;}
+  .help-word-head::before{content:"▸ ";color:var(--gold);}
+  .help-word.open>.help-word-head::before,.help-word.s-open>.help-word-head::before{content:"▾ ";}
+  .help-word-body{display:none;padding:0 0 8px 16px;}
+  .help-word.open>.help-word-body,.help-word.s-open>.help-word-body{display:block;}
+  .help-word-body p.note:last-child{margin-bottom:0;}
+  /* The same word rows inside the explanation popup: a light
+     divider rhythm, and the body text keeps the popup's sizing. */
+  .help-modal .help-popup-body .help-word{border-top:1px solid var(--card-line);padding:2px 0;}
+  .help-modal .help-popup-body .help-word:first-child{border-top:none;}
+  .help-modal .help-popup-body .help-word-body p.note{font-size:13.5px;line-height:1.75;color:var(--ink-soft);margin:0 0 8px;}
+  .help-modal .help-popup-body .help-word-body p.note:last-child{margin-bottom:0;}
   .upg.done{opacity:.85;}
   .upg.done button{background:var(--gold);color:#3a2c00;}
 
