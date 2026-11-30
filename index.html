@@ -71,7 +71,7 @@
     <div class="taskbar-inner">
       <button type="button" class="task-btn" data-panel="shop" id="taskShop" aria-haspopup="true" aria-expanded="false">購入<span class="newcnt" id="newsCntShop"></span></button>
       <button type="button" class="task-btn" data-panel="bee" id="taskBee" style="display:none;" aria-haspopup="true" aria-expanded="false">蜂</button>
-      <button type="button" class="task-btn" data-panel="soil" id="taskSoil" style="display:none;" aria-haspopup="true" aria-expanded="false">土壌</button>
+      <button type="button" class="task-btn" data-panel="soil" id="taskSoil" style="display:none;" aria-haspopup="true" aria-expanded="false">土壌<span class="newtag" id="soilTabNew" style="display:none;">新規</span></button>
       <button type="button" class="task-btn" data-panel="fruit" id="taskFruit" style="display:none;" aria-haspopup="true" aria-expanded="false">果実園</button>
       <button type="button" class="task-btn" data-panel="bird" id="taskBird" style="display:none;" aria-haspopup="true" aria-expanded="false">鳥</button>
       <button type="button" class="task-btn" data-panel="vine" id="taskVine" style="display:none;" aria-haspopup="true" aria-expanded="false">蔦</button>
@@ -747,13 +747,13 @@
             <div class="help-word">
               <button type="button" class="help-word-head" aria-expanded="false">発掘の解放</button>
               <div class="help-word-body">
-                <p class="note">巡る蔦の根が育ってくると、一回限りクエスト「根を伸ばす」で<b>発掘</b>が開くわ。開いたあとは土壌タブの一番上が発掘の場所になるの。根は蔦の本数に応じて自動で土を調べていって、調査が満ちるたびに、<b>種</b>か、装備になる<b>琥珀</b>や<b>化石</b>を掘り出すわ。もっと深い層は、続く一回限りクエストで順に開いていくの。</p>
+                <p class="note">巡る蔦のメインクエスト「辿る手」を達成すると、土壌タブの一番上に<b>発掘</b>が開くわ。根は蔦の本数に応じて自動で土を調べていって、調査が満ちるたびに、<b>種</b>か、装備になる<b>琥珀</b>や<b>化石</b>を掘り出すわ。掘る深さは自分で選べて、深い層ほど調査に時間がかかる代わりに、高いレベルの装備が眠っているの。深さは、繰り返しクエスト「根を伸ばす」や一回限りクエスト「深みへ」「さらに深く」で、<b>上限なく</b>伸ばしていけるわ。身に着けられる装備の枠は、メインクエストの報酬で増えていくの。</p>
               </div>
             </div>
             <div class="help-word">
               <button type="button" class="help-word-head" aria-expanded="false">強さはレベルだけ</button>
               <div class="help-word-body">
-                <p class="note"><b>装備の強さは「レベル」だけ</b>で決まるの。レベルは掘った深さで決まっていて、性能の数値は全部レベルから計算されるわ。もう一つの物差し<b>レアリティ</b>（コモン／アンコモン／レア／エピック／レジェンダリー）は、数値には一切触れず、<b>付く性能の数</b>（1〜5個）だけを決めるの。レアリティの上限は森の進行で上がっていくわ。</p>
+                <p class="note"><b>装備の強さは「レベル」だけ</b>で決まるの。レベルは掘った深さで決まっていて、深さが1段増えるごとに、出る装備のレベルも1ずつ上がっていくわ。性能の数値は全部レベルから計算されるの。もう一つの物差し<b>レアリティ</b>（コモン／アンコモン／レア／エピック／レジェンダリー）は、数値には一切触れず、<b>付く性能の数</b>（1〜5個）だけを決めるの。レアリティの上限は森の進行で上がっていくわ（発掘が開いたあと、メインクエスト「深い巡り」でレア、「あと一歩の静けさ」でエピックまで）。</p>
               </div>
             </div>
             <div class="help-word">
@@ -1152,7 +1152,7 @@
           </div>
         </div>
 <!-- LINE-BUILDVER:BEGIN -->
-                <p class="build-ver" id="buildVer">森のミューズ クリッカー α v3.6.6-beta.50</p>
+                <p class="build-ver" id="buildVer">森のミューズ クリッカー α v3.6.6-beta.51</p>
 <!-- LINE-BUILDVER:END -->
       </div>
     </section>

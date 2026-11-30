@@ -198,11 +198,11 @@
          prog and count stay exactly as they are until it opens) */
       if(vine2TierLocked(q)) continue;
       if(q.reqType === 'grow'){
-        if(vine2Total() >= q.req) vine2CompleteQuest(q);
+        if(vine2Total() >= vine2ReqOf(q)) vine2CompleteQuest(q);
       }else{
         var effStrands = vine2QuestStrands(q.id);
         if(effStrands > 0) s.prog = (s.prog || 0) + effStrands * dt * qm;
-        if(s.prog >= q.req){
+        if(s.prog >= vine2ReqOf(q)){
           /* At most ONE completion per quest per tick, for every
              quest kind. Any overflow past the requirement is
              discarded (vine2CompleteQuest resets a repeatable's
@@ -240,7 +240,7 @@
     VINE_QUESTS.forEach(function(q){
       if(q.reqType !== 'grow') return;
       var s = v2.quests && v2.quests[q.id];
-      if(s && vine2QuestActive(q) && vine2Total() >= q.req) vine2CompleteQuest(q);
+      if(s && vine2QuestActive(q) && vine2Total() >= vine2ReqOf(q)) vine2CompleteQuest(q);
     });
     vine2CheckMilestones();
     v2BatchEnd();
@@ -287,16 +287,26 @@
     oq2:'生産対数 +8',
     oq3:'クエスト進行倍率 ×1.5',
     oq9:'全生産 ×2',
-    oq13:'生産対数 +10',
-    roots:'発掘が開く（土壌タブ・深さ1）',
-    depth2:'発掘の深さ2が開く',
-    depth3:'発掘の深さ3が開く'
+    oq13:'生産対数 +10'
+    /* beta.51: the old 'roots' / 'depth2' / 'depth3' flag texts
+       are gone with the flags themselves — excavation opening is
+       mq8's derived milestone (spelled out on mq8's own card
+       below) and depth grants render through r.depth. */
   };
   var VINE2_EVTBOOST_NAME = { sign:'兆し全般の強化', bloom:'花の香りの恵みの強化', song:'鳥の歌の恵みの強化', dew:'雫ボーナスの強化' };
   function vine2RewardText(q){
     var r = (q && q.reward) || {};
     var parts = [];
     if(r.growth) parts.push('成長 +' + v2Int(r.growth) + 'm');
+    /* beta.51: roots1's growth grant is priced by the current
+       depth (the value a completion right now would pay), and a
+       depth grant renders as its own component */
+    if(q && q.dynReq === 'roots') parts.push('成長 +' + v2Int(vine2RootsGrowth(digDepth())) + 'm');
+    if(r.depth) parts.push('発掘の深さ +' + r.depth);
+    /* beta.51: mq8's card carries the excavation opening as a
+       reward line (the opening itself is derived from mq8's
+       completion in digUnlocked — this is its display home) */
+    if(q && q.id === 'mq8') parts.push('発掘が開く（土壌タブ・深さ1）');
     if(r.envLog){
       if(q.layer) parts.push((VINE2_LAYER_NAME[q.layer] || q.layer) + 'の環境の積み上げ +' + v2Dec(r.envLog));
       else parts.push('生産対数 +' + v2Dec(r.envLog));
@@ -338,15 +348,20 @@
      cadence. Display only — nothing here feeds back into
      progression, rewards or counts. */
   function vine2PerTickDone(q){
-    if(!q || q.kind !== 'repeat' || q.reqType !== 'work' || !(q.req > 0)) return false;
+    if(!q || q.kind !== 'repeat' || q.reqType !== 'work') return false;
+    var rq = vine2ReqOf(q);
+    if(!(rq > 0)) return false;
     if(vine2TierLocked(q) || !vine2QuestActive(q)) return false;
-    return vine2QuestStrands(q.id) * vine2QuestMult() * 0.25 >= q.req;
+    return vine2QuestStrands(q.id) * vine2QuestMult() * 0.25 >= rq;
   }
   function vine2QuestRow(q){
     var s = vine2QuestState(q.id);
     var total = vine2Total();
-    var cur = q.reqType === 'grow' ? Math.min(total, q.req) : Math.min(s.prog || 0, q.req);
-    var pct = q.req > 0 ? Math.max(0, Math.min(100, cur / q.req * 100)) : 0;
+    /* beta.51: the requirement is read through the resolver, so
+       a dynamic quest's progress and bar track its live cost */
+    var rq = vine2ReqOf(q);
+    var cur = q.reqType === 'grow' ? Math.min(total, rq) : Math.min(s.prog || 0, rq);
+    var pct = rq > 0 ? Math.max(0, Math.min(100, cur / rq * 100)) : 0;
     /* beta.11 tier gate: a locked repeat tier renders greyed,
        with its unlock condition and no controls at all */
     var tierGate = vine2TierGateQuest(q);
@@ -377,6 +392,7 @@
       + (q.kind === 'repeat' && s.count ? '<span class="scount">達成 ' + s.count + ' 回</span>' : '')
       + (s.st === 'done' ? '<span class="scount">達成済み</span>' : '')
       + '</div><div class="sdesc">' + q.desc + '</div>'
+      + (q.dynReq === 'roots' ? '<div class="sdesc">発掘の深さ：現在 ' + digDepth() + ' → 次は ' + (digDepth() + 1) + '（達成するたびに次回の必要量が増えるわ）</div>' : '')
       + (tierLocked ? '<div class="sdesc">メインクエスト『' + (VINE_QUEST_BY_ID[tierGate] ? VINE_QUEST_BY_ID[tierGate].name : tierGate) + '』達成で解放</div>' : '')
       + (paused ? '<div class="sdesc" style="margin-top:2px;">一時停止中（進みは保持されているわ）</div>' : '')
       + '</div>';
@@ -400,7 +416,7 @@
     h += '</div>'
       + (perTick
         ? '<div class="sdesc v2prog">毎tick達成中</div>'
-        : '<div class="sdesc v2prog">進み：' + (q.reqType === 'grow' ? v2Num(total) + ' m / ' + v2Num(q.req) + ' m（総延長）' : v2Num(s.prog || 0) + ' / ' + v2Num(q.req)) + '</div>')
+        : '<div class="sdesc v2prog">進み：' + (q.reqType === 'grow' ? v2Num(total) + ' m / ' + v2Num(rq) + ' m（総延長）' : v2Num(s.prog || 0) + ' / ' + v2Num(rq)) + '</div>')
       + '<div class="sdesc v2reward">報酬：' + vine2RewardText(q) + '</div>'
       + (perTick
         ? '<div class="bee-bar" style="margin-top:6px;"><div style="width:100%;background:var(--emerald);"></div></div>'
@@ -430,8 +446,8 @@
     var open = !vine2Collapsed(fkey);
     var tierGate = vine2TierGateQuest(q);
     var tierLocked = !!tierGate && vine2QuestState(tierGate).st !== 'done';
-    var cur = Math.min(s.prog || 0, q.req);
-    var pct = q.req > 0 ? Math.max(0, Math.min(100, cur / q.req * 100)) : 0;
+    var cur = Math.min(s.prog || 0, vine2ReqOf(q));
+    var pct = vine2ReqOf(q) > 0 ? Math.max(0, Math.min(100, cur / vine2ReqOf(q) * 100)) : 0;
     /* beta.25: dedicated rendering while the selected load
        completes on every tick (see vine2PerTickDone) */
     var perTick = !tierLocked && vine2PerTickDone(q);
@@ -449,7 +465,7 @@
         + (tierLocked ? '<div class="sdesc">メインクエスト『' + (VINE_QUEST_BY_ID[tierGate] ? VINE_QUEST_BY_ID[tierGate].name : tierGate) + '』達成で解放</div>' : '')
         + (perTick
           ? '<div class="sdesc v2prog">毎tick達成中</div>'
-          : '<div class="sdesc v2prog">進み：' + v2Num(s.prog || 0) + ' / ' + v2Num(q.req) + '</div>')
+          : '<div class="sdesc v2prog">進み：' + v2Num(s.prog || 0) + ' / ' + v2Num(vine2ReqOf(q)) + '</div>')
         + '<div class="sdesc v2reward">報酬：' + vine2RewardText(q) + '</div>'
         + (perTick
           ? '<div class="bee-bar" style="margin-top:6px;"><div style="width:100%;background:var(--emerald);"></div></div>'
@@ -640,6 +656,17 @@
         h += v2SectionHead('cycle', '循環（閉じた輪）', 'font-weight:700;font-size:13px;color:var(--emerald-deep);margin:10px 0 4px;');
         if(!vine2Collapsed('cycle')) h += '<p class="note" style="margin-bottom:6px;">輪の恵み <b>+' + (Math.round((v2.cycleLog || 0) * 10) / 10) + '</b>（生産対数）・輪が閉じた回数 <b>' + (v2.cycleTurns || 0) + ' 回</b>。輪を回すたび、恵みが少しずつ積み上がるわ。</p>' + cycRows;
       }
+      /* beta.51: the root-digging repeatable gets its own
+         section once excavation is open (before that it is
+         neither shown nor startable). Frameless like the cycle
+         capstone: no load tiers, its requirement climbs with
+         its own completion count. */
+      var rootRows = '';
+      VINE_QUESTS.forEach(function(q){ if(q.kind === 'repeat' && q.dir === 'roots' && vine2QuestVisible(q)) rootRows += vine2QuestRow(q); });
+      if(rootRows){
+        h += v2SectionHead('roots', '根の発掘', 'font-weight:700;font-size:13px;color:var(--emerald-deep);margin:10px 0 4px;');
+        if(!vine2Collapsed('roots')) h += '<p class="note" style="margin-bottom:6px;">発掘の深さは今 <b>' + digDepth() + '</b> 段。根を伸ばすたびに1段ずつ深くなって、上限はないわ。</p>' + rootRows;
+      }
       h += v2SectionHead('once', '一回限りクエスト', 'font-weight:700;font-size:13px;color:var(--ink-soft);margin:12px 0 6px;');
       if(!vine2Collapsed('once')) VINE_QUESTS.forEach(function(q){ if(q.kind === 'once' && vine2QuestState(q.id).st !== 'done' && vine2QuestVisible(q)) h += vine2QuestRow(q); });
     }
@@ -709,6 +736,10 @@
       };
     },
     questDef: function(id){ return VINE_QUEST_BY_ID[id] || null; },
+    /* beta.51: the resolved (possibly dynamic) requirement and
+       roots1's depth-priced growth grant, for the harness */
+    reqOf: function(id){ var q = VINE_QUEST_BY_ID[id]; return q ? vine2ReqOf(q) : null; },
+    rootsGrowth: function(depth){ return vine2RootsGrowth(depth); },
     quests: VINE_QUEST_BY_ID,
     questList: VINE_QUESTS,
     cycle: function(){ var v2 = vine2(); return { log: v2.cycleLog || 0, turns: v2.cycleTurns || 0 }; },

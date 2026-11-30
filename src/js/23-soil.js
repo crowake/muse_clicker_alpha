@@ -157,7 +157,14 @@
     $('stSoil').textContent = ((extraSteps > 0 || vine2Chan('soil', 'steps') > 0) ? effLv.toFixed(1) : lv) + ' 段';
     if(!force && !paneOpen('soil')) return;
     var nt = $('soilNew');
-    if(nt) nt.style.display = (state.news && state.news['soil']) ? '' : 'none';
+    /* beta.51 (spec §7): this block only runs while the soil
+       pane is open (or forced) — so reaching it with the pane
+       open is exactly "the player has seen the soil pane", and
+       the dig marker is marked seen here. The card's newtag
+       lights for the dig opening over the same span as the tab
+       badge (digUnseen), alongside the soil news tag as before. */
+    if(paneOpen('soil')) digSeenSet();
+    if(nt) nt.style.display = ((state.news && state.news['soil']) || digUnseen()) ? '' : 'none';
     var sumEl = $('soilSummary');
     if(sumEl){
       var v2Steps = vine2Chan('soil', 'steps');

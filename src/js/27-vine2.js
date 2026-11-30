@@ -52,9 +52,14 @@
      selfPow (growth-rate accumulation), eventPower, parallel
      (parallel-slot bonus), flag (one-time oqFlags key), equipSlot
      (permanent equipment slot, STAGE 3), cycleLog / cycleTurn
-     (the closed cycle's blessing, STAGE 4). A quest may also carry
-     gateQuest: it stays hidden and unstartable until that quest
-     is done. */
+     (the closed cycle's blessing, STAGE 4), depth (excavation
+     depth grant on the single dig counter, beta.51). A quest may
+     also carry gateQuest: it stays hidden and unstartable until
+     that quest is done; or gateDig (beta.51): hidden and
+     unstartable until excavation is open. A quest with dynReq
+     (beta.51, roots1 only) has its requirement resolved from its
+     own completion count by vine2ReqOf instead of the static
+     req field. */
   var VINE_QUESTS = [
     { id:'mq1', kind:'main', reqType:'grow', name:'最初の蔓', req:20, reward:{ growth:90 },
       desc:'蔦は、放っておいても少しずつ伸びていく。まずは総延長が 20m に届くのを見届けて。' },
@@ -70,13 +75,13 @@
       desc:'最初から感じていた気配は、蔦が伸びる先で少しだけ輪郭を持ち始めた。静かに、確かに、そこにある。' },
     { id:'mq7', kind:'main', reqType:'work', name:'静かな異常', req:10000000, reward:{ growth:1800 }, prev:'mq6',
       desc:'蔦の巡る先々で、ほんの少しだけ森の様子が違う。騒ぎ立てるようなものじゃない。でも、確かに違う。' },
-    { id:'mq8', kind:'main', reqType:'work', name:'辿る手', req:20000000, reward:{ growth:2600, parallel:2 }, prev:'mq7',
+    { id:'mq8', kind:'main', reqType:'work', name:'辿る手', req:20000000, reward:{ growth:2600, parallel:2, equipSlot:1 }, prev:'mq7',
       desc:'気配は逃げない。近づいても遠ざからない。ただ、蔦の届く先でずっと待っているみたい。' },
     { id:'mq9', kind:'main', reqType:'work', name:'深い巡り', req:700000000, reward:{ growth:2000, envLog:2 }, prev:'mq8',
       desc:'深く巡るほど、気配は濃くなる。森の全部が、同じ方向を向いて静まり返っている気がする。' },
     { id:'mq10', kind:'main', reqType:'work', name:'近づく影', req:1100000000, reward:{ growth:3000, parallel:2 }, prev:'mq9',
       desc:'もう遠くない。蔦の先端が震えるのは、怖いからじゃない。何かに、触れかけているから。' },
-    { id:'mq11', kind:'main', reqType:'work', name:'あと一歩の静けさ', req:1400000000, reward:{ growth:4500, envLog:3 }, prev:'mq10',
+    { id:'mq11', kind:'main', reqType:'work', name:'あと一歩の静けさ', req:1400000000, reward:{ growth:4500, envLog:3, equipSlot:1 }, prev:'mq10',
       desc:'森が息を潜めている。最初から感じていた気配は、今はもうすぐそこにある。' },
     { id:'mq12', kind:'main', reqType:'work', name:'巡りの果て', req:1800000000, reward:{ growth:7000, parallel:1, envLog:4 }, prev:'mq11',
       desc:'蔦はまだ伸びる。この先で待つものに届くまで、あと少し——巡りは続いていく。' },
@@ -103,6 +108,24 @@
        compounding multiplier. */
     { id:'cycle1', kind:'repeat', reqType:'work', dir:'cycle', fam:'輪', name:'輪を回す', req:20000000000, reward:{ growth:50, cycleLog:1, cycleTurn:1 }, gateQuest:'mq15',
       desc:'閉じた輪は、回し続けてこそ輪であり続ける。落ちたものを還し続けていく。' },
+    /* ---- beta.51: the root-digging repeatable ----
+       「根を伸ばす」 takes over the name and role of the retired
+       one-time oq14 (which used to open excavation). It is a
+       FRAMELESS repeatable like the cycle capstone — no family,
+       no load tiers — gated on excavation itself being open
+       (gateDig). Its requirement is DYNAMIC, a first for a
+       quest: C(n) = 1.35e9 x (n + 1) where n is THIS quest's
+       own completion count (vine2ReqOf resolves it everywhere
+       a requirement is read). Depth granted by other routes
+       (oq15 / oq16) never enters the count, so those grants act
+       as a discount. Each completion pays depth +1 (the dig
+       counter, never scaled) plus a growth grant that follows
+       the CURRENT depth: growth(d) = 20000 x 1.5^(d-1),
+       PROVISIONAL. The req field below is only the n = 0 value,
+       kept so any reader that has not been routed through
+       vine2ReqOf still sees the first round's requirement. */
+    { id:'roots1', kind:'repeat', reqType:'work', dir:'roots', name:'根を伸ばす', req:1350000000, dynReq:'roots', reward:{ depth:1 }, gateDig:true,
+      desc:'蔦だけでなく、根も土の深くへ伸ばしていく。達成するたびに、発掘で掘れる深さが1段増えるの。' },
     /* ---- repeatable quests (STAGE 2 full set: 52 since the
        beta.21 questPow merge folded 節を増やして手を増やす into
        風を掴んで速く巡る; the cycle capstone above is separate) ----
@@ -243,19 +266,28 @@
       desc:'編み目の一つひとつに無駄のない、究極の巡り方を仕上げる。' },
     { id:'oq13', kind:'once', reqType:'work', name:'大樹の心', req:3750000000, reward:{ growth:37500, flag:'oq13' },
       desc:'大樹の心に触れるまで巡り続ける、長い長い仕事。' },
-    /* ---- STAGE 3: roots / excavation / equipment unlocks ----
-       oq14 opens excavation (depth tier 1); oq15 / oq16 deepen
-       it (gated on the previous depth flag); oq17 / oq18 each add
-       one equipment slot via the equipSlot reward. */
-    { id:'oq14', kind:'once', reqType:'work', name:'根を伸ばす', req:600000000, reward:{ growth:15000, flag:'roots' },
-      desc:'蔦だけでなく、根も伸ばしていく。' },
-    { id:'oq15', kind:'once', reqType:'work', name:'深みへ', req:1350000000, reward:{ growth:20000, flag:'depth2' }, gateFlag:'roots',
+    /* ---- STAGE 3, reworked in beta.51: excavation unlocks ----
+       Excavation itself now opens from the spine (mq8's
+       completion, derived in digUnlocked; the old oq14 that
+       carried the 'roots' flag is retired — its name and role
+       live on in the roots1 repeatable above, and the flag is
+       still read forever for old saves). oq15 / oq16 remain
+       one-time quests but now pay DEPTH directly on the single
+       depth counter — the same yardstick as roots1, in bigger
+       grants (+2 / +3, PROVISIONAL): oq15 gates on excavation
+       being open (gateDig), oq16 on oq15. oq17 / oq18 keep
+       their quests but their equipment slots moved to the
+       spine (mq8 / mq11 rewards); in exchange they pay a larger
+       growth grant plus an environment accumulation. A save that
+       already earned the oq17 / oq18 slots keeps them — the
+       slots sit in dig.slotsBonus, which is never taken away. */
+    { id:'oq15', kind:'once', reqType:'work', name:'深みへ', req:1350000000, reward:{ growth:20000, depth:2 }, gateDig:true,
       desc:'根をさらに深い層へ届かせる。' },
-    { id:'oq16', kind:'once', reqType:'work', name:'さらに深く', req:3000000000, reward:{ growth:30000, flag:'depth3' }, gateFlag:'depth2',
+    { id:'oq16', kind:'once', reqType:'work', name:'さらに深く', req:3000000000, reward:{ growth:30000, depth:3 }, gateQuest:'oq15',
       desc:'根の届く一番深いところまで。' },
-    { id:'oq17', kind:'once', reqType:'work', name:'身に着ける', req:900000000, reward:{ equipSlot:1, growth:7500 },
+    { id:'oq17', kind:'once', reqType:'work', name:'身に着ける', req:900000000, reward:{ growth:15000, envLog:2 },
       desc:'掘り出した琥珀や化石を身に着ける工夫をする。' },
-    { id:'oq18', kind:'once', reqType:'work', name:'籠を編む', req:2250000000, reward:{ equipSlot:1, growth:12500 },
+    { id:'oq18', kind:'once', reqType:'work', name:'籠を編む', req:2250000000, reward:{ growth:25000, envLog:3 },
       desc:'蔦で小さな籠を編み、身に着ける装備をもう一つ運べるようにする。' }
   ];
   var VINE_QUEST_BY_ID = {};
@@ -558,6 +590,37 @@
     if(!v2.quests[id]) v2.quests[id] = { st:'avail', prog:0, w:1, on:false, count:0, cd:0, autoTried:false };
     return v2.quests[id];
   }
+  /* beta.51: the ONE requirement resolver. Everywhere a quest's
+     requirement is read — tick progress, completion judgement,
+     panel progress / bar, per-tick-completion judgement — goes
+     through here, so a dynamic requirement can never drift
+     between display and judgement. Only roots1 is dynamic: its
+     next round costs C(n) = 1.35e9 x (n + 1) with n = its own
+     completion count; depth granted by oq15 / oq16 is NOT in
+     the count (the grants discount the ladder instead of
+     climbing it). Every other quest resolves to its static req,
+     exactly as before. Reading the count never materialises a
+     quest state. */
+  var VINE2_ROOTS_BASE_REQ = 1350000000; /* PROVISIONAL: the ladder's slope — round n + 1 costs this much more than round n */
+  function vine2RootsReq(count){ return VINE2_ROOTS_BASE_REQ * (Math.max(0, Math.floor(Number(count) || 0)) + 1); }
+  function vine2ReqOf(q){
+    if(!q) return 0;
+    if(q.dynReq === 'roots'){
+      var v2 = state.vine2;
+      var s = (v2 && v2.quests) ? v2.quests[q.id] : null;
+      return vine2RootsReq(s ? s.count : 0);
+    }
+    return q.req;
+  }
+  /* beta.51: roots1's growth grant follows the CURRENT depth
+     (read before the completion's own depth grant lands):
+     growth(d) = 20000 x 1.5^(d - 1), the continuation of the
+     old one-time grants (oq15: 20000 at depth 1, oq16: 30000 at
+     depth 2). PROVISIONAL. */
+  function vine2RootsGrowth(depth){
+    var d = Math.max(1, Math.floor(Number(depth) || 1));
+    return Math.round(20000 * Math.pow(1.5, d - 1));
+  }
   /* Checkbox participation (STAGE 4 revision): a quest occupies
      a parallel slot only while it is CHECKED (st 'prog' + on).
      Unchecking pauses it — prog is kept — and frees the slot at
@@ -625,14 +688,18 @@
   function vine2QuestVisible(q){
     if(q.kind === 'main') return vine2CurrentMain() === q;
     if(!vine2SideUnlocked()) return false;
-    /* STAGE 3: a quest may gate on a one-time flag (the depth
-       chain oq15 / oq16 stay hidden until the previous depth
-       flag stands) */
+    /* STAGE 3: a quest may gate on a one-time flag (oq1's
+       records chain still uses this; the depth chain moved to
+       gateDig / gateQuest in beta.51) */
     if(q.gateFlag && !(vine2().oqFlags && vine2().oqFlags[q.gateFlag])) return false;
     /* STAGE 4: a quest may gate on another quest's completion
        (the cycle capstone stays hidden until MQ15 closes the
        wheel) */
     if(q.gateQuest && vine2QuestState(q.gateQuest).st !== 'done') return false;
+    /* beta.51: a quest may gate on excavation being open
+       (oq15 and the roots1 repeatable stay hidden until the
+       roots can dig) */
+    if(q.gateDig && !digUnlocked()) return false;
     return true;
   }
   /* Repeat tier gates (beta.11): the higher tiers of every
@@ -661,6 +728,7 @@
     if(q.prev){ var p = vine2QuestState(q.prev); if(p.st !== 'done') return false; }
     if(q.gateFlag && !(vine2().oqFlags && vine2().oqFlags[q.gateFlag])) return false;
     if(q.gateQuest && vine2QuestState(q.gateQuest).st !== 'done') return false;
+    if(q.gateDig && !digUnlocked()) return false;
     if(q.kind !== 'main' && !vine2SideUnlocked()) return false;
     return vine2ProgCount() < vine2ParallelMax();
   }
@@ -804,7 +872,7 @@
      completions, so they are not gated here. Read with the same
      === false contract as offlineEnabled / chainConfirm. */
   function v2QuestNotifyOn(){ return state.settings.questNotify !== false; }
-  function v2QuestToastHtml(x){ return 'クエスト達成 <b>' + x.name + '</b>' + (x.growth ? '（蔦の成長 +' + x.growth + 'm）' : '') + (x.cycleLog ? '（輪の恵み 生産対数 +' + x.cycleLog + '）' : ''); }
+  function v2QuestToastHtml(x){ return 'クエスト達成 <b>' + x.name + '</b>' + (x.growth ? '（蔦の成長 +' + x.growth + 'm）' : '') + (x.cycleLog ? '（輪の恵み 生産対数 +' + x.cycleLog + '）' : '') + (x.depth ? '（発掘の深さ +' + x.depth + '）' : ''); }
   function v2BatchEnd(){
     if(v2BatchDepth > 0) v2BatchDepth--;
     if(v2BatchDepth > 0 || !v2BatchQuests) return;
@@ -813,17 +881,17 @@
     if(!v2QuestNotifyOn()) qs = [];
     if(qs.length === 1) toast(v2QuestToastHtml(qs[0]));
     else if(qs.length > 1){
-      var gSum = 0, cSum = 0;
-      qs.forEach(function(x){ gSum += x.growth || 0; cSum += x.cycleLog || 0; });
-      toast('<b>クエストを ' + qs.length + ' つ達成</b>' + (gSum ? '（蔦の成長 +' + gSum + 'm）' : '') + (cSum ? '（輪の恵み 生産対数 +' + cSum + '）' : ''));
+      var gSum = 0, cSum = 0, dSum = 0;
+      qs.forEach(function(x){ gSum += x.growth || 0; cSum += x.cycleLog || 0; dSum += x.depth || 0; });
+      toast('<b>クエストを ' + qs.length + ' つ達成</b>' + (gSum ? '（蔦の成長 +' + gSum + 'm）' : '') + (cSum ? '（輪の恵み 生産対数 +' + cSum + '）' : '') + (dSum ? '（発掘の深さ +' + dSum + '）' : ''));
     }
     if(finds === 1) toast(findHtml);
     else if(finds > 1) toast('<b>発掘で ' + finds + ' 件の発見</b>があったわ');
   }
   function v2QuestNotify(q, r){
     if(!v2QuestNotifyOn()) return;
-    if(v2BatchDepth > 0 && v2BatchQuests){ v2BatchQuests.push({ name: q.name, growth: r.growth || 0, cycleLog: r.cycleLog || 0 }); return; }
-    toast(v2QuestToastHtml({ name: q.name, growth: r.growth || 0, cycleLog: r.cycleLog || 0 }));
+    if(v2BatchDepth > 0 && v2BatchQuests){ v2BatchQuests.push({ name: q.name, growth: r.growth || 0, cycleLog: r.cycleLog || 0, depth: r.depth || 0 }); return; }
+    toast(v2QuestToastHtml({ name: q.name, growth: r.growth || 0, cycleLog: r.cycleLog || 0, depth: r.depth || 0 }));
   }
   function v2FindNotify(html){
     if(v2BatchDepth > 0 && v2BatchQuests){ v2BatchFinds++; v2BatchFindHtml = html; return; }
@@ -857,10 +925,17 @@
        own share. Main and one-time quests never see it (rm = 1,
        and x1 multiplication is exact, so their rewards stay
        bit-for-bit the defined values). Non-numeric rewards
-       (parallel / flag / equipSlot / skillChoice) are never
-       scaled; no repeatable carries them anyway. */
+       (parallel / flag / equipSlot / skillChoice / depth) are
+       never scaled; among repeatables only roots1 carries one
+       (depth), and its growth side-grant below IS scaled like
+       every other repeatable's growth. */
     var rm = (q.kind === 'repeat' && q.dir !== 'cycle') ? vine2RewardMult() : 1;
+    /* beta.51: roots1's growth grant is priced by the depth held
+       BEFORE this completion's own depth grant lands */
+    var rootsDepthBefore = (q.dynReq === 'roots') ? digDepth() : 0;
+    var rootsGrowth = (q.dynReq === 'roots') ? vine2RootsGrowth(rootsDepthBefore) : 0;
     if(r.growth) v2.growth = (v2.growth || 0) + r.growth * rm;
+    if(rootsGrowth) v2.growth = (v2.growth || 0) + rootsGrowth * rm;
     /* beta.14: an environment-family repeatable (q.layer set)
        banks its envLog ladder into that family's OWN layer
        accumulation instead of the generic pool. Every other
@@ -908,6 +983,10 @@
        into the dig state's bonus (the dig accessor creates the
        state on a save that somehow lacks it) */
     if(r.equipSlot){ var dg = dig(); dg.slotsBonus = (dg.slotsBonus || 0) + r.equipSlot; }
+    /* beta.51: depth rewards raise the single excavation depth
+       counter (roots1 +1, oq15 +2, oq16 +3 PROVISIONAL). A count,
+       not a magnitude — never scaled by rm. */
+    if(r.depth) digGrantDepth(r.depth);
     if(r.flag){ if(!v2.oqFlags) v2.oqFlags = {}; v2.oqFlags[r.flag] = true; }
     if(q.kind === 'repeat'){
       s.count = (s.count || 0) + 1;
@@ -922,10 +1001,18 @@
       /* the weight (s.w) is left untouched: it is the quest's
          own persistent value, never reset by completion */
       s.on = false;
-      s.prog = q.req;
+      s.prog = vine2ReqOf(q);
     }
     vine2CheckMilestones();
-    v2QuestNotify(q, r);
+    /* beta.51: roots1's toast reports its effective rewards (the
+       depth-priced growth grant and the depth itself); every
+       other quest notifies with its defined reward as before */
+    if(q.dynReq === 'roots') v2QuestNotify(q, { growth: rootsGrowth, cycleLog: 0, depth: r.depth || 0 });
+    else v2QuestNotify(q, r);
+    /* beta.51: mq8 opens excavation — Muse marks the moment
+       (the dig section itself stays inside the soil pane; the
+       soil tab carries the 新規 badge until it is opened) */
+    if(q.id === 'mq8') say('土の下で、根が何か硬いものに触れたわ。……化石と、琥珀。土壌で、根の発掘が始まるわ');
     /* beta.11: completing a main makes the next main available —
        that unlock moment gets its single auto-check attempt now,
        while the slot state is exactly what the completion left */

@@ -1,7 +1,8 @@
 "use strict";
   /* ================= dig: 根・発掘・装備 (STAGE 3, β) ======
-     Excavation is unlocked mid vine-phase by the one-time quest
-     oq14 (oqFlags.roots). The roots survey the soil automatically
+     Excavation is unlocked mid vine-phase by the main quest mq8
+     (beta.51; before that it was the one-time quest oq14 and its
+     'roots' flag, which is still read for old saves). The roots survey the soil automatically
      (progress accrues from the vine2 strand count) and dig up
      seeds, amber （琥珀） and fossils （化石）. Amber and fossils are
      EQUIPMENT: they never reset on ascension. An item has exactly
@@ -15,13 +16,34 @@
      rerolls with per-property locks.
      ALL numbers below are PROVISIONAL (STAGE 3 first pass). */
   var DIG_RATE = 0.0001; /* survey points per second per strand (STAGE 4 tuning: scaled to the strand counts the tuned phase actually runs at) */
-  var DIG_REQ = [100, 300, 900]; /* survey points per find, by tier */
-  var DIG_BANDS = [[1, 8], [6, 18], [15, 30]]; /* item level band by tier */
-  var DIG_FIND_W = [
+  /* beta.51: depth is UNCAPPED (a single counter, digDepth), so
+     the old fixed 3-tier tables became formulas. The survey cost
+     keeps the old x3 ladder exactly: 100 x 3^(n-1) reproduces
+     100 / 300 / 900 at depths 1-3. The level band is LINEAR —
+     depth n yields Lv n .. n+7, the band sliding +1 per depth
+     with its width (8) kept; depths 2-3 therefore yield lower
+     levels than the old fixed bands (6-18 / 15-30) did, which
+     is the accepted cost of matching a linear band to the
+     linear depth price (items already owned never change). The
+     find weights keep depths 1-3 exactly as they were and
+     extend the trend beyond: seeds thin out to a floor of 10,
+     amber rises to a cap of 45, fossils take the remainder
+     (depth 4: 10/43/47, depth 5+: 10/45/45). PROVISIONAL. */
+  function digTierN(tier){ var t = Math.floor(Number(tier) || 1); return t < 1 ? 1 : t; }
+  function digReqFor(tier){ return 100 * Math.pow(3, digTierN(tier) - 1); }
+  function digBandFor(tier){ var t = digTierN(tier); return [t, t + 7]; }
+  var DIG_FIND_W_BASE = [
     { seed:70, amber:18, fossil:12 },
     { seed:45, amber:30, fossil:25 },
     { seed:25, amber:38, fossil:37 }
   ];
+  function digFindWFor(tier){
+    var t = digTierN(tier);
+    if(t <= 3) return DIG_FIND_W_BASE[t - 1];
+    var seed = Math.max(10, 25 - 15 * (t - 3));
+    var amber = Math.min(45, 38 + 5 * (t - 3));
+    return { seed: seed, amber: amber, fossil: 100 - seed - amber };
+  }
   var DIG_RARITY_W = [60, 28, 9, 3, 1];
   var DIG_RARITY_NAMES = ['コモン', 'アンコモン', 'レア', 'エピック', 'レジェンダリー'];
   var DIG_RARITY_COLORS = ['#7d8471', '#3f9e4d', '#3a7bd5', '#9b59d0', '#d99a16'];
@@ -78,23 +100,71 @@
   var digUidSeq = 0;
   function digNewUid(){ digUidSeq++; return 'dg' + Date.now().toString(36) + 'x' + digUidSeq + 'x' + Math.floor(Math.random() * 1e9).toString(36); }
   function dig(){ if(!state.dig) state.dig = defaultDig(); return state.dig; }
-  function digUnlocked(){ var f = vine2().oqFlags; return !!(f && f.roots); }
-  function digTierMax(){ var f = vine2().oqFlags || {}; return 1 + (f.depth2 ? 1 : 0) + (f.depth3 ? 1 : 0); }
   function digQuestDone(id){ var qs = vine2().quests; return !!(qs && qs[id] && qs[id].st === 'done'); }
+  /* beta.51: excavation opens when the spine reaches it — mq8
+     completed — derived from state like the rarity cap and the
+     mq7 / mq10 slot derivations, so no new save field exists.
+     The old 'roots' flag (the retired oq14) is read forever as
+     an OR, so a save that opened excavation the old way is
+     never locked out. */
+  function digUnlocked(){
+    var f = vine2().oqFlags;
+    if(f && f.roots) return true;
+    return digQuestDone('mq8');
+  }
+  /* beta.51: depth is ONE permanent counter on the dig state
+     (state.dig.depth, folded from the old depth2 / depth3 flags
+     by sanitizeDig). There is no ceiling: the counter is raised
+     only by depth rewards (roots1 +1, oq15 +2, oq16 +3) through
+     digGrantDepth. digTierMax keeps its name — it is still "the
+     deepest tier the player may dig at" — and now simply reads
+     the counter. */
+  function digDepth(){
+    var d = dig();
+    var v = Math.floor(Number(d.depth) || 0);
+    return v >= 1 ? v : 1;
+  }
+  function digTierMax(){ return digDepth(); }
+  function digGrantDepth(n){
+    var add = Math.floor(Number(n) || 0);
+    if(!(add > 0)) return digDepth();
+    var d = dig();
+    d.depth = digDepth() + add;
+    digSig = '';
+    return d.depth;
+  }
   /* Rarity cap derives from quest / limit state (no save field):
-     Uncommon by default, Rare once mq8 is done, Epic once mq11
-     is done, Legendary only after the limit is broken. */
+     Uncommon by default, Rare once mq9 is done, Epic once mq11
+     is done, Legendary only after the limit is broken. (beta.51:
+     the Rare step moved from mq8 to mq9, so the milestones land
+     in order — excavation at mq8, Rare at mq9, Epic at mq11.) */
   function digRarityCap(){
     var cap = 1;
-    if(digQuestDone('mq8')) cap = 2;
+    if(digQuestDone('mq9')) cap = 2;
     if(digQuestDone('mq11')) cap = 3;
     if(state.limitBroken) cap = 4;
     return cap;
   }
-  /* Equipment slots: base 1, +1 each from mq7 and mq10, plus the
-     permanent slotsBonus fed by equipSlot quest rewards (oq17,
-     oq18 and — STAGE 4 — mq14): maximum 6. */
+  /* Equipment slots: base 1, +1 each derived from mq7 and mq10
+     completion, plus the permanent slotsBonus fed by equipSlot
+     quest rewards — since beta.51 those are mq8, mq11 and mq14,
+     so every slot now comes from the spine: maximum 6. (Saves
+     that earned the old oq17 / oq18 slots keep them in
+     slotsBonus; the bonus is never taken away.) */
   function equipSlotMax(){ return 1 + (digQuestDone('mq7') ? 1 : 0) + (digQuestDone('mq10') ? 1 : 0) + (dig().slotsBonus || 0); }
+  /* beta.51 (spec §7): the "dig is new" marker. The soil TAB
+     carries a 新規 badge from the moment excavation opens until
+     the soil pane is first opened, and the soil card's own
+     newtag lights over the same span. The seen flag is a
+     device-local localStorage key — deliberately NOT save data:
+     it is a reading marker, not game state, so it never enters
+     exports, imports or the save-compat surface. A save migrated
+     from before the marker existed simply shows the badge until
+     its first soil visit, like the existing news tags behave. */
+  var DIG_SEEN_KEY = 'muse-clicker-beta-digseen-v1';
+  function digSeenGet(){ try { return !!localStorage.getItem(DIG_SEEN_KEY); } catch(e){ return true; } }
+  function digSeenSet(){ try { localStorage.setItem(DIG_SEEN_KEY, '1'); } catch(e){} }
+  function digUnseen(){ return digUnlocked() && !digSeenGet(); }
   function digItemByUid(uid){
     var items = dig().items || [];
     for(var i = 0; i < items.length; i++){ if(items[i].uid === uid) return items[i]; }
@@ -170,11 +240,11 @@
   }
   function digMakeItem(tier, opts){
     opts = opts || {};
-    var t = Math.min(3, Math.max(1, Math.floor(Number(tier) || 1)));
+    var t = digTierN(tier);
     var mat = (opts.mat === 'amber' || opts.mat === 'fossil') ? opts.mat : (Math.random() < 0.5 ? 'amber' : 'fossil');
     var cats = Object.keys(DIG_CAT_DEFS[mat]);
     var cat = (typeof opts.cat === 'string' && DIG_CAT_DEFS[mat][opts.cat]) ? opts.cat : cats[Math.floor(Math.random() * cats.length)];
-    var band = DIG_BANDS[t - 1];
+    var band = digBandFor(t);
     var level = (opts.level != null && isFinite(Number(opts.level))) ? Math.floor(Number(opts.level)) : band[0] + Math.floor(Math.random() * (band[1] - band[0] + 1));
     if(level < 1) level = 1;
     var rarity = (opts.rarity != null && isFinite(Number(opts.rarity))) ? Math.min(4, Math.max(0, Math.floor(Number(opts.rarity)))) : digRollRarity();
@@ -190,8 +260,8 @@
   }
   function digGrantFind(tier){
     var d = dig();
-    var t = Math.min(3, Math.max(1, Math.floor(Number(tier) || 1)));
-    var w = DIG_FIND_W[t - 1];
+    var t = digTierN(tier);
+    var w = digFindWFor(t);
     var tot = w.seed + w.amber + w.fossil;
     var roll = Math.random() * tot;
     var kind = 'seed';
@@ -221,7 +291,7 @@
     v2BatchBegin();
     var d = dig(), guard = 0;
     while(guard < 50){
-      var req = DIG_REQ[(Math.min(3, Math.max(1, d.tier || 1))) - 1];
+      var req = digReqFor(d.tier || 1);
       if(!(d.prog >= req)) break;
       d.prog -= req;
       d.totalDug = (d.totalDug || 0) + 1;
@@ -342,13 +412,19 @@
   function renderDig(force){
     var dbox = $('digBox'), ebox = $('equipBox');
     if(!dbox || !ebox) return;
+    /* beta.51 (spec §7): the soil tab's 新規 badge is driven on
+       every render pass, pane open or not — it lights the moment
+       excavation opens and clears once the soil pane has been
+       opened (renderSoil marks it seen there) */
+    var tabNew = $('soilTabNew');
+    if(tabNew){ var want = digUnseen() ? '' : 'none'; if(tabNew.style.display !== want) tabNew.style.display = want; }
     if(!digUnlocked()){ dbox.style.display = 'none'; ebox.style.display = 'none'; digSig = ''; return; }
     dbox.style.display = '';
     ebox.style.display = '';
     if(!force && !paneOpen('soil')) return;
     var d = dig();
-    var tier = Math.min(3, Math.max(1, d.tier || 1));
-    var req = DIG_REQ[tier - 1];
+    var tier = Math.min(digTierMax(), Math.max(1, Math.floor(Number(d.tier) || 1)));
+    var req = digReqFor(tier);
     var sigParts = [tier, Math.floor(d.prog || 0), d.totalDug || 0, d.totalFound || 0, d.points || 0,
       equipSlotMax(), digTierMax(), digRarityCap(), vine2Strands(),
       (d.equipped || []).join(','), digRerollUid || '',
@@ -361,11 +437,14 @@
     if(!renderStdGate('dig', force)) return;
     digSig = sig;
     var h = '';
+    /* beta.51 (spec §7): the dig section's own introduction line,
+       directly under its heading */
+    h += '<p class="note" style="margin-bottom:8px;">根が土を調べはじめた。調査が満ちるたび、種や、装備になる化石・琥珀を掘り出すわ。</p>';
     h += '<p class="note" style="margin-bottom:8px;">根が土の中を静かに調べているわ。深い層ほど、高いレベルの装備が眠っているの。詳しくはヘルプへ。</p>';
     h += '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">';
     for(var t = 1; t <= digTierMax(); t++){
-      var band = DIG_BANDS[t - 1];
-      h += '<button type="button" data-digact="tier" data-digtier="' + t + '" style="' + (t === tier ? DIG_BTN_ON : DIG_BTN) + '">深さ' + t + '（調査 ' + DIG_REQ[t - 1] + 'pt・Lv' + band[0] + '〜' + band[1] + '）</button>';
+      var band = digBandFor(t);
+      h += '<button type="button" data-digact="tier" data-digtier="' + t + '" style="' + (t === tier ? DIG_BTN_ON : DIG_BTN) + '">深さ' + t + '（調査 ' + digReqFor(t) + 'pt・Lv' + band[0] + '〜' + band[1] + '）</button>';
     }
     h += '</div>';
     var pct = Math.max(0, Math.min(100, (d.prog || 0) / req * 100));
@@ -407,6 +486,15 @@
     dig: function(){ return dig(); },
     unlocked: digUnlocked,
     tierMax: digTierMax,
+    /* beta.51: the depth counter, its grant, the generalised
+       formulas and the new-marker state, for the harness */
+    depth: digDepth,
+    grantDepth: digGrantDepth,
+    reqFor: digReqFor,
+    bandFor: digBandFor,
+    findWFor: digFindWFor,
+    unseen: digUnseen,
+    markSeen: digSeenSet,
     rarityCap: digRarityCap,
     slotsMax: equipSlotMax,
     tick: digTick,

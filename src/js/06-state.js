@@ -492,12 +492,29 @@
      value is computed from the item's level (see digPropValue), so
      rarity can never affect a value. Equipment, inventory and
      points are permanent: ascension never touches state.dig. */
-  function defaultDig(){ return { v:1, tier:1, prog:0, items:[], equipped:[], points:0, slotsBonus:0, totalFound:0, totalDug:0 }; }
+  function defaultDig(){ return { v:1, tier:1, depth:1, prog:0, items:[], equipped:[], points:0, slotsBonus:0, totalFound:0, totalDug:0 }; }
   function sanitizeDig(src, host){
     var d = defaultDig();
     if(!src || typeof src !== 'object') return d;
     var hv2 = (host && host.vine2 && typeof host.vine2 === 'object') ? host.vine2 : null;
-    var tierMax = 1 + ((hv2 && hv2.oqFlags && hv2.oqFlags.depth2) ? 1 : 0) + ((hv2 && hv2.oqFlags && hv2.oqFlags.depth3) ? 1 : 0);
+    /* beta.51: depth is a single counter now. Its sanitized
+       value is the MAX of the stored counter and the legacy
+       derivation (1 + depth2 + depth3, the old flags counting
+       +1 each — the reached depth of an old save is preserved
+       exactly, max 3). Taking the max makes the fold one-way
+       and idempotent: the flags stay set in vine2 forever, but
+       once the counter has absorbed them (or grown past them
+       through depth rewards) they can never add themselves a
+       second time, and the counter can never shrink below what
+       the flags prove was reached. The 100000 ceiling is a
+       corruption guard only — depth grows +1 per repeatable
+       completion priced from 1.35e9 work, so no real play comes
+       anywhere near it; it keeps a tampered value from making
+       the tier-button render loop unbounded. */
+    var flagDepth = 1 + ((hv2 && hv2.oqFlags && hv2.oqFlags.depth2) ? 1 : 0) + ((hv2 && hv2.oqFlags && hv2.oqFlags.depth3) ? 1 : 0);
+    var storedDepth = Math.floor(Number(src.depth) || 0);
+    d.depth = Math.min(100000, Math.max(flagDepth, storedDepth >= 1 ? storedDepth : 1));
+    var tierMax = d.depth;
     var t = Math.floor(Number(src.tier) || 0);
     d.tier = Math.min(Math.max(1, t || 1), tierMax);
     var pg = Number(src.prog); if(isFinite(pg) && pg > 0) d.prog = pg;
