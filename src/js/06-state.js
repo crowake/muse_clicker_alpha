@@ -878,6 +878,81 @@
     d.ceiltree = {};
     d.migCeilRefundV1 = true;
   }
+  /* ================= settings schema =================
+     The single registry of the player settings: every key, its
+     default, its type and its allowed values are declared HERE
+     and nowhere else. defaultState() builds its settings object
+     from this list (defaultSettings), the load pipeline validates
+     every loaded / imported settings object against it
+     (sanitizeSettings, called from normalizeLoadedData in
+     07-save-load, and once more at boot in 39-init for the
+     fresh-forest state that never passed through the pipeline),
+     and every settings control writes through setSetting.
+     Adding a setting is: one entry here, plus its control.
+     fix kinds (the fix-up a stored value gets at load):
+       'enum'   — value must be one of values, else def
+       'choice' — Number(value) must be one of values and is
+                  stored as a number, else def; the string in
+                  extra (bulkMode's 'max') is also allowed and
+                  is stored as-is
+       'text'   — a falsy value becomes def
+     Entries WITHOUT a fix are stored exactly as found. Their
+     readers are tolerant by design — the booleans are read by
+     truthiness (sound / fx) or by === false (offlineEnabled /
+     chainConfirm: anything but literal false means on) and
+     notation by === 'sci' — so rewriting a stored value could
+     change what those readers see; the schema records the
+     contract instead of coercing. playerName carries
+     inDefaults:false because defaultState() has never carried
+     a name: its default is applied by sanitizeSettings, the
+     same place the old boot-time fix-ups lived. */
+  var SETTINGS_SCHEMA = [
+    { key:'sound',          def:true,     type:'boolean' },
+    { key:'fx',             def:true,     type:'boolean' },
+    { key:'notation',       def:'ja',     type:'string', values:['ja','sci'] },
+    { key:'bulkMode',       def:1,        type:'choice', values:[1,10,100], extra:'max', fix:'choice' },
+    { key:'offlineEnabled', def:true,     type:'boolean' },
+    { key:'chainConfirm',   def:true,     type:'boolean' },
+    { key:'breedPay',       def:'base',   type:'string', values:['base','sp','mix'], fix:'enum' },
+    { key:'toastLines',     def:0,        type:'number', values:[0,1,2,3,4], fix:'choice' },
+    { key:'toastPos',       def:'bottom', type:'string', values:['bottom','top','center'], fix:'enum' },
+    { key:'toastMs',        def:3400,     type:'number', values:[1500,3400,6000,10000], fix:'choice' },
+    { key:'playerName',     def:'あなた', type:'string', fix:'text', inDefaults:false }
+  ];
+  function defaultSettings(){
+    var s = {};
+    SETTINGS_SCHEMA.forEach(function(e){ if(e.inDefaults !== false) s[e.key] = e.def; });
+    return s;
+  }
+  /* Validate a settings object against the schema, in place:
+     only the entries with a fix are touched, and only in the
+     way their fix prescribes; every other key — declared or
+     not — passes through untouched, so a save's settings keep
+     their exact shape apart from the fix-ups that have always
+     been applied. A non-object input yields the defaults with
+     the fixes applied (the load pipeline always hands over the
+     merged object, so that branch is a safety net). */
+  function sanitizeSettings(src){
+    var s = (src && typeof src === 'object') ? src : defaultSettings();
+    SETTINGS_SCHEMA.forEach(function(e){
+      var v = s[e.key];
+      if(e.fix === 'enum'){
+        if(e.values.indexOf(v) < 0) s[e.key] = e.def;
+      }else if(e.fix === 'choice'){
+        if(e.values.indexOf(Number(v)) >= 0) s[e.key] = Number(v);
+        else if(!('extra' in e) || v !== e.extra) s[e.key] = e.def;
+      }else if(e.fix === 'text'){
+        if(!v) s[e.key] = e.def;
+      }
+    });
+    return s;
+  }
+  /* The one write path for settings: every control that changes
+     a setting assigns through here, so a settings write has a
+     single place to pass. No validation is repeated here —
+     controls only ever offer schema values, and anything that
+     arrives from a save is validated by sanitizeSettings. */
+  function setSetting(key, value){ state.settings[key] = value; }
   function defaultState(){
     return {
       v: 3,
@@ -918,7 +993,7 @@
       newsLog: [],
       run: { dew: { m:0, e:0 }, flowers: 0, capGranted: false },
       stats: { totalClicks:0, totalDew:{ m:0, e:0 }, totalFlowers:0, ascensions:0, totalCores:0, playSeconds:0, upgradesBought:0, maxOnceOwned:0, onceBought:0, caps:0, primalDiscovered:false, mysteryTotal:0, eventsSeen:0, alrauneSeen:0, maxRunLog:0, fruits:0 },
-      settings: { sound:true, fx:true, notation:'ja', bulkMode:1, offlineEnabled:true, chainConfirm:true, breedPay:'base', toastLines:0, toastPos:'bottom', toastMs:3400 },
+      settings: defaultSettings(),
       offlineReport: null,
       rev: 0,
       savedAt: Date.now()

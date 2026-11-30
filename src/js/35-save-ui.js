@@ -50,7 +50,8 @@
       saveStamp = prevSave ? prevSave.savedAt : 0;
       saveStale = false;
       migrateTree();
-      if(!state.settings.playerName) state.settings.playerName = 'あなた';
+      /* state.settings needs no fix-up here: importText ran it
+         through sanitizeSettings in the load pipeline */
       tendrils = []; sinceFlower = 0; lastStageIdx = 0;
       svg.innerHTML = '';
       frame.classList.remove('grown');

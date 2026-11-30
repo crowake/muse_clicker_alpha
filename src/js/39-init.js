@@ -5,15 +5,11 @@
   var loadedSave = loadGame();
   if(loadedSave) state = loadedSave;
   migrateTree();
-  if(!state.settings.playerName) state.settings.playerName = 'あなた';
-  if(state.settings.bulkMode !== 'max' && [1,10,100].indexOf(Number(state.settings.bulkMode)) < 0) state.settings.bulkMode = 1;
-  else if(state.settings.bulkMode !== 'max') state.settings.bulkMode = Number(state.settings.bulkMode);
-  if(state.settings.breedPay !== 'sp' && state.settings.breedPay !== 'mix') state.settings.breedPay = 'base';
-  if([0,1,2,3,4].indexOf(Number(state.settings.toastLines)) < 0) state.settings.toastLines = 0;
-  else state.settings.toastLines = Number(state.settings.toastLines);
-  if(['bottom','top','center'].indexOf(state.settings.toastPos) < 0) state.settings.toastPos = 'bottom';
-  if([1500,3400,6000,10000].indexOf(Number(state.settings.toastMs)) < 0) state.settings.toastMs = 3400;
-  else state.settings.toastMs = Number(state.settings.toastMs);
+  /* settings arrive validated: the load pipeline runs every
+     loaded / imported save through sanitizeSettings, and this
+     call covers the fresh-forest state (and is a no-op for a
+     loaded one) */
+  state.settings = sanitizeSettings(state.settings);
   applyToastPos();
   buildShop();
   buildBee();

@@ -28,28 +28,28 @@
     var ni = $('nameInput');
     if(ni && document.activeElement !== ni) ni.value = playerName();
   }
-  $('notationJa').addEventListener('click', function(){ state.settings.notation = 'ja'; renderSettings(); refresh(); saveGame(true); });
-  $('notationSci').addEventListener('click', function(){ state.settings.notation = 'sci'; renderSettings(); refresh(); saveGame(true); });
-  $('soundOn').addEventListener('click', function(){ state.settings.sound = true; renderSettings(); pluck(); saveGame(true); });
-  $('soundOff').addEventListener('click', function(){ state.settings.sound = false; renderSettings(); saveGame(true); });
-  $('fxOn').addEventListener('click', function(){ state.settings.fx = true; renderSettings(); saveGame(true); });
-  $('fxOff').addEventListener('click', function(){ state.settings.fx = false; renderSettings(); saveGame(true); });
-  $('offlineOn').addEventListener('click', function(){ state.settings.offlineEnabled = true; renderSettings(); saveGame(true); });
-  $('offlineOff').addEventListener('click', function(){ state.settings.offlineEnabled = false; renderSettings(); saveGame(true); });
-  $('chainConfirmOn').addEventListener('click', function(){ state.settings.chainConfirm = true; renderSettings(); saveGame(true); });
-  $('chainConfirmOff').addEventListener('click', function(){ state.settings.chainConfirm = false; renderSettings(); saveGame(true); });
-  $('toastLines0').addEventListener('click', function(){ state.settings.toastLines = 0; renderSettings(); saveGame(true); });
-  $('toastLines1').addEventListener('click', function(){ state.settings.toastLines = 1; renderSettings(); saveGame(true); });
-  $('toastLines2').addEventListener('click', function(){ state.settings.toastLines = 2; renderSettings(); saveGame(true); });
-  $('toastLines3').addEventListener('click', function(){ state.settings.toastLines = 3; renderSettings(); saveGame(true); });
-  $('toastLines4').addEventListener('click', function(){ state.settings.toastLines = 4; renderSettings(); saveGame(true); });
-  $('toastPosBottom').addEventListener('click', function(){ state.settings.toastPos = 'bottom'; renderSettings(); applyToastPos(); saveGame(true); });
-  $('toastPosTop').addEventListener('click', function(){ state.settings.toastPos = 'top'; renderSettings(); applyToastPos(); saveGame(true); });
-  $('toastPosCenter').addEventListener('click', function(){ state.settings.toastPos = 'center'; renderSettings(); applyToastPos(); saveGame(true); });
-  $('toastMs1500').addEventListener('click', function(){ state.settings.toastMs = 1500; renderSettings(); saveGame(true); });
-  $('toastMs3400').addEventListener('click', function(){ state.settings.toastMs = 3400; renderSettings(); saveGame(true); });
-  $('toastMs6000').addEventListener('click', function(){ state.settings.toastMs = 6000; renderSettings(); saveGame(true); });
-  $('toastMs10000').addEventListener('click', function(){ state.settings.toastMs = 10000; renderSettings(); saveGame(true); });
+  $('notationJa').addEventListener('click', function(){ setSetting('notation', 'ja'); renderSettings(); refresh(); saveGame(true); });
+  $('notationSci').addEventListener('click', function(){ setSetting('notation', 'sci'); renderSettings(); refresh(); saveGame(true); });
+  $('soundOn').addEventListener('click', function(){ setSetting('sound', true); renderSettings(); pluck(); saveGame(true); });
+  $('soundOff').addEventListener('click', function(){ setSetting('sound', false); renderSettings(); saveGame(true); });
+  $('fxOn').addEventListener('click', function(){ setSetting('fx', true); renderSettings(); saveGame(true); });
+  $('fxOff').addEventListener('click', function(){ setSetting('fx', false); renderSettings(); saveGame(true); });
+  $('offlineOn').addEventListener('click', function(){ setSetting('offlineEnabled', true); renderSettings(); saveGame(true); });
+  $('offlineOff').addEventListener('click', function(){ setSetting('offlineEnabled', false); renderSettings(); saveGame(true); });
+  $('chainConfirmOn').addEventListener('click', function(){ setSetting('chainConfirm', true); renderSettings(); saveGame(true); });
+  $('chainConfirmOff').addEventListener('click', function(){ setSetting('chainConfirm', false); renderSettings(); saveGame(true); });
+  $('toastLines0').addEventListener('click', function(){ setSetting('toastLines', 0); renderSettings(); saveGame(true); });
+  $('toastLines1').addEventListener('click', function(){ setSetting('toastLines', 1); renderSettings(); saveGame(true); });
+  $('toastLines2').addEventListener('click', function(){ setSetting('toastLines', 2); renderSettings(); saveGame(true); });
+  $('toastLines3').addEventListener('click', function(){ setSetting('toastLines', 3); renderSettings(); saveGame(true); });
+  $('toastLines4').addEventListener('click', function(){ setSetting('toastLines', 4); renderSettings(); saveGame(true); });
+  $('toastPosBottom').addEventListener('click', function(){ setSetting('toastPos', 'bottom'); renderSettings(); applyToastPos(); saveGame(true); });
+  $('toastPosTop').addEventListener('click', function(){ setSetting('toastPos', 'top'); renderSettings(); applyToastPos(); saveGame(true); });
+  $('toastPosCenter').addEventListener('click', function(){ setSetting('toastPos', 'center'); renderSettings(); applyToastPos(); saveGame(true); });
+  $('toastMs1500').addEventListener('click', function(){ setSetting('toastMs', 1500); renderSettings(); saveGame(true); });
+  $('toastMs3400').addEventListener('click', function(){ setSetting('toastMs', 3400); renderSettings(); saveGame(true); });
+  $('toastMs6000').addEventListener('click', function(){ setSetting('toastMs', 6000); renderSettings(); saveGame(true); });
+  $('toastMs10000').addEventListener('click', function(){ setSetting('toastMs', 10000); renderSettings(); saveGame(true); });
   /* Build/version caption: three quick taps on it open the debug page.
      The caption reads as plain build info; whether the debug console
      shows is decided by the debug page's own enabled/disabled gate. */
@@ -72,7 +72,7 @@
   $('nameApply').addEventListener('click', function(){
     var v = $('nameInput').value.trim().slice(0, 12);
     if(!v){ setSaveMsg('名前が空っぽよ。何か入れてちょうだい。'); return; }
-    state.settings.playerName = v;
+    setSetting('playerName', v);
     applyPlayerName();
     say('ふふ、' + v + '。いい響き。森のみんなにも教えてあげるわね。');
     setSaveMsg('プレイヤー名を「' + v + '」にしたわ。');

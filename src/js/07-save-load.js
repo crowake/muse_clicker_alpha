@@ -175,6 +175,11 @@
       for(var kk in src) merged[kk] = src[kk];
       d[key] = merged;
     });
+    /* settings are validated against SETTINGS_SCHEMA here, in
+       the one pipeline, so a loaded save and an imported save
+       get exactly the same fix-ups (these used to be a hand-
+       written block at boot that the import path never re-ran) */
+    d.settings = sanitizeSettings(d.settings);
     /* the fruit garden goes through its sanitizer too: it is
        where pre-typing saves are migrated (stock and plantings
        become 全増加の種， effects and remaining times kept) */

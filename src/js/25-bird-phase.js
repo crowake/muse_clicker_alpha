@@ -653,7 +653,7 @@
      idiom: update state, redraw, save) */
   (function(){
     var setBreedPay = function(v){
-      state.settings.breedPay = v;
+      setSetting('breedPay', v);
       lastBreedSig = null;
       renderBreedList();
       saveGame(true);

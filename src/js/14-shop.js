@@ -7,7 +7,7 @@
       bulkBar.querySelectorAll('button[data-bulk]').forEach(function(b){
         b.addEventListener('click', function(){
           var v = b.getAttribute('data-bulk');
-          state.settings.bulkMode = (v === 'max') ? 'max' : (Number(v) || 1);
+          setSetting('bulkMode', (v === 'max') ? 'max' : (Number(v) || 1));
           refreshShop();
           saveGame(true);
         });
