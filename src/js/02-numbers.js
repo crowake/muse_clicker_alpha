@@ -89,7 +89,24 @@
   /* ================= number formatting =================
      Accepts BigNumber objects (and plain numbers, converted). Beyond
      the named 和風 units it falls back to exponent form, so display
-     survives any magnitude the one-level BigNumber can hold. */
+     survives any magnitude the one-level BigNumber can hold.
+
+     Formatter family (beta.44 inventory — pick from these; do not
+     grow a new one without a display reason):
+       fmt(n)         quantities: 和風 units / exponent fallback.
+       fmtTime(sec)   durations, coarse: top two units only.
+       fmtMult(m)     multipliers with ×, 2 decimals (30-stats.js).
+       fmtPassiveMult(id)  harvest passive factors (21-fruit-harvest.js)
+                      — deliberate 3-decimal rule so young passives do
+                      not read as ×1; do NOT fold into fmt.
+       fmtPt(v)       orchard pt, 1 decimal (21-fruit-harvest.js).
+       fmtPlain(n)    bare decimals for upgrade descriptions (14-shop.js).
+       v2Num(x)       vine-2 quantities: sub-1万 truncated to 1 decimal
+                      (28-vine2-events.js).
+     fmtDur(sec) in 37-debug-snapshot.js is the debug panel's detailed
+     duration (all units, 未発見 for null) — intentionally NOT the
+     same as fmtTime. fmtInt was a bare alias of fmt and was removed
+     in beta.44; call fmt directly. */
   var JA_UNITS = ['','万','億','兆','京','垓','秭','穣','溝','澗','正','載','極','恒河沙','阿僧祇','那由他','不可思議','無量大数'];
   function fmt(n){
     var b = toBN(n);
@@ -105,7 +122,6 @@
     var v = b.m * Math.pow(10, b.e - idx * 4);
     return (v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2)) + JA_UNITS[idx];
   }
-  function fmtInt(n){ return fmt(n); }
   function fmtTime(sec){
     sec = Math.floor(sec);
     var d = Math.floor(sec/86400), h = Math.floor(sec%86400/3600), m = Math.floor(sec%3600/60), s = sec%60;

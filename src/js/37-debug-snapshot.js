@@ -131,6 +131,10 @@
       if(vault.masteredAt != null) t += Math.max(0, (now - vault.masteredAt) / 1000);
       return t;
     }
+    /* Detailed duration for this panel: all units, and 未発見 while
+       the timer has not started. Intentionally different from
+       fmtTime (02-numbers.js), which keeps only the top two units
+       for in-game text — see the formatter guide there. */
     function fmtDur(sec){
       if(sec == null) return "未発見";
       var m = Math.floor(sec / 60), h = Math.floor(m / 60), d = Math.floor(h / 24);
