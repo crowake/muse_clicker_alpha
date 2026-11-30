@@ -18,8 +18,9 @@
   function wEsc(s){ return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
   function sciOfLog(L){
     if(!isFinite(L)) return '0';
-    var e = Math.floor(L), m = Math.pow(10, L - e);
-    return (Math.round(m * 100) / 100) + 'e' + e;
+    var e = Math.floor(L), m = Math.round(Math.pow(10, L - e) * 100) / 100;
+    if(m >= 10){ m /= 10; e += 1; } /* beta.53: keep the mantissa normalised (was 10e0), exponent via expStr */
+    return m + 'e' + expStr(e);
   }
   function onceLogOf(def){ return def.costLog != null ? def.costLog : Math.log10(def.cost); }
   function msLogOf(def){

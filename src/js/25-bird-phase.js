@@ -599,7 +599,7 @@
     if(!unlocked){
       var lock = document.createElement('div');
       lock.className = 'grove-line';
-      lock.textContent = '品種改良はまだ眠っているわ。到達対数（生涯最大の最終対数）が ' + BPHASE.VARIETY_UNLOCK_LOG + ' に届くと解放されるの（今は e' + Math.floor((state.stats && state.stats.maxRunLog) || 0) + '）。鳥たちの仕事（増殖と特化型の作成）は、先に始めていて大丈夫よ。';
+      lock.textContent = '品種改良はまだ眠っているわ。到達対数（生涯最大の最終対数）が ' + BPHASE.VARIETY_UNLOCK_LOG + ' に届くと解放されるの（今は e' + expStr(Math.floor((state.stats && state.stats.maxRunLog) || 0)) + '）。鳥たちの仕事（増殖と特化型の作成）は、先に始めていて大丈夫よ。';
       box.appendChild(lock);
       return;
     }

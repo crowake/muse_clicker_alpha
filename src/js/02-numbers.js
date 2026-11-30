@@ -108,6 +108,28 @@
      same as fmtTime. fmtInt was a bare alias of fmt and was removed
      in beta.44; call fmt directly. */
   var JA_UNITS = ['','万','億','兆','京','垓','秭','穣','溝','澗','正','載','極','恒河沙','阿僧祇','那由他','不可思議','無量大数'];
+  /* Print an exponent as plain integer digits (beta.53). String(x)
+     switches to exponent form at |x| >= 1e21, so a naive 'e' + e
+     doubles the exponent (7.25e1e+21) once a value's exponent
+     itself reaches 1e21; expand that form back to full digits
+     here. Non-finite exponents print as ∞ / -∞ so a corrupt
+     magnitude can never leak 'eInfinity' into the UI. Only
+     integer-valued input is expanded; anything else keeps
+     String(x). Used by fmt, sciOfLog (32-wiki.js) and the
+     hand-built reach displays. */
+  function expStr(x){
+    if(isNaN(x)) return '0';
+    if(!isFinite(x)) return x > 0 ? '∞' : '-∞';
+    var s = String(x);
+    if(s.indexOf('e') < 0 || x !== Math.floor(x)) return s;
+    var neg = s.charAt(0) === '-';
+    if(neg) s = s.slice(1);
+    var parts = s.split('e');
+    var digits = parts[0].replace('.', '');
+    var zeros = parseInt(parts[1], 10) - (digits.length - 1), out = digits;
+    while(zeros-- > 0) out += '0';
+    return (neg ? '-' : '') + out;
+  }
   function fmt(n){
     var b = toBN(n);
     if(!b.m) return '0';
@@ -115,10 +137,16 @@
       var small = b.m * Math.pow(10, b.e);
       return Math.floor(small).toLocaleString('ja-JP');
     }
-    var mTxt = (Math.round(b.m * 100) / 100).toFixed(2);
-    if(state && state.settings.notation === 'sci') return mTxt + 'e' + b.e;
+    /* beta.53: a mantissa that rounds to 10.00 is renormalised to
+       1.00 with the exponent bumped (display only — the value is
+       untouched), and the exponent prints through expStr so huge
+       exponents stay plain digits. */
+    var mVal = Math.round(b.m * 100) / 100, eVal = b.e;
+    if(mVal >= 10){ mVal /= 10; eVal += 1; }
+    var mTxt = mVal.toFixed(2);
+    if(state && state.settings.notation === 'sci') return mTxt + 'e' + expStr(eVal);
     var idx = Math.floor(b.e / 4);
-    if(idx >= JA_UNITS.length || idx < 0) return mTxt + 'e' + b.e;
+    if(idx >= JA_UNITS.length || idx < 0) return mTxt + 'e' + expStr(eVal);
     var v = b.m * Math.pow(10, b.e - idx * 4);
     return (v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2)) + JA_UNITS[idx];
   }
