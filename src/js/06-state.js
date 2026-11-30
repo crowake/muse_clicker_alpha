@@ -899,7 +899,8 @@
      Entries WITHOUT a fix are stored exactly as found. Their
      readers are tolerant by design — the booleans are read by
      truthiness (sound / fx) or by === false (offlineEnabled /
-     chainConfirm: anything but literal false means on) and
+     chainConfirm / questNotify: anything but literal false
+     means on) and
      notation by === 'sci' — so rewriting a stored value could
      change what those readers see; the schema records the
      contract instead of coercing. playerName carries
@@ -913,6 +914,7 @@
     { key:'bulkMode',       def:1,        type:'choice', values:[1,10,100], extra:'max', fix:'choice' },
     { key:'offlineEnabled', def:true,     type:'boolean' },
     { key:'chainConfirm',   def:true,     type:'boolean' },
+    { key:'questNotify',    def:true,     type:'boolean' },
     { key:'breedPay',       def:'base',   type:'string', values:['base','sp','mix'], fix:'enum' },
     { key:'toastLines',     def:0,        type:'number', values:[0,1,2,3,4], fix:'choice' },
     { key:'toastPos',       def:'bottom', type:'string', values:['bottom','top','center'], fix:'enum' },

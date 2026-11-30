@@ -796,12 +796,21 @@
      the existing behaviour untouched. */
   var v2BatchDepth = 0, v2BatchQuests = null, v2BatchFinds = 0, v2BatchFindHtml = '';
   function v2BatchBegin(){ if(v2BatchDepth === 0){ v2BatchQuests = []; v2BatchFinds = 0; v2BatchFindHtml = ''; } v2BatchDepth++; }
+  /* beta.50: the quest-completion notification setting. OFF
+     silences ONLY the quest-completion toasts — the individual
+     one and the batched summary alike; completions are still
+     recorded and rewards still paid exactly as before. Dig-find
+     toasts share the batch flush below but are NOT quest
+     completions, so they are not gated here. Read with the same
+     === false contract as offlineEnabled / chainConfirm. */
+  function v2QuestNotifyOn(){ return state.settings.questNotify !== false; }
   function v2QuestToastHtml(x){ return 'クエスト達成 <b>' + x.name + '</b>' + (x.growth ? '（蔦の成長 +' + x.growth + 'm）' : '') + (x.cycleLog ? '（輪の恵み 生産対数 +' + x.cycleLog + '）' : ''); }
   function v2BatchEnd(){
     if(v2BatchDepth > 0) v2BatchDepth--;
     if(v2BatchDepth > 0 || !v2BatchQuests) return;
     var qs = v2BatchQuests, finds = v2BatchFinds, findHtml = v2BatchFindHtml;
     v2BatchQuests = null; v2BatchFinds = 0; v2BatchFindHtml = '';
+    if(!v2QuestNotifyOn()) qs = [];
     if(qs.length === 1) toast(v2QuestToastHtml(qs[0]));
     else if(qs.length > 1){
       var gSum = 0, cSum = 0;
@@ -812,6 +821,7 @@
     else if(finds > 1) toast('<b>発掘で ' + finds + ' 件の発見</b>があったわ');
   }
   function v2QuestNotify(q, r){
+    if(!v2QuestNotifyOn()) return;
     if(v2BatchDepth > 0 && v2BatchQuests){ v2BatchQuests.push({ name: q.name, growth: r.growth || 0, cycleLog: r.cycleLog || 0 }); return; }
     toast(v2QuestToastHtml({ name: q.name, growth: r.growth || 0, cycleLog: r.cycleLog || 0 }));
   }

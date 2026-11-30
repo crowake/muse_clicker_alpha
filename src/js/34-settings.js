@@ -11,6 +11,8 @@
     $('offlineOff').classList.toggle('active', state.settings.offlineEnabled === false);
     $('chainConfirmOn').classList.toggle('active', state.settings.chainConfirm !== false);
     $('chainConfirmOff').classList.toggle('active', state.settings.chainConfirm === false);
+    $('questNotifyOn').classList.toggle('active', state.settings.questNotify !== false);
+    $('questNotifyOff').classList.toggle('active', state.settings.questNotify === false);
     var tl = Number(state.settings.toastLines) || 0;
     $('toastLines0').classList.toggle('active', tl === 0);
     $('toastLines1').classList.toggle('active', tl === 1);
@@ -38,6 +40,8 @@
   $('offlineOff').addEventListener('click', function(){ setSetting('offlineEnabled', false); renderSettings(); saveGame(true); });
   $('chainConfirmOn').addEventListener('click', function(){ setSetting('chainConfirm', true); renderSettings(); saveGame(true); });
   $('chainConfirmOff').addEventListener('click', function(){ setSetting('chainConfirm', false); renderSettings(); saveGame(true); });
+  $('questNotifyOn').addEventListener('click', function(){ setSetting('questNotify', true); renderSettings(); saveGame(true); });
+  $('questNotifyOff').addEventListener('click', function(){ setSetting('questNotify', false); renderSettings(); saveGame(true); });
   $('toastLines0').addEventListener('click', function(){ setSetting('toastLines', 0); renderSettings(); saveGame(true); });
   $('toastLines1').addEventListener('click', function(){ setSetting('toastLines', 1); renderSettings(); saveGame(true); });
   $('toastLines2').addEventListener('click', function(){ setSetting('toastLines', 2); renderSettings(); saveGame(true); });
