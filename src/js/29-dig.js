@@ -340,6 +340,10 @@
     var idx = -1;
     for(var i = 0; i < d.items.length; i++){ if(d.items[i].uid === uid){ idx = i; break; } }
     if(idx < 0) return false;
+    /* beta.55: a protected (locked) item is never dismantled —
+       not by hand, not in bulk, not automatically. The promise
+       of the lock is the same on every path; unprotect first. */
+    if(d.items[idx].lock) return false;
     var y = digDismantleYield(d.items[idx]);
     d.items.splice(idx, 1);
     d.points = (d.points || 0) + y;
@@ -366,48 +370,321 @@
     digSig = '';
     return cost;
   }
+  /* ================= beta.55: inventory UI / filters / bulk ==
+     The equipment list is rebuilt around one item component in
+     two densities (grid / list — the same part, not two UIs),
+     a detail modal that carries every command (equip / dismantle
+     / reroll / protect), and three filter systems that share the
+     shape, the sanitizer (06-state) and the matcher below while
+     keeping SEPARATE states: the display filter (session only),
+     the bulk-select filter (session only) and the auto-dismantle
+     rule (stored on state.dig). Filter editing is staged like
+     the bird work (beta.45/49): edits live in digFilterStage
+     and land only on 決定； closing discards them. */
+  /* Robust numeric input (spec §2-5, a hard requirement):
+     exponent notation is accepted (1e5, 2.5e9, 1.35E9), full-
+     width forms fold to half-width, and anything uninterpretable
+     — symbols, emoji, blanks, negatives, values that overflow
+     to Infinity — is NOT adopted: the caller's fallback (the
+     previously valid value) is returned instead. Adopted values
+     are integers clamped to [1, 1e6], so the result is always
+     finite and safe for logic and saves. What the player sees
+     is always re-rendered from the stored value, never from
+     the typed string. */
+  function digParseFilterNum(str, fallback){
+    var fb = Number(fallback);
+    fb = (isFinite(fb) && fb >= 1) ? Math.min(1000000, Math.floor(fb)) : 10;
+    if(typeof str !== 'string' && typeof str !== 'number') return fb;
+    var s = String(str).trim()
+      .replace(/[０-９]/g, function(c){ return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); })
+      .replace(/．/g, '.').replace(/，/g, '')
+      .replace(/[Ｅｅ]/g, 'e').replace(/＋/g, '+').replace(/[－]/g, '-')
+      .replace(/[\s　]/g, '');
+    if(!s) return fb;
+    if(!/^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(s)) return fb;
+    var n = Number(s);
+    if(!isFinite(n) || !(n >= 1)) return fb;
+    return Math.min(1000000, Math.floor(n));
+  }
+  /* How many categories of a filter actually participate: On
+     flag set AND carrying a selection. A filter with zero
+     participating categories matches NOTHING (the bulk-select
+     and auto-dismantle reading); the display filter treats
+     zero as "no narrowing" at its call site instead. */
+  function digFilterActiveCount(f){
+    if(!f) return 0;
+    var n = 0;
+    if(f.rarityOn && f.rarities && f.rarities.length) n++;
+    if(f.levelOn) n++;
+    if(f.catsOn && f.cats && f.cats.length) n++;
+    if(f.propsOn && f.props){ for(var k in f.props){ if(f.props[k] > 0){ n++; break; } } }
+    return n;
+  }
+  function digFilterMatch(f, it){
+    if(!f || !it) return false;
+    var any = false;
+    if(f.rarityOn && f.rarities && f.rarities.length){
+      any = true;
+      if(f.rarities.indexOf(it.rarity) < 0) return false;
+    }
+    if(f.levelOn){
+      any = true;
+      var v = Number(f.levelVal);
+      if(!isFinite(v)) return false;
+      if(f.levelDir === 'ge'){ if(!(it.level >= v)) return false; }
+      else if(!(it.level <= v)) return false;
+    }
+    if(f.catsOn && f.cats && f.cats.length){
+      any = true;
+      if(f.cats.indexOf(it.mat + ':' + it.cat) < 0) return false;
+    }
+    if(f.propsOn && f.props){
+      var need = false, k;
+      for(k in f.props){ if(f.props[k] > 0){ need = true; break; } }
+      if(need){
+        any = true;
+        var cnt = {};
+        (it.props || []).forEach(function(p){ cnt[p] = (cnt[p] || 0) + 1; });
+        for(k in f.props){ if(f.props[k] > 0 && (cnt[k] || 0) < f.props[k]) return false; }
+      }
+    }
+    return any;
+  }
+  /* session-only UI state (never saved): the display and
+     bulk-select filter states, selection mode and its picks,
+     the open detail item, and the staged filter edit */
+  var digViewFilter = defaultDigFilter();
+  var digSelFilter = defaultDigFilter();
+  var digSelectMode = false;
+  var digSelection = {};
+  var digDetailUid = null;
+  var digFilterStage = null;
+  function digViewMode(){ return (state.settings && state.settings.digView === 'list') ? 'list' : 'grid'; }
+  function digSelectable(it){
+    if(!it) return false;
+    return dig().equipped.indexOf(it.uid) < 0 && !it.lock;
+  }
+  function digToggleLock(uid){
+    var it = digItemByUid(uid);
+    if(!it) return false;
+    if(it.lock) delete it.lock; else it.lock = true;
+    digSig = '';
+    return !!it.lock;
+  }
+  function digBulkInfo(){
+    var n = 0, pts = 0;
+    for(var uid in digSelection){
+      if(!digSelection[uid]) continue;
+      var it = digItemByUid(uid);
+      if(!it || !digSelectable(it)) continue;
+      n++; pts += digDismantleYield(it);
+    }
+    return { n: n, pts: pts };
+  }
+  /* the bulk-select button is the ONLY thing that turns the
+     selection filter into a selection: editing the filter
+     alone never changes the picks (decided 2026-12-01) */
+  function digBulkSelectByFilter(){
+    var added = 0;
+    (dig().items || []).forEach(function(it){
+      if(!digSelectable(it) || digSelection[it.uid]) return;
+      if(digFilterMatch(digSelFilter, it)){ digSelection[it.uid] = true; added++; }
+    });
+    digSig = '';
+    return added;
+  }
+  function digBulkExecute(){
+    var done = 0, pts = 0;
+    Object.keys(digSelection).forEach(function(uid){
+      if(!digSelection[uid]) return;
+      var y = digDismantle(uid);
+      if(y !== false){ done++; pts += y; }
+    });
+    digSelection = {};
+    digSelectMode = false;
+    digSig = '';
+    return { n: done, pts: pts };
+  }
+  var DIG_PROP_SHORT = { plog:'全対数', pmult:'全生産', beelog:'蜂対数', birdlog:'鳥対数', soillog:'土壌対数', vinelog:'蔦対数', growth:'成長', quest:'クエ速', offcap:'オフ上限', evtfreq:'イベ頻' };
+  function digPropShortText(propId, level){
+    var v = digPropValue(propId, level);
+    switch(propId){
+      case 'plog': case 'beelog': case 'birdlog': case 'soillog': case 'vinelog':
+        return DIG_PROP_SHORT[propId] + ' +' + digFmtNum(v);
+      case 'pmult': case 'growth': case 'quest': case 'evtfreq':
+        return DIG_PROP_SHORT[propId] + ' ×' + (1 + v).toFixed(2);
+      case 'offcap': return DIG_PROP_SHORT[propId] + ' +' + Math.round(v) + '秒';
+    }
+    return propId;
+  }
   /* ---- soil-pane rendering (excavation + equipment) ---- */
   var digSig = '';
   var digRerollUid = null;
   var digLocks = {};
   var DIG_BTN = 'font-family:inherit;font-weight:700;border:1px solid var(--card-line);background:var(--bg);color:var(--ink);border-radius:8px;padding:6px 10px;cursor:pointer;font-size:12.5px;';
   var DIG_BTN_ON = 'font-family:inherit;font-weight:700;border:none;background:var(--emerald);color:#fff;border-radius:8px;padding:6px 10px;cursor:pointer;font-size:12.5px;';
-  function digItemRow(it, equipped){
+  /* beta.55: the one item component, in its two densities.
+     A cell carries NO commands — tapping it opens the detail
+     modal (or toggles the pick in selection mode, where a small
+     詳細 button keeps the detail reachable). */
+  function digItemCellHtml(it, mode){
     var d = dig();
-    var h = '<div class="seed-row" style="align-items:flex-start;"><div class="sbody">'
-      + '<div class="sname">' + digItemName(it)
+    var equipped = d.equipped.indexOf(it.uid) >= 0;
+    var sel = digSelectMode && !!digSelection[it.uid];
+    var nosel = digSelectMode && !equipped && !digSelectable(it);
+    var badges = '';
+    if(equipped) badges += '<span class="dig-badge">装備中</span>';
+    if(it.lock) badges += '<span class="dig-badge lock">保護中</span>';
+    if(sel) badges += '<span class="dig-badge sel">選択中</span>';
+    var detailBtn = digSelectMode ? '<button type="button" class="dig-mini" data-digact="detail" data-diguid="' + it.uid + '">詳細</button>' : '';
+    if(mode === 'list'){
+      return '<div class="seed-row dig-row' + (sel ? ' dig-selected' : '') + (nosel ? ' dig-nosel' : '') + '" data-digact="cell" data-diguid="' + it.uid + '">'
+        + '<div class="sbody"><div class="sname">' + digItemName(it)
+        + ' <span style="color:' + DIG_RARITY_COLORS[it.rarity] + ';">' + DIG_RARITY_NAMES[it.rarity] + '</span>'
+        + ' <span class="scount">Lv' + it.level + '</span>' + badges + '</div>'
+        + '<div class="sdesc">' + it.props.map(function(p){ return digPropText(p, it.level); }).join(' ・ ') + '</div></div>'
+        + detailBtn + '</div>';
+    }
+    return '<div class="dig-cell' + (sel ? ' dig-selected' : '') + (nosel ? ' dig-nosel' : '') + '" data-digact="cell" data-diguid="' + it.uid + '" style="border-top:3px solid ' + DIG_RARITY_COLORS[it.rarity] + ';">'
+      + '<div class="dig-cell-name">' + digItemName(it) + '</div>'
+      + '<div class="dig-cell-meta"><span style="color:' + DIG_RARITY_COLORS[it.rarity] + ';font-weight:700;">' + DIG_RARITY_NAMES[it.rarity] + '</span> Lv' + it.level + '</div>'
+      + '<div class="dig-cell-props">' + it.props.map(function(p){ return digPropShortText(p, it.level); }).join('<br>') + '</div>'
+      + (badges ? '<div class="dig-cell-badges">' + badges + '</div>' : '')
+      + detailBtn + '</div>';
+  }
+  function digRerollPanelHtml(it){
+    var d = dig();
+    var lk = digLocks[it.uid] || [];
+    var lockedCount = 0;
+    it.props.forEach(function(p, i){ if(lk[i]) lockedCount++; });
+    var cost = digRerollCost(it, lockedCount);
+    var h = '<div style="border:1.5px solid var(--gold-bright);border-radius:12px;padding:10px 12px;margin-top:10px;">'
+      + '<div style="font-weight:700;margin-bottom:4px;">部分リロール：残したい性能を固定して、他を振り直すわ（レベルとレアリティは変わらないの）</div>';
+    it.props.forEach(function(p, i){
+      h += '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:3px 0;">'
+        + '<span style="font-size:13px;">' + digPropText(p, it.level) + '</span>'
+        + '<button type="button" data-digact="lock" data-diguid="' + it.uid + '" data-digidx="' + i + '" style="' + (lk[i] ? DIG_BTN_ON : DIG_BTN) + '">' + (lk[i] ? '固定中' : '固定する') + '</button></div>';
+    });
+    var allLocked = lockedCount >= it.props.length;
+    h += '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px;">'
+      + '<span style="font-size:13px;">コスト <b>' + cost + ' pt</b>（所持 ' + (d.points || 0) + ' pt）</span>'
+      + '<button type="button" data-digact="reroll" data-diguid="' + it.uid + '" style="' + DIG_BTN_ON + '"' + (((d.points || 0) < cost || allLocked) ? ' disabled' : '') + '>振り直す</button></div>'
+      + (allLocked ? '<p class="note" style="margin:4px 0 0;">全部固定されていると振り直せないわ。</p>' : '')
+      + '</div>';
+    return h;
+  }
+  /* ---- the detail modal: every item command lives here ---- */
+  function digOpenDetail(uid){
+    if(!digItemByUid(uid)) return;
+    digDetailUid = uid;
+    renderDigDetail();
+    openModal('digDetailModal');
+  }
+  function renderDigDetail(){
+    var body = $('digDetailBody');
+    if(!body) return;
+    var it = digDetailUid ? digItemByUid(digDetailUid) : null;
+    if(!it){ digDetailUid = null; closeModal('digDetailModal'); return; }
+    var d = dig();
+    var equipped = d.equipped.indexOf(it.uid) >= 0;
+    var catDef = DIG_CAT_DEFS[it.mat] && DIG_CAT_DEFS[it.mat][it.cat];
+    var h = '<div style="font-weight:700;font-size:16px;">' + digItemName(it)
       + ' <span style="color:' + DIG_RARITY_COLORS[it.rarity] + ';">' + DIG_RARITY_NAMES[it.rarity] + '</span>'
-      + ' <span class="scount">Lv' + it.level + '</span>'
-      + (equipped ? '<span class="scount">装備中</span>' : '')
-      + '</div>'
-      + '<div class="sdesc">' + it.props.map(function(p){ return digPropText(p, it.level); }).join(' ・ ') + '</div>'
-      + '</div>'
-      + '<div style="flex:0 0 auto;display:flex;flex-direction:column;gap:6px;align-items:stretch;">';
+      + ' <span style="color:var(--gold);font-variant-numeric:tabular-nums;">Lv' + it.level + '</span></div>'
+      + '<p class="note" style="margin:4px 0;">' + (DIG_MAT_NAMES[it.mat] || it.mat) + '／' + (catDef ? catDef.name : it.cat)
+      + (equipped ? '・<b>装備中</b>' : '') + (it.lock ? '・<b>保護中</b>' : '')
+      + '・分解で <b>' + digDismantleYield(it) + ' pt</b></p>'
+      + '<div style="font-size:13px;line-height:1.6;">' + it.props.map(function(p){ return digPropText(p, it.level); }).join('<br>') + '</div>'
+      + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;">';
     if(equipped) h += '<button type="button" data-digact="unequip" data-diguid="' + it.uid + '" style="' + DIG_BTN + '">外す</button>';
     else h += '<button type="button" data-digact="equip" data-diguid="' + it.uid + '" style="' + DIG_BTN_ON + '"' + (d.equipped.length >= equipSlotMax() ? ' disabled' : '') + '>装備</button>';
-    if(!equipped) h += '<button type="button" data-digact="dismantle" data-diguid="' + it.uid + '" style="' + DIG_BTN + '">分解 + ' + digDismantleYield(it) + 'pt</button>';
-    h += '<button type="button" data-digact="rerollopen" data-diguid="' + it.uid + '" style="' + DIG_BTN + '">リロール</button>';
-    h += '</div></div>';
-    if(digRerollUid === it.uid){
-      var lk = digLocks[it.uid] || [];
-      var lockedCount = 0;
-      it.props.forEach(function(p, i){ if(lk[i]) lockedCount++; });
-      var cost = digRerollCost(it, lockedCount);
-      h += '<div style="border:1.5px solid var(--gold-bright);border-radius:12px;padding:10px 12px;margin:6px 0 10px;">'
-        + '<div style="font-weight:700;margin-bottom:4px;">部分リロール：残したい性能を固定して、他を振り直すわ（レベルとレアリティは変わらないの）</div>';
-      it.props.forEach(function(p, i){
-        h += '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:3px 0;">'
-          + '<span style="font-size:13px;">' + digPropText(p, it.level) + '</span>'
-          + '<button type="button" data-digact="lock" data-diguid="' + it.uid + '" data-digidx="' + i + '" style="' + (lk[i] ? DIG_BTN_ON : DIG_BTN) + '">' + (lk[i] ? '固定中' : '固定する') + '</button></div>';
-      });
-      var allLocked = lockedCount >= it.props.length;
-      h += '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px;">'
-        + '<span style="font-size:13px;">コスト <b>' + cost + ' pt</b>（所持 ' + (d.points || 0) + ' pt）</span>'
-        + '<button type="button" data-digact="reroll" data-diguid="' + it.uid + '" style="' + DIG_BTN_ON + '"' + (((d.points || 0) < cost || allLocked) ? ' disabled' : '') + '>振り直す</button></div>'
-        + (allLocked ? '<p class="note" style="margin:4px 0 0;">全部固定されていると振り直せないわ。</p>' : '')
-        + '</div>';
+    if(!equipped) h += '<button type="button" data-digact="dismantle" data-diguid="' + it.uid + '" style="' + DIG_BTN + '"' + (it.lock ? ' disabled' : '') + '>分解 +' + digDismantleYield(it) + 'pt</button>';
+    h += '<button type="button" data-digact="lockitem" data-diguid="' + it.uid + '" style="' + DIG_BTN + '">' + (it.lock ? '保護を外す' : '保護する') + '</button>';
+    if(digRerollUid !== it.uid) h += '<button type="button" data-digact="rerollopen" data-diguid="' + it.uid + '" style="' + DIG_BTN + '">リロール</button>';
+    h += '</div>';
+    if(it.lock && !equipped) h += '<p class="note" style="margin:6px 0 0;">保護中は分解できないわ（自動分解と一括分解でも守られるの）。分解したいときは先に保護を外して。</p>';
+    if(!equipped && d.equipped.length >= equipSlotMax()) h += '<p class="note" style="margin:6px 0 0;">装備枠がいっぱいよ。何か外してからね。</p>';
+    if(digRerollUid === it.uid) h += digRerollPanelHtml(it);
+    body.innerHTML = h;
+  }
+  /* ---- the shared filter editor (staged, bird-work style) -- */
+  var DIG_FILTER_TITLES = { view: '表示フィルター', select: '一括選択のフィルター', auto: '自動分解のフィルター' };
+  function digOpenFilter(target){
+    var src = target === 'auto' ? dig().autoFilter : (target === 'select' ? digSelFilter : digViewFilter);
+    digFilterStage = { target: target, f: sanitizeDigFilter(JSON.parse(JSON.stringify(src || {}))) };
+    var t = $('digFilterTitle');
+    if(t) t.textContent = DIG_FILTER_TITLES[target] || 'フィルター';
+    renderDigFilterEditor();
+    openModal('digFilterModal');
+  }
+  function digFilterSectionHead(kind, label, on){
+    return '<div style="margin-top:12px;"><label style="font-weight:700;font-size:13.5px;">'
+      + '<input type="checkbox" data-fon="' + kind + '"' + (on ? ' checked' : '') + '> ' + label + '</label></div>';
+  }
+  function renderDigFilterEditor(){
+    var body = $('digFilterBody');
+    if(!body || !digFilterStage) return;
+    var f = digFilterStage.f;
+    var h = '';
+    if(digFilterStage.target === 'auto'){
+      h += '<p class="note" style="margin:0 0 4px;">掘れた瞬間に、条件に合う物をその場で分解ポイントに変えるわ。判定は新規入手の時だけ。残したい物には先に<b>保護</b>を付けておいて——保護中と装備中は、ここに合っても分解されないの。条件を何も有効にしなければ、自動分解は働かないわ。</p>';
+    } else if(digFilterStage.target === 'select'){
+      h += '<p class="note" style="margin:0 0 4px;">条件を決めるだけでは選択は変わらないわ。「該当を全選択」を押した時に、この条件に合う物がまとめて選択されるの。</p>';
+    } else {
+      h += '<p class="note" style="margin:0 0 4px;">所持品の表示を絞り込むわ。条件は他のフィルターとは別々に覚えるの。</p>';
     }
-    return h;
+    /* rarity: multi-select, OR within the category */
+    h += digFilterSectionHead('rarity', 'レア度（複数選んだら、そのどれか）', f.rarityOn);
+    h += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;">';
+    DIG_RARITY_NAMES.forEach(function(name, i){
+      h += '<label style="font-size:13px;"><input type="checkbox" data-frar="' + i + '"' + (f.rarities.indexOf(i) >= 0 ? ' checked' : '') + '> <span style="color:' + DIG_RARITY_COLORS[i] + ';font-weight:700;">' + name + '</span></label>';
+    });
+    h += '</div>';
+    /* level: one number + direction （以上/以下） */
+    h += digFilterSectionHead('level', 'レベル', f.levelOn);
+    h += '<div style="display:flex;gap:6px;align-items:center;margin-top:4px;font-size:13px;">Lv '
+      + '<input type="text" id="digFLevelVal" value="' + f.levelVal + '" style="width:90px;font-family:inherit;font-size:13px;padding:5px 7px;border:1px solid var(--card-line);border-radius:8px;background:var(--bg);color:var(--ink);"> '
+      + '<select id="digFLevelDir" style="font-family:inherit;font-size:13px;padding:5px;border:1px solid var(--card-line);border-radius:8px;background:var(--bg);color:var(--ink);">'
+      + '<option value="le"' + (f.levelDir === 'le' ? ' selected' : '') + '>以下</option>'
+      + '<option value="ge"' + (f.levelDir === 'ge' ? ' selected' : '') + '>以上</option></select>'
+      + '<span style="color:var(--ink-soft);">（1e5 のような指数表記も可）</span></div>';
+    /* category: multi-select, OR within; the key is mat:cat */
+    h += digFilterSectionHead('cats', '種別（リロールで化ける先の傾向）', f.catsOn);
+    ['amber', 'fossil'].forEach(function(mat){
+      h += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;align-items:center;"><span style="font-size:12.5px;color:var(--ink-soft);">' + DIG_MAT_NAMES[mat] + '</span>';
+      Object.keys(DIG_CAT_DEFS[mat]).forEach(function(cat){
+        var key = mat + ':' + cat;
+        h += '<label style="font-size:13px;"><input type="checkbox" data-fcat="' + key + '"' + (f.cats.indexOf(key) >= 0 ? ' checked' : '') + '> ' + DIG_CAT_DEFS[mat][cat].name + '</label>';
+      });
+      h += '</div>';
+    });
+    /* properties: the stacking AND — a per-type count */
+    h += digFilterSectionHead('props', '効果（積んだ数だけ含む物）', f.propsOn);
+    h += '<div style="margin-top:4px;">';
+    DIG_PROP_IDS.forEach(function(p){
+      var n = f.props[p] || 0;
+      h += '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:2.5px 0;">'
+        + '<span style="font-size:13px;">' + DIG_PROP_SHORT[p] + '</span>'
+        + '<span style="display:flex;gap:5px;align-items:center;">'
+        + '<button type="button" data-fprop="' + p + '" data-fd="-1" style="' + DIG_BTN + '">−</button>'
+        + '<b id="digFCount-' + p + '" style="min-width:16px;text-align:center;">' + n + '</b>'
+        + '<button type="button" data-fprop="' + p + '" data-fd="1" style="' + DIG_BTN + '">＋</button></span></div>';
+    });
+    h += '</div>';
+    body.innerHTML = h;
+  }
+  function digApplyFilter(){
+    if(!digFilterStage) return;
+    var inp = $('digFLevelVal');
+    if(inp) digFilterStage.f.levelVal = digParseFilterNum(inp.value, digFilterStage.f.levelVal);
+    var f = sanitizeDigFilter(digFilterStage.f);
+    if(digFilterStage.target === 'auto') dig().autoFilter = f;
+    else if(digFilterStage.target === 'select') digSelFilter = f;
+    else digViewFilter = f;
+    digFilterStage = null;
+    closeModal('digFilterModal');
+    digSig = '';
+    renderDig(true);
   }
   function renderDig(force){
     var dbox = $('digBox'), ebox = $('equipBox');
@@ -427,11 +704,15 @@
     var req = digReqFor(tier);
     var sigParts = [tier, Math.floor(d.prog || 0), d.totalDug || 0, d.totalFound || 0, d.points || 0,
       equipSlotMax(), digTierMax(), digRarityCap(), vine2Strands(),
-      (d.equipped || []).join(','), digRerollUid || '',
+      (d.equipped || []).join(','),
+      /* beta.55: the inventory UI state — view density, the
+         display filter, selection mode and its picks, and the
+         standing auto-dismantle rule's shape */
+      digViewMode(), JSON.stringify(digViewFilter), digSelectMode ? 'sel' : '',
+      Object.keys(digSelection).filter(function(u){ return digSelection[u]; }).sort().join(','),
+      JSON.stringify(d.autoFilter || null),
       digRecentFinds.join('~')];
-    (d.items || []).forEach(function(it){ sigParts.push(it.uid + ':' + it.level + ':' + it.rarity + ':' + it.props.join('.')); });
-    var lk = digRerollUid ? (digLocks[digRerollUid] || []) : [];
-    sigParts.push(lk.map(function(x){ return x ? 1 : 0; }).join(''));
+    (d.items || []).forEach(function(it){ sigParts.push(it.uid + ':' + it.level + ':' + it.rarity + ':' + it.props.join('.') + (it.lock ? ':L' : '')); });
     var sig = sigParts.join('|');
     if(sig === digSig) return;
     if(!renderStdGate('dig', force)) return;
@@ -473,21 +754,62 @@
     var db = $('digBody');
     if(db) db.innerHTML = h;
     var e = '';
-    e += '<p class="note" style="margin-bottom:8px;">分解ポイント <b>' + (d.points || 0) + ' pt</b> ・ 装備枠 <b>' + (d.equipped || []).length + ' / ' + equipSlotMax() + '</b> ・ 今のレアリティ上限は <b>' + DIG_RARITY_NAMES[digRarityCap()] + '</b> まで</p>';
+    e += '<p class="note" style="margin-bottom:8px;">分解ポイント <b>' + (d.points || 0) + ' pt</b> ・ 装備枠 <b>' + (d.equipped || []).length + ' / ' + equipSlotMax() + '</b> ・ 今のレアリティ上限は <b>' + DIG_RARITY_NAMES[digRarityCap()] + '</b> まで ・ 所持 <b>' + (d.items || []).length + ' 件</b></p>';
+    var mode = digViewMode();
+    /* selection hygiene: picks that stopped being selectable
+       (equipped since, protected since, dismantled) fall away */
+    if(digSelectMode){
+      for(var suid in digSelection){
+        var sit = digItemByUid(suid);
+        if(!sit || !digSelectable(sit)) delete digSelection[suid];
+      }
+    }
+    if(digSelectMode){
+      var binfo = digBulkInfo();
+      e += '<div class="dig-selbar"><span>選択中 <b>' + binfo.n + ' 件</b> ／ 分解で <b>+' + binfo.pts + ' pt</b></span>'
+        + '<span style="display:flex;gap:6px;flex-wrap:wrap;">'
+        + '<button type="button" data-digact="filter" data-digtarget="select" style="' + DIG_BTN + '">フィルター</button>'
+        + '<button type="button" data-digact="selall" style="' + DIG_BTN + '">該当を全選択</button>'
+        + '<button type="button" data-digact="selclear" style="' + DIG_BTN + '"' + (binfo.n ? '' : ' disabled') + '>選択クリア</button>'
+        + '<button type="button" data-digact="selgo" style="' + DIG_BTN_ON + '"' + (binfo.n ? '' : ' disabled') + '>' + binfo.n + '件を分解して +' + binfo.pts + ' pt</button>'
+        + '<button type="button" data-digact="selexit" style="' + DIG_BTN + '">やめる</button>'
+        + '</span></div>'
+        + '<p class="note" style="margin:0 0 8px;">タップで選択／解除。装備中と保護中は選べないわ（詳細は各アイテムの「詳細」から）。</p>';
+    }else{
+      var vActive = digFilterActiveCount(digViewFilter);
+      var aActive = digFilterActiveCount(d.autoFilter);
+      e += '<div class="dig-toolbar">'
+        + '<span style="display:flex;gap:4px;">'
+        + '<button type="button" data-digact="view" data-digview="grid" style="' + (mode === 'grid' ? DIG_BTN_ON : DIG_BTN) + '">グリッド</button>'
+        + '<button type="button" data-digact="view" data-digview="list" style="' + (mode === 'list' ? DIG_BTN_ON : DIG_BTN) + '">リスト</button></span>'
+        + '<button type="button" data-digact="filter" data-digtarget="view" style="' + DIG_BTN + '">表示フィルター' + (vActive ? '（' + vActive + '条件）' : '') + '</button>'
+        + (vActive ? '<button type="button" data-digact="viewclear" style="' + DIG_BTN + '">絞り込みクリア</button>' : '')
+        + '<button type="button" data-digact="filter" data-digtarget="auto" style="' + DIG_BTN + '">自動分解' + (aActive ? '（' + aActive + '条件）' : '（未設定）') + '</button>'
+        + '<button type="button" data-digact="selmode" style="' + DIG_BTN + '">一括分解</button>'
+        + '</div>';
+    }
     var eq = digEquippedItems();
     if(eq.length){
       e += '<div style="font-weight:700;font-size:13px;color:var(--ink-soft);margin-bottom:6px;">装備中</div>';
-      eq.forEach(function(it){ e += digItemRow(it, true); });
+      e += (mode === 'grid' ? '<div class="dig-grid">' : '<div class="dig-rows">');
+      eq.forEach(function(it){ e += digItemCellHtml(it, mode); });
+      e += '</div>';
     }else{
       e += '<p class="note">まだ何も装備していないわ。掘れた琥珀や化石を身に着けると、その性能が森に効き始めるの。</p>';
     }
-    var inv = (d.items || []).filter(function(it){ return d.equipped.indexOf(it.uid) < 0; });
-    /* an equipped item whose reroll panel is open still shows in
-       the equipped list above; the inventory list shows the rest,
-       plus any equipped item being rerolled is already covered */
-    if(inv.length){
-      e += '<div style="font-weight:700;font-size:13px;color:var(--ink-soft);margin:12px 0 6px;">所持品</div>';
-      inv.forEach(function(it){ e += digItemRow(it, false); });
+    var invAll = (d.items || []).filter(function(it){ return d.equipped.indexOf(it.uid) < 0; });
+    var inv = invAll;
+    if(digFilterActiveCount(digViewFilter) > 0) inv = invAll.filter(function(it){ return digFilterMatch(digViewFilter, it); });
+    if(invAll.length){
+      e += '<div style="font-weight:700;font-size:13px;color:var(--ink-soft);margin:12px 0 6px;">所持品'
+        + (inv.length !== invAll.length ? '（' + invAll.length + ' 件中 ' + inv.length + ' 件を表示）' : '（' + invAll.length + ' 件）') + '</div>';
+      if(inv.length){
+        e += (mode === 'grid' ? '<div class="dig-grid">' : '<div class="dig-rows">');
+        inv.forEach(function(it){ e += digItemCellHtml(it, mode); });
+        e += '</div>';
+      }else{
+        e += '<p class="note">表示フィルターに合う物がないわ。絞り込みをクリアすると全部見えるわよ。</p>';
+      }
     }else if(!eq.length){
       e += '<p class="note">所持品はまだないわ。発掘で琥珀や化石が掘れるのを待って。</p>';
     }
@@ -530,7 +852,36 @@
     propLogSum: digPropLogSum,
     offcapSec: digOffcapSec,
     prodLogBoost: prodLogBoost,
-    recentFinds: function(){ return digRecentFinds.slice(); }
+    recentFinds: function(){ return digRecentFinds.slice(); },
+    /* beta.55: the inventory rework — filter semantics, the
+       robust number parser, protection, selection mode and
+       bulk dismantle, for the harness */
+    parseFilterNum: digParseFilterNum,
+    filterMatch: function(f, uid){ var it = digItemByUid(uid); return it ? digFilterMatch(sanitizeDigFilter(f), it) : null; },
+    filterActiveCount: function(f){ return digFilterActiveCount(sanitizeDigFilter(f)); },
+    emptyFilter: function(){ return defaultDigFilter(); },
+    sanitizeFilter: function(f){ return sanitizeDigFilter(f); },
+    autoFilter: function(){ return dig().autoFilter; },
+    setAutoFilter: function(f){ dig().autoFilter = sanitizeDigFilter(f); digSig = ''; },
+    viewFilter: function(){ return digViewFilter; },
+    setViewFilter: function(f){ digViewFilter = sanitizeDigFilter(f); digSig = ''; },
+    selFilter: function(){ return digSelFilter; },
+    setSelFilter: function(f){ digSelFilter = sanitizeDigFilter(f); digSig = ''; },
+    toggleLock: digToggleLock,
+    isLocked: function(uid){ var it = digItemByUid(uid); return it ? !!it.lock : null; },
+    selectable: function(uid){ var it = digItemByUid(uid); return it ? digSelectable(it) : null; },
+    selectMode: function(on){ if(on != null){ digSelectMode = !!on; if(!digSelectMode) digSelection = {}; digSig = ''; } return digSelectMode; },
+    selection: function(){ return Object.keys(digSelection).filter(function(u){ return digSelection[u]; }); },
+    select: function(uid, on){ if(on === false) delete digSelection[uid]; else digSelection[uid] = true; digSig = ''; },
+    bulkSelectByFilter: digBulkSelectByFilter,
+    bulkInfo: digBulkInfo,
+    bulkExecute: digBulkExecute,
+    viewMode: digViewMode,
+    openDetail: digOpenDetail,
+    detailUid: function(){ return digDetailUid; },
+    openFilter: digOpenFilter,
+    filterStage: function(){ return digFilterStage; },
+    applyFilter: digApplyFilter
   };
 
   function renderVine(forceV2){
@@ -556,32 +907,124 @@
        1-second automatic throttle */
     renderVine2(!!forceV2);
   }
+  /* one dispatch for every [data-digact] control, shared by
+     the soil pane and the detail modal (beta.55) */
+  function digDispatchAct(b){
+    var act = b.getAttribute('data-digact'), uid = b.getAttribute('data-diguid');
+    if(act === 'tier') digSetTier(Number(b.getAttribute('data-digtier')) || 1);
+    else if(act === 'equip'){ if(!digEquip(uid)) toast('装備枠がいっぱいよ'); }
+    else if(act === 'unequip') digUnequip(uid);
+    else if(act === 'dismantle'){
+      var y = digDismantle(uid);
+      if(y !== false) toast('分解して <b>' + y + ' pt</b> を得たわ');
+      else { var lit = digItemByUid(uid); if(lit && lit.lock) toast('保護中は分解できないわ'); }
+    }
+    else if(act === 'lockitem') toast(digToggleLock(uid) ? '保護したわ。自動分解でも一括分解でも守られるの' : '保護を外したわ');
+    else if(act === 'rerollopen'){ digRerollUid = (digRerollUid === uid) ? null : uid; if(digRerollUid && !digLocks[uid]) digLocks[uid] = []; }
+    else if(act === 'lock'){ var idx = Number(b.getAttribute('data-digidx')) || 0; var arr = digLocks[uid] || (digLocks[uid] = []); arr[idx] = !arr[idx]; }
+    else if(act === 'reroll'){
+      var it = digItemByUid(uid);
+      if(it){
+        var lk = digLocks[uid] || [], locked = [];
+        it.props.forEach(function(p, i){ if(lk[i]) locked.push(i); });
+        var c = digReroll(uid, locked);
+        if(c !== false) toast('リロールしたわ（' + c + ' pt）');
+        else toast('ポイントが足りないか、全部固定されているわ');
+      }
+    }
+    else if(act === 'cell'){
+      if(digSelectMode){
+        var cit = digItemByUid(uid);
+        if(cit && digSelectable(cit)){ if(digSelection[uid]) delete digSelection[uid]; else digSelection[uid] = true; }
+        else digOpenDetail(uid);
+      }else digOpenDetail(uid);
+    }
+    else if(act === 'detail') digOpenDetail(uid);
+    else if(act === 'view'){ var v = b.getAttribute('data-digview'); if(v === 'grid' || v === 'list'){ setSetting('digView', v); saveGame(true); } }
+    else if(act === 'viewclear'){ digViewFilter = defaultDigFilter(); }
+    else if(act === 'filter'){ digOpenFilter(b.getAttribute('data-digtarget') || 'view'); }
+    else if(act === 'selmode'){ digSelectMode = true; digSelection = {}; }
+    else if(act === 'selexit'){ digSelectMode = false; digSelection = {}; }
+    else if(act === 'selall'){ var added = digBulkSelectByFilter(); toast(added ? '<b>' + added + ' 件</b> をまとめて選んだわ' : 'フィルターに合う未選択の物はないわ'); }
+    else if(act === 'selclear'){ digSelection = {}; }
+    else if(act === 'selgo'){
+      var info = digBulkInfo();
+      if(info.n > 0){
+        var bb = $('digBulkBody');
+        if(bb) bb.innerHTML = '<p class="note" style="margin:0;">選択中の <b>' + info.n + ' 件</b> を全部分解して、<b>' + info.pts + ' pt</b> を得るわ。装備中と保護中は含まれていないの。分解は取り消せないわよ。</p>';
+        openModal('digBulkModal');
+      }
+    }
+  }
   function buildLayers(){
     var sc = $('soilCard');
     if(sc) sc.addEventListener('click', function(){ clearNewsAt('card:soil'); });
     if(sc) sc.addEventListener('click', function(ev){
       var b = ev.target && ev.target.closest ? ev.target.closest('[data-digact]') : null;
       if(!b) return;
-      var act = b.getAttribute('data-digact'), uid = b.getAttribute('data-diguid');
-      if(act === 'tier') digSetTier(Number(b.getAttribute('data-digtier')) || 1);
-      else if(act === 'equip'){ if(!digEquip(uid)) toast('装備枠がいっぱいよ'); }
-      else if(act === 'unequip') digUnequip(uid);
-      else if(act === 'dismantle'){ var y = digDismantle(uid); if(y !== false) toast('分解して <b>' + y + ' pt</b> を得たわ'); }
-      else if(act === 'rerollopen'){ digRerollUid = (digRerollUid === uid) ? null : uid; if(digRerollUid && !digLocks[uid]) digLocks[uid] = []; }
-      else if(act === 'lock'){ var idx = Number(b.getAttribute('data-digidx')) || 0; var arr = digLocks[uid] || (digLocks[uid] = []); arr[idx] = !arr[idx]; }
-      else if(act === 'reroll'){
-        var it = digItemByUid(uid);
-        if(it){
-          var lk = digLocks[uid] || [], locked = [];
-          it.props.forEach(function(p, i){ if(lk[i]) locked.push(i); });
-          var c = digReroll(uid, locked);
-          if(c !== false) toast('リロールしたわ（' + c + ' pt）');
-          else toast('ポイントが足りないか、全部固定されているわ');
-        }
-      }
+      digDispatchAct(b);
       digSig = '';
       renderDig(true);
     });
+    /* beta.55: the dig modals live outside the soil card, so
+       they carry their own listeners */
+    var dm = $('digDetailModal');
+    if(dm) dm.addEventListener('click', function(ev){
+      var b = ev.target && ev.target.closest ? ev.target.closest('[data-digact]') : null;
+      if(!b) return;
+      digDispatchAct(b);
+      digSig = '';
+      renderDig(true);
+      if(digDetailUid) renderDigDetail();
+    });
+    var dclose = $('digDetailClose');
+    if(dclose) dclose.addEventListener('click', function(){ closeModal('digDetailModal'); digDetailUid = null; digRerollUid = null; });
+    var fapply = $('digFilterApply');
+    if(fapply) fapply.addEventListener('click', digApplyFilter);
+    var fcancel = $('digFilterCancel');
+    if(fcancel) fcancel.addEventListener('click', function(){ digFilterStage = null; closeModal('digFilterModal'); });
+    var fclear = $('digFilterClear');
+    if(fclear) fclear.addEventListener('click', function(){ if(digFilterStage){ digFilterStage.f = defaultDigFilter(); renderDigFilterEditor(); } });
+    var fbody = $('digFilterBody');
+    if(fbody){
+      fbody.addEventListener('change', function(ev){
+        if(!digFilterStage) return;
+        var t = ev.target, f = digFilterStage.f;
+        if(t.hasAttribute && t.hasAttribute('data-fon')){
+          var kind = t.getAttribute('data-fon');
+          if(kind === 'rarity') f.rarityOn = !!t.checked;
+          else if(kind === 'level') f.levelOn = !!t.checked;
+          else if(kind === 'cats') f.catsOn = !!t.checked;
+          else if(kind === 'props') f.propsOn = !!t.checked;
+        }else if(t.hasAttribute && t.hasAttribute('data-frar')){
+          f.rarities = Array.prototype.map.call(fbody.querySelectorAll('input[data-frar]:checked'), function(x){ return Number(x.getAttribute('data-frar')); });
+        }else if(t.hasAttribute && t.hasAttribute('data-fcat')){
+          f.cats = Array.prototype.map.call(fbody.querySelectorAll('input[data-fcat]:checked'), function(x){ return x.getAttribute('data-fcat'); });
+        }else if(t.id === 'digFLevelDir'){
+          f.levelDir = (t.value === 'ge') ? 'ge' : 'le';
+        }
+      });
+      fbody.addEventListener('click', function(ev){
+        if(!digFilterStage) return;
+        var b = ev.target && ev.target.closest ? ev.target.closest('[data-fprop]') : null;
+        if(!b) return;
+        var p = b.getAttribute('data-fprop'), dlt = Number(b.getAttribute('data-fd')) || 0;
+        var n = Math.max(0, Math.min(5, (digFilterStage.f.props[p] || 0) + dlt));
+        if(n > 0) digFilterStage.f.props[p] = n; else delete digFilterStage.f.props[p];
+        var span = $('digFCount-' + p);
+        if(span) span.textContent = n;
+      });
+    }
+    var bexec = $('digBulkExec');
+    if(bexec) bexec.addEventListener('click', function(){
+      var r = digBulkExecute();
+      closeModal('digBulkModal');
+      toast('<b>' + r.n + ' 件</b> を分解して <b>' + r.pts + ' pt</b> を得たわ');
+      digSig = '';
+      renderDig(true);
+    });
+    var bcancel = $('digBulkCancel');
+    if(bcancel) bcancel.addEventListener('click', function(){ closeModal('digBulkModal'); });
     var bc = $('birdCard');
     if(bc) bc.addEventListener('click', function(){ clearNewsAt('card:bird'); });
     var vc = $('vineCard');

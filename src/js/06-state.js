@@ -504,7 +504,57 @@
      value is computed from the item's level (see digPropValue), so
      rarity can never affect a value. Equipment, inventory and
      points are permanent: ascension never touches state.dig. */
-  function defaultDig(){ return { v:1, tier:1, depth:1, prog:0, items:[], equipped:[], points:0, slotsBonus:0, totalFound:0, totalDug:0 }; }
+  function defaultDig(){ return { v:1, tier:1, depth:1, prog:0, items:[], equipped:[], points:0, slotsBonus:0, totalFound:0, totalDug:0, autoFilter: defaultDigFilter() }; }
+  /* beta.55: the equipment filter shape, shared by the three
+     filter systems (display / bulk-select / auto-dismantle).
+     Only the auto-dismantle rule is stored (on state.dig, via
+     defaultDig / sanitizeDig); the display and bulk-select
+     systems keep their own copies in session memory (29-dig) —
+     the STATES are separate by decision, the shape, the
+     sanitizer and the matcher are one. A category participates
+     only when its On flag is set AND it carries a selection.
+     Matching is OR within a category and AND across categories,
+     except the property category, which is a stacking AND: the
+     item must hold at least the requested COUNT of each
+     requested property type (multiset inclusion). Polarity is
+     positive in every system — what you select is what is
+     picked. sanitizeDigFilter is the load-side half of the
+     numeric-input robustness rule: anything uninterpretable is
+     dropped, every number is finite and range-clamped, so no
+     NaN / Infinity can ever ride into logic or a save through
+     a filter. */
+  function defaultDigFilter(){ return { rarityOn:false, rarities:[], levelOn:false, levelDir:'le', levelVal:10, catsOn:false, cats:[], propsOn:false, props:{} }; }
+  function sanitizeDigFilter(src){
+    var f = defaultDigFilter();
+    if(!src || typeof src !== 'object') return f;
+    f.rarityOn = !!src.rarityOn;
+    if(Array.isArray(src.rarities)){
+      var seenR = {};
+      src.rarities.forEach(function(r){ var n = Math.floor(Number(r)); if(isFinite(n) && n >= 0 && n <= 4 && !seenR[n]){ seenR[n] = true; f.rarities.push(n); } });
+      f.rarities.sort(function(a, b){ return a - b; });
+    }
+    f.levelOn = !!src.levelOn;
+    f.levelDir = (src.levelDir === 'ge') ? 'ge' : 'le';
+    var lv = Number(src.levelVal);
+    f.levelVal = (isFinite(lv) && lv >= 1) ? Math.min(1000000, Math.floor(lv)) : 10;
+    f.catsOn = !!src.catsOn;
+    if(Array.isArray(src.cats)){
+      var seenC = {};
+      src.cats.forEach(function(k){
+        if(typeof k !== 'string' || seenC[k]) return;
+        var parts = k.split(':');
+        if(parts.length === 2 && DIG_CAT_DEFS[parts[0]] && DIG_CAT_DEFS[parts[0]][parts[1]]){ seenC[k] = true; f.cats.push(k); }
+      });
+    }
+    f.propsOn = !!src.propsOn;
+    if(src.props && typeof src.props === 'object'){
+      DIG_PROP_IDS.forEach(function(p){
+        var n = Math.floor(Number(src.props[p]));
+        if(isFinite(n) && n >= 1) f.props[p] = Math.min(5, n);
+      });
+    }
+    return f;
+  }
   function sanitizeDig(src, host){
     var d = defaultDig();
     if(!src || typeof src !== 'object') return d;
@@ -565,7 +615,12 @@
           if(seenUid[uid]) return;
         }
         seenUid[uid] = true;
-        d.items.push({ uid: uid, mat: mat, cat: cat, level: level, rarity: rarity, props: props });
+        /* beta.55: the protection (lock) flag rides on the item
+           itself and is kept only when literally true, so an
+           unprotected item's stored shape is unchanged */
+        var kept = { uid: uid, mat: mat, cat: cat, level: level, rarity: rarity, props: props };
+        if(it.lock === true) kept.lock = true;
+        d.items.push(kept);
       });
     }
     if(Array.isArray(src.equipped)){
@@ -581,6 +636,11 @@
     var hq = (hv2 && hv2.quests && typeof hv2.quests === 'object') ? hv2.quests : {};
     var slotMax = 1 + ((hq.mq7 && hq.mq7.st === 'done') ? 1 : 0) + ((hq.mq10 && hq.mq10.st === 'done') ? 1 : 0) + d.slotsBonus;
     if(d.equipped.length > slotMax) d.equipped.length = Math.max(0, slotMax);
+    /* beta.55: the standing auto-dismantle rule (beta.56 uses
+       it at find time). Always materialised, always sanitized,
+       so a save written before the rule existed loads with the
+       empty (never-matching) filter. */
+    d.autoFilter = sanitizeDigFilter(src.autoFilter);
     return d;
   }
   function sanitizeSoil(src){
@@ -958,6 +1018,7 @@
     { key:'offlineEnabled', def:true,     type:'boolean' },
     { key:'chainConfirm',   def:true,     type:'boolean' },
     { key:'questNotify',    def:true,     type:'boolean' },
+    { key:'digView',        def:'grid',   type:'string', values:['grid','list'], fix:'enum' },
     { key:'breedPay',       def:'base',   type:'string', values:['base','sp','mix'], fix:'enum' },
     { key:'toastLines',     def:0,        type:'number', values:[0,1,2,3,4], fix:'choice' },
     { key:'toastPos',       def:'bottom', type:'string', values:['bottom','top','center'], fix:'enum' },

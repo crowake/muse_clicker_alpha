@@ -30,3 +30,25 @@
   .helpbtn:active{transform:scale(.92);}
   .helpsec p.note{margin:0 0 8px;}
   .helpsec p.note:last-child{margin-bottom:0;}
+  /* beta.55: equipment inventory — one item component in two
+     densities (grid cells / list rows), the toolbar, the
+     selection-mode bar and the cell badges. Commands live in
+     the detail modal, so cells carry no buttons (except the
+     selection-mode 詳細 shortcut). */
+  .dig-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;}
+  .dig-rows{display:flex;flex-direction:column;gap:8px;}
+  .dig-cell{position:relative;background:var(--card);border:1px solid var(--card-line);border-radius:12px;padding:8px 9px;cursor:pointer;min-width:0;}
+  .dig-cell-name{font-weight:700;font-size:13px;line-height:1.35;word-break:break-all;}
+  .dig-cell-meta{font-size:11.5px;color:var(--ink-soft);margin-top:2px;font-variant-numeric:tabular-nums;}
+  .dig-cell-props{font-size:10.5px;color:var(--ink-soft);line-height:1.5;margin-top:3px;}
+  .dig-cell-badges{margin-top:4px;display:flex;gap:4px;flex-wrap:wrap;}
+  .dig-badge{font-size:10px;font-weight:700;border:1px solid var(--card-line);border-radius:999px;padding:1px 6px;color:var(--ink-soft);background:var(--bg);}
+  .dig-badge.lock{border-color:var(--gold);color:var(--gold);}
+  .dig-badge.sel{border-color:var(--emerald);color:var(--emerald-deep);background:var(--card);}
+  .dig-selected{outline:2px solid var(--emerald);outline-offset:-1px;}
+  .dig-nosel{opacity:.55;}
+  .dig-row{cursor:pointer;align-items:flex-start;}
+  .dig-mini{flex:0 0 auto;font-family:inherit;font-weight:700;font-size:11.5px;border:1px solid var(--card-line);background:var(--bg);color:var(--ink);border-radius:8px;padding:5px 9px;cursor:pointer;}
+  .seed-row button.dig-mini{background:var(--bg);color:var(--ink);border:1px solid var(--card-line);}
+  .dig-toolbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px;}
+  .dig-selbar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;border:1.5px solid var(--emerald);border-radius:12px;padding:8px 10px;margin-bottom:8px;font-size:13px;}

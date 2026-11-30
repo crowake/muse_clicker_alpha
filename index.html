@@ -765,7 +765,19 @@
             <div class="help-word">
               <button type="button" class="help-word-head" aria-expanded="false">分解と部分リロール</button>
               <div class="help-word-body">
-                <p class="note">要らない装備は<b>分解</b>してポイントに変えられるの。そのポイントで、装備の性能を<b>部分リロール</b>できるわ——残したい性能を固定（ロック）して、他だけを振り直すの。固定が多いほど、またレベルとレアリティが高いほど、コストは上がるわよ。</p>
+                <p class="note">要らない装備は<b>分解</b>してポイントに変えられるの。そのポイントで、装備の性能を<b>部分リロール</b>できるわ——残したい性能を固定（ロック）して、他だけを振り直すの。固定が多いほど、またレベルとレアリティが高いほど、コストは上がるわよ。リロールの出目は、その装備の種別（蜂・花弁・鳥……）ごとの傾向で決まるの。</p>
+              </div>
+            </div>
+            <div class="help-word">
+              <button type="button" class="help-word-head" aria-expanded="false">所持品の見方とフィルター</button>
+              <div class="help-word-body">
+                <p class="note">所持品は<b>グリッド／リスト</b>を切り替えて眺められるわ。アイテムをタップすると<b>詳細</b>が開いて、装備・分解・リロール・保護は全部そこで行うの。物が増えてきたら<b>表示フィルター</b>で絞り込むといいわ——レア度と種別は複数選べて（選んだどれか）、レベルは「○以上／○以下」、効果は「その性能を○個以上含む物」という条件で探せるの。絞り込みはクリアボタンでいつでも全部外せるわ。</p>
+              </div>
+            </div>
+            <div class="help-word">
+              <button type="button" class="help-word-head" aria-expanded="false">保護と一括分解</button>
+              <div class="help-word-body">
+                <p class="note">残したい装備には詳細から<b>保護</b>を付けておいて。保護中の物は、分解（一括・自動ふくむ）から守られるわ。溜まった物を掃除する時は<b>一括分解</b>——選択モードに入って、タップで選ぶか、フィルターの「該当を全選択」でまとめて選んで、確認してから分解するの。装備中と保護中は、選択モードでも選べないわ。</p>
               </div>
             </div>
             <div class="help-word">
@@ -1152,7 +1164,7 @@
           </div>
         </div>
 <!-- LINE-BUILDVER:BEGIN -->
-                <p class="build-ver" id="buildVer">森のミューズ クリッカー α v3.6.6-beta.54</p>
+                <p class="build-ver" id="buildVer">森のミューズ クリッカー α v3.6.6-beta.55</p>
 <!-- LINE-BUILDVER:END -->
       </div>
     </section>
@@ -1306,6 +1318,37 @@
     <div class="btnrow" style="justify-content:center;">
       <button class="btn" id="birdModalClose" type="button">キャンセル</button>
       <button class="btn primary" id="birdModalApply" type="button">決定</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-wrap" id="digDetailModal" role="dialog" aria-modal="true" aria-labelledby="digDetailTitle">
+  <div class="modal">
+    <h3 id="digDetailTitle">装備の詳細</h3>
+    <div id="digDetailBody"></div>
+    <button class="btn" id="digDetailClose" type="button">閉じる</button>
+  </div>
+</div>
+
+<div class="modal-wrap" id="digFilterModal" role="dialog" aria-modal="true" aria-labelledby="digFilterTitle">
+  <div class="modal">
+    <h3 id="digFilterTitle">フィルター</h3>
+    <div id="digFilterBody"></div>
+    <div class="btnrow" style="justify-content:center;">
+      <button class="btn" id="digFilterCancel" type="button">キャンセル</button>
+      <button class="btn" id="digFilterClear" type="button">クリア</button>
+      <button class="btn primary" id="digFilterApply" type="button">決定</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-wrap" id="digBulkModal" role="dialog" aria-modal="true" aria-labelledby="digBulkTitle">
+  <div class="modal">
+    <h3 id="digBulkTitle">一括分解の確認</h3>
+    <div id="digBulkBody"></div>
+    <div class="btnrow" style="justify-content:center;">
+      <button class="btn" id="digBulkCancel" type="button">やめておく</button>
+      <button class="btn primary" id="digBulkExec" type="button">分解する</button>
     </div>
   </div>
 </div>
