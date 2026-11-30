@@ -1,0 +1,30 @@
+{
+  "source": "ts-spaces/sen-nomiyuzu-kurituka-b/index.html (GAME_VERSION 3.6.6-beta.39)",
+  "pieces": [
+    "src/html/head.html",
+    "src/css/game.css",
+    "src/html/body.html",
+    "src/js/00-prelude.js",
+    "src/js/01-core-numbers.js",
+    "src/js/02-definitions.js",
+    "src/js/03-state.js",
+    "src/js/04-derived.js",
+    "src/js/05-presentation.js",
+    "src/js/06-classic-layer.js",
+    "src/js/07-achievements.js",
+    "src/js/08-shop-render.js",
+    "src/js/09-tree-ascension.js",
+    "src/js/10-events.js",
+    "src/js/11-bees.js",
+    "src/js/12-orchard.js",
+    "src/js/13-soil.js",
+    "src/js/14-birds.js",
+    "src/js/15-vines2.js",
+    "src/js/16-dig.js",
+    "src/js/17-meta-ui.js",
+    "src/js/18-save-offline.js",
+    "src/js/19-debug-api.js",
+    "src/js/20-boot-loop.js",
+    "src/html/tail.html"
+  ]
+}

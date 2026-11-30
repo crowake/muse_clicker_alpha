@@ -1,0 +1,518 @@
+  /* ================= save UI ================= */
+  $('exportBtn').addEventListener('click', function(){
+    $('saveBox').value = exportText();
+    setSaveMsg('書き出したわ。このテキストを控えておいてね。');
+  });
+  $('copyBtn').addEventListener('click', function(){
+    if(!$('saveBox').value) $('saveBox').value = exportText();
+    $('saveBox').select();
+    var done = function(){ setSaveMsg('コピーしたわ。'); };
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText($('saveBox').value).then(done, function(){ document.execCommand('copy'); done(); });
+    }else{ document.execCommand('copy'); done(); }
+  });
+  $('downloadBtn').addEventListener('click', function(){
+    var txt = exportText();
+    $('saveBox').value = txt;
+    var now = new Date();
+    var pad = function(n){ return String(n).padStart(2, '0'); };
+    var fname = 'muse-clicker-beta-save-' + now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate()) + '-' + pad(now.getHours()) + pad(now.getMinutes()) + pad(now.getSeconds()) + '.txt';
+    var blob = new Blob([txt], { type:'text/plain;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = fname;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+    setSaveMsg('ファイルで保存したわ（' + fname + '）。');
+  });
+  function restoreFromText(txt){
+    try{
+      state = importText(txt);
+      clampRunAtCeiling();
+      /* an imported garden with no plantings is the player's
+         deliberate choice: record the clear so the fruit backup
+         reconcile never grafts the previous garden back onto it */
+      if(state.fruit && (!state.fruit.plants || !state.fruit.plants.length) && !state.fruit.clearedAt) state.fruit.clearedAt = Date.now();
+      /* the same for the bird jobs: an imported flock with no
+         working bird is the player's deliberate choice, so stamp
+         the job-change marker — the bird backup reconcile must
+         not graft the previous flock's jobs back onto it */
+      if(state.bphase && !bphaseHasActiveJobs(state.bphase)) state.bphase.jobsTouchedAt = Date.now();
+      /* a deliberate restore makes this page the authority again:
+         re-baseline the save guard on the save being replaced, so
+         the guard never blocks the player's own overwrite */
+      var prevSave = peekStoredSave();
+      saveRev = prevSave ? Math.max(0, prevSave.rev) : 0;
+      saveStamp = prevSave ? prevSave.savedAt : 0;
+      saveStale = false;
+      migrateTree();
+      if(!state.settings.playerName) state.settings.playerName = 'あなた';
+      tendrils = []; sinceFlower = 0; lastStageIdx = 0;
+      svg.innerHTML = '';
+      frame.classList.remove('grown');
+      saveGame(true);
+      applyPlayerName();
+      renderSettings();
+      renderAchievements();
+      renderStageList();
+      checkStage();
+      refresh();
+      setSaveMsg('復元できたわ。おかえりなさい、' + playerName() + '。');
+      say('おかえりなさい。森は' + playerName() + 'の帰りを待ってたわ。');
+    }catch(e){
+      setSaveMsg('読み込めなかったわ……テキストが壊れていないか確かめてね。');
+    }
+  }
+  $('importBtn').addEventListener('click', function(){
+    var txt = $('saveBox').value;
+    if(!txt.trim()){ setSaveMsg('復元するテキストが入ってないわ。'); return; }
+    restoreFromText(txt);
+  });
+  $('importFileBtn').addEventListener('click', function(){ $('saveFileInput').click(); });
+  $('saveFileInput').addEventListener('change', function(){
+    var f = this.files && this.files[0];
+    this.value = '';
+    if(!f) return;
+    var reader = new FileReader();
+    reader.onload = function(){
+      var txt = String(reader.result || '');
+      if(!txt.trim()){ setSaveMsg('ファイルが空だったわ。'); return; }
+      $('saveBox').value = txt;
+      restoreFromText(txt);
+    };
+    reader.onerror = function(){ setSaveMsg('ファイルを読み込めなかったわ……'); };
+    reader.readAsText(f);
+  });
+  $('manualSaveBtn').addEventListener('click', function(){ saveGame(false); });
+  $('hardResetBtn').addEventListener('click', function(){ $('resetModal').classList.add('open'); });
+  $('resetCancel').addEventListener('click', function(){ $('resetModal').classList.remove('open'); });
+  $('resetConfirm').addEventListener('click', function(){
+    $('resetModal').classList.remove('open');
+    var keepSettings = state.settings;
+    state = defaultState();
+    state.settings = keepSettings;
+    saveRev = 0; saveStamp = 0; saveStale = false;
+    try{ localStorage.removeItem(SAVE_KEY); localStorage.removeItem(BEE_SAVE_KEY); localStorage.removeItem(FRUIT_SAVE_KEY); localStorage.removeItem(BIRD_SAVE_KEY); }catch(e){}
+    tendrils = []; sinceFlower = 0; lastStageIdx = 0;
+    svg.innerHTML = '';
+    frame.classList.remove('grown');
+    stageNameEl.textContent = stages[0].name;
+    say('森を最初から育て直すのね。いいわ、何度でも一緒に植えよう。');
+    renderAchievements();
+    renderStageList();
+    renderSettings();
+    refresh();
+    saveGame(true);
+  });
+
+  /* ================= offline progress =================
+     The report is data, not a one-off rendering: when an absence
+     earns anything, the breakdown is stored in state.offlineReport
+     and saved immediately, and the modal is rendered from it. The
+     report is cleared ONLY by the close button. If the page is
+     reloaded, re-rendered, backgrounded or closed before the player
+     reads it, the next load finds the pending report in the save
+     and shows the same modal again — an unread report can no longer
+     vanish with a reload (the old flow recomputed it from savedAt,
+     which the first load's autosave had already reset). If another
+     absence passes while a report is still unread, the new gains
+     are merged into the pending report instead of replacing it.
+     Bees are part of the absence now, on the same terms as dew:
+     the garden is simulated in one-hour steps inside the dew
+     frame (offline cap × offline rate), each step paying
+     production at the boost carried into it and then advancing
+     bee growth and work, so the pollinated stock built in one
+     step lifts the next step's production. Offering is a manual
+     act and is never automated while away — honey only piles up
+     in stock — and 蜜の加護 reaches the offline calculation
+     only at half strength in the exponent: the timed blessing
+     itself is treated as not running, and in its place a single
+     constant multiplier, (1 + offered)^0.39 (the square root of
+     the live (1 + offered)^0.78), is applied to the whole
+     offline dew — see honeyOfflineMult and applyOffline.
+     Birds are deliberately NOT simulated (unchanged). */
+  function sanitizeOfflineReport(src){
+    if(!src || typeof src !== 'object') return null;
+    var num = function(v){ var n = Number(v); return isFinite(n) && n > 0 ? n : 0; };
+    var dew = toBN(src.dew);
+    var r = {
+      at: num(src.at),
+      elapsed: Math.floor(num(src.elapsed)),
+      counted: Math.floor(num(src.counted)),
+      capHours: num(src.capHours),
+      ratePct: Math.floor(num(src.ratePct)),
+      dew: { m: dew.m || 0, e: dew.e || 0 },
+      soilBefore: Math.floor(num(src.soilBefore)),
+      soilAfter: Math.floor(num(src.soilAfter)),
+      soilGained: Math.floor(num(src.soilGained)),
+      soilCap: Math.floor(num(src.soilCap)),
+      soilFrac: num(src.soilFrac),
+      soilShown: !!src.soilShown,
+      vineSteps: Math.floor(num(src.vineSteps)),
+      flowers: Math.floor(num(src.flowers)),
+      fruitReady: !!src.fruitReady,
+      grovesMatured: Math.floor(num(src.grovesMatured)),
+      plantsReturned: Math.floor(num(src.plantsReturned)),
+      plantSeedsReturned: Math.floor(num(src.plantSeedsReturned)),
+      beeGained: Math.floor(num(src.beeGained)),
+      beeAfter: Math.floor(num(src.beeAfter)),
+      beeHoney: Math.floor(num(src.beeHoney)),
+      beePollinated: Math.floor(num(src.beePollinated)),
+      beeShown: !!src.beeShown
+    };
+    /* time-based passive supply earned during the absence,
+       per seed type (pt, may be fractional with the orchard
+       multiplier applied) */
+    var ptick = {};
+    if(src.passiveTick && typeof src.passiveTick === 'object'){
+      SEED_TYPE_IDS.forEach(function(id){ var pv = num(src.passiveTick[id]); if(pv > 0) ptick[id] = pv; });
+    }
+    r.passiveTick = ptick;
+    var ptickSp = {};
+    if(src.passiveTickSp && typeof src.passiveTickSp === 'object'){
+      SEED_TYPE_IDS.forEach(function(id){ var pv2 = num(src.passiveTickSp[id]); if(pv2 > 0) ptickSp[id] = pv2; });
+    }
+    r.passiveTickSp = ptickSp;
+    var ptickTotal = 0;
+    for(var ptk in ptick) ptickTotal += ptick[ptk];
+    for(var ptkS in ptickSp) ptickTotal += ptickSp[ptkS];
+    if(r.elapsed <= 0 && r.soilGained <= 0 && !r.dew.m && r.vineSteps <= 0 && r.beeGained <= 0 && r.beeHoney <= 0 && r.beePollinated <= 0 && r.plantsReturned <= 0 && ptickTotal <= 0) return null;
+    return r;
+  }
+  function renderOfflineReport(r){
+    $('offlineText').textContent = playerName() + 'がいない間も、精霊たちが森を育ててくれていたわ。オフライン中に起きたことの内訳よ。';
+    var rows = [];
+    rows.push(['不在時間', fmtTime(r.elapsed)]);
+    if(r.counted < r.elapsed) rows.push(['しずくの計算対象', fmtTime(r.counted) + '（上限 ' + r.capHours + '時間・効率 ' + r.ratePct + '%）']);
+    else rows.push(['しずくの計算', '効率 ' + r.ratePct + '%（上限 ' + r.capHours + '時間以内）']);
+    rows.push(['花のしずく', bnCmp(r.dew, BN_ZERO) > 0 ? '+' + fmt(r.dew) : '0']);
+    if(r.soilShown || r.soilGained > 0 || r.soilAfter > 0){
+      rows.push(['土壌の深さ', r.soilBefore + ' 段 → ' + r.soilAfter + ' 段（+' + r.soilGained + ' 段）']);
+      if(r.soilCap > 0 && r.soilAfter >= r.soilCap) rows.push(['土壌の進み', '上限の ' + r.soilCap + ' 段まで育ったわ']);
+      else rows.push(['次の土壌まで', 'あと ' + fmtTime(Math.max(0, Math.ceil(SOIL_SEC_PER_STEP - (r.soilFrac || 0)))) + '（この段の進み ' + Math.min(99, Math.floor((r.soilFrac || 0) / SOIL_SEC_PER_STEP * 100)) + '%）']);
+      if(r.soilAfter > 0) rows.push(['土の力', '全生産 ×' + fmt(bnFromLog10(soilBoostLog())) + '（土壌の底上げ）']);
+    }
+    if(r.vineSteps > 0) rows.push(['蔦の伸び', '+' + (r.vineSteps * 0.03).toFixed(1) + ' m（' + r.vineSteps + ' 節）']);
+    if(r.flowers > 0) rows.push(['咲いた花', '+' + fmt(r.flowers) + ' 輪']);
+    if(r.beeGained > 0) rows.push(['蜂', '+' + fmt(r.beeGained) + ' 匹（今は ' + fmt(r.beeAfter) + ' 匹）']);
+    if(r.beeHoney > 0) rows.push(['蜂蜜', '+' + fmt(r.beeHoney) + ' 個（在庫に貯まった分）']);
+    if(r.beePollinated > 0) rows.push(['受粉した花', '+' + fmt(r.beePollinated) + ' 輪']);
+    if(r.grovesMatured > 0) rows.push(['遠方の株', r.grovesMatured + ' 株が成熟したわ（種が戻る）']);
+    if(r.plantsReturned > 0) rows.push(['区画の株', r.plantsReturned + ' 株が実りを終えたわ（同じ種類の種が ' + r.plantSeedsReturned + ' 個戻ってきた）']);
+    if(r.passiveTick) SEED_TYPES.forEach(function(d){ var pv = Number(r.passiveTick[d.id]) || 0; if(pv > 0) rows.push(['時間経過の回収', d.short + ' +' + fmtPt(pv) + 'pt']); });
+    if(r.passiveTickSp) SEED_TYPES.forEach(function(d){ var pv = Number(r.passiveTickSp[d.id]) || 0; if(pv > 0) rows.push(['時間経過の回収（特化）', d.short + ' +' + fmtPt(pv) + 'pt']); });
+    if(r.fruitReady) rows.push(['果実', '実っているわ（収穫できる）']);
+    var ul = $('offlineList');
+    ul.innerHTML = '';
+    rows.forEach(function(row){
+      var li = document.createElement('li');
+      var k = document.createElement('span'); k.className = 'ok'; k.textContent = row[0];
+      var v = document.createElement('span'); v.className = 'ov'; v.textContent = row[1];
+      li.appendChild(k); li.appendChild(v);
+      ul.appendChild(li);
+    });
+  }
+  function showOfflineReport(){
+    if(!state.offlineReport) return;
+    renderOfflineReport(state.offlineReport);
+    $('offlineModal').classList.add('open');
+    var btn = $('offlineClose');
+    if(btn && document.activeElement !== btn) btn.focus();
+  }
+  /* The offline half of beeAutoTap: the same accumulation as
+     online (one tap per auto bee per 10 seconds, sped up by the
+     auto fields), but the whole step's yield is computed as
+     taps × the step's per-tap gain instead of looping tap by
+     tap, and the taps do NOT grow vines here — offline vine
+     tending is the separate capped spirit pass in applyOffline,
+     so the auto-click channel never stacks with it. */
+  function beeAutoTapOffline(dt){
+    var b = state.bee;
+    if(!b) return BN_ZERO;
+    var n = beeAllocCounts().auto;
+    if(n <= 0) return BN_ZERO;
+    /* No timer pull to settle offline either: the bees'
+       duration discount (beeTimerDivisor) is read at each
+       timer's start, so timers that begin during the offline
+       settlement — replanted株's maturation, fresh ripening
+       cycles — already carry it, and timers that were running
+       when the player left keep the length fixed at their
+       start, exactly as online. */
+    b.autoAcc = (b.autoAcc || 0) + n * 0.1 * beeFieldMult('auto') * passiveMult('bee') * dt;
+    var taps = Math.floor(b.autoAcc);
+    if(taps <= 0) return BN_ZERO;
+    b.autoAcc -= taps;
+    state.clicks += taps;
+    state.stats.totalClicks += taps;
+    return bnMulNum(clickGain(), taps);
+  }
+  /* Offline process OFF （設定の offlineEnabled）: instead of
+     settling the absence, freeze it. Every absolute-time anchor
+     the boot settles and the live loop read is shifted forward
+     by the whole elapsed span, so the forest resumes exactly
+     where it stopped: the soil's wall-clock anchor jumps to
+     now, each株's maturation end (m) / production end (u) /
+     next ripening (r) slide by the elapsed seconds, the garden
+     fruit timer (fruit.nextAt) slides the same way, and so do
+     the birds' distant groves (u). Relative accumulators (bee
+     work, bird carrying) never read the wall clock across a
+     load, so they need nothing. Because the shift lands BEFORE
+     the boot's settlePlantFruits / settleExpiredPlants run,
+     those settles see the frozen anchors and credit nothing
+     for the absence — no ripening, no expiry, no seed return,
+     no auto-replant. The caller saves immediately after, which
+     advances savedAt to now: the frozen span is thereby removed
+     from every future settlement, so turning the process back
+     ON later never settles it retroactively. No offline report
+     is generated while OFF. */
+  function freezeOffline(loaded){
+    if(!loaded || !loaded.savedAt) return;
+    var now = Date.now();
+    var elapsed = Math.floor((now - loaded.savedAt) / 1000);
+    if(elapsed <= 0) return;
+    var shift = elapsed * 1000;
+    if(state.soil) state.soil.lastAt = now;
+    if(state.fruit){
+      if(state.fruit.nextAt > 0) state.fruit.nextAt += shift;
+      if(state.fruit.plants) state.fruit.plants.forEach(function(p){
+        if(p.m > 0) p.m += shift;
+        if(p.u > 0) p.u += shift;
+        if(p.r > 0) p.r += shift;
+      });
+    }
+    if(state.bird && state.bird.groves) state.bird.groves.forEach(function(g){ if(g.u > 0) g.u += shift; });
+    /* bird-phase job timers freeze with everything else: a
+       working bird's cycle start slides by the same span, so
+       the frozen absence never advances a breed / craft cycle */
+    if(state.bphase && Array.isArray(state.bphase.jobs)) state.bphase.jobs.forEach(function(j){ if(j && j.start > 0) j.start += shift; });
+  }
+  function applyOffline(loaded){
+    var pending = sanitizeOfflineReport(state.offlineReport);
+    state.offlineReport = pending;
+    var fresh = null;
+    if(loaded && loaded.savedAt){
+      var elapsed = Math.floor((Date.now() - loaded.savedAt) / 1000);
+      if(elapsed > 0){
+        /* soil deepens with the absence itself: the time wall runs
+           on elapsed real time whether or not the spirits produced
+           anything meanwhile (and it is not subject to the
+           production offline cap — the soil's own level cap is its
+           limit) */
+        var soilBefore = soilLevel();
+        soilSync();
+        var soilGained = soilLevel() - soilBefore;
+        /* vine2 growth runs offline at the same effective rate as
+           online (intended for this layer): the absence is counted
+           with the game's usual offline cap, and only vine2.growth
+           grows — web / woven stay untouched offline, as before */
+        if(elapsed > 0) vine2OfflineGrow(Math.min(elapsed, offlineCapSec()));
+        /* a report is owed when the absence was long enough for dew
+           OR the soil crossed a step (possible under 60s when the
+           step was nearly done) */
+        if(elapsed >= 60 || soilGained > 0 || (bootPlantReturn && bootPlantReturn.plants > 0) || passiveTickTotal(bootPassiveTickGain) > 0){
+          var segBefore = state.segments || 0;
+          var flowersBefore = state.run ? (state.run.flowers || 0) : 0;
+          var capped = Math.min(elapsed, offlineCapSec());
+          var gained = BN_ZERO;
+          /* snapshot the bee garden before the simulation, so the
+             report can carry the bee deltas */
+          var beeSnap = (beeUnlocked() && state.bee) ? {
+            bees: state.bee.bees || 0,
+            honey: state.bee.honey || 0,
+            pollinated: state.bee.pollinated || 0
+          } : null;
+          /* 蜜の加護 as a TIMED buff is excluded from the offline
+             calculation: offering is a manual act and is never
+             automated while away, so the blessing is treated as
+             not running for the whole absence. (Buffs are
+             session-only, so none is active at load anyway — this
+             filter states the rule in code, so it still holds if
+             that ever changes, e.g. if offering is automated one
+             day.) In its place, the absence's dew as a whole —
+             the auto channel and the bees' auto-click channel
+             alike — carries the half-strength constant
+             honeyOfflineMult() = (1 + offered)^0.39, applied as
+             one fixed factor to every step below. */
+          var keptBuffs = activeBuffs;
+          activeBuffs = activeBuffs.filter(function(bf){ return !bf.honey; });
+          var honeyOffMult = honeyOfflineMult();
+          if(beeSnap){
+            /* Bees work the absence in one-hour steps, inside the
+               same frame as dew: the dew cap (8/24/72h, doubled by
+               永眠の庭） × the offline rate. Each step first pays
+               production at the boost carried into the step — auto
+               production and the bees' auto-clicks as separate
+               channels, since perSecond() never contains bee taps
+               and the two can never double-count — then the bees
+               grow and work, so the pollinated stock they build
+               lifts production from the next step on. No offering
+               happens: honey only accumulates in stock. */
+            var effSec = capped * offlineRate();
+            var vineTotal = 0;
+            if(bnCmp(perSecond(), BN_ZERO) > 0 || beeAllocCounts().auto > 0)
+              vineTotal = Math.min(60, Math.floor(capped / 30));
+            var nSteps = Math.max(1, Math.ceil(effSec / 3600));
+            var remaining = effSec, stepIdx = 0, vineDone = 0;
+            while(remaining > 0){
+              var stepSec = Math.min(3600, remaining);
+              remaining -= stepSec;
+              var stepDew = BN_ZERO;
+              var sdps = perSecond();
+              /* the 精霊 SPECIALIZED passive lifts OFFLINE
+                 production only: it multiplies the per-second
+                 channel here (and in the no-bee path below),
+                 never the online perSecond() itself, and never
+                 the bees' auto-click channel beside it */
+              if(bnCmp(sdps, BN_ZERO) > 0) stepDew = bnAdd(stepDew, bnMulNum(bnMulNum(sdps, spSpiritOfflineMult()), stepSec));
+              stepDew = bnAdd(stepDew, beeAutoTapOffline(stepSec));
+              /* the half-strength 蜜の加護 rides on the step's
+                 whole dew — both channels together — as the one
+                 constant fixed for the whole absence */
+              if(honeyOffMult !== 1) stepDew = bnMulNum(stepDew, honeyOffMult);
+              if(bnCmp(stepDew, BN_ZERO) > 0){ gainDew(stepDew); gained = bnAdd(gained, stepDew); }
+              /* the spirits' vine tending, spread across the steps
+                 so flowers blooming mid-absence join the
+                 unpollinated pool in time for later steps */
+              var vineTarget = Math.floor(vineTotal * (stepIdx + 1) / nSteps);
+              while(vineDone < vineTarget){ growStep(); vineDone++; }
+              beeGrow(stepSec);
+              beeWork(stepSec);
+              if(COST_DRYRUN) COST_DRY_STEPS++;
+              stepIdx++;
+            }
+          }else{
+            var dps = perSecond();
+            if(bnCmp(dps, BN_ZERO) > 0){
+              gained = bnFromLog10(bnLog10(dps) + Math.log10(capped * offlineRate()));
+              if(bnCmp(gained, BN_ZERO) <= 0) gained = BN_ZERO;
+              gained = bnMulNum(gained, spSpiritOfflineMult());
+              /* the half-strength 蜜の加護， the same constant
+                 as in the bee path above */
+              if(honeyOffMult !== 1) gained = bnMulNum(gained, honeyOffMult);
+            }
+            if(bnCmp(gained, BN_ZERO) > 0){
+              gainDew(gained);
+              /* spirits also tended the vines a little while away */
+              var steps = Math.min(60, Math.floor(capped / 30));
+              for(var i = 0; i < steps; i++) growStep();
+            }
+          }
+          activeBuffs = keptBuffs;
+          var segGained = (state.segments || 0) - segBefore;
+          var flowersGained = (state.run ? (state.run.flowers || 0) : 0) - flowersBefore;
+          var beeGained = beeSnap ? Math.max(0, Math.floor(state.bee.bees || 0) - Math.floor(beeSnap.bees)) : 0;
+          var beeAfter = beeSnap ? Math.floor(state.bee.bees || 0) : 0;
+          var beeHoney = beeSnap ? Math.max(0, Math.floor((state.bee.honey || 0) - beeSnap.honey)) : 0;
+          var beePollinated = beeSnap ? Math.max(0, Math.floor((state.bee.pollinated || 0) - beeSnap.pollinated)) : 0;
+          /* distant groves whose time ran out during the absence
+             (birdWork returns their seeds on the next tick) */
+          var grovesMatured = 0;
+          if(state.bird && state.bird.groves){
+            var nowMs = Date.now();
+            state.bird.groves.forEach(function(g){ if(g.u <= nowMs) grovesMatured++; });
+          }
+          if(bnCmp(gained, BN_ZERO) > 0 || soilGained > 0 || segGained > 0 || beeGained > 0 || beeHoney > 0 || beePollinated > 0 || (bootPlantReturn && bootPlantReturn.plants > 0) || passiveTickTotal(bootPassiveTickGain) > 0){
+            fresh = {
+              at: Date.now(),
+              elapsed: elapsed,
+              counted: capped,
+              capHours: offlineCapSec() / 3600,
+              ratePct: Math.round(offlineRate() * 100),
+              dew: { m: gained.m || 0, e: gained.e || 0 },
+              soilBefore: soilBefore,
+              soilAfter: soilLevel(),
+              soilGained: soilGained,
+              soilCap: soilCap(),
+              soilFrac: state.soil ? (state.soil.frac || 0) : 0,
+              soilShown: soilUnlocked(),
+              vineSteps: segGained,
+              flowers: flowersGained,
+              fruitReady: !!(typeof fruitUnlocked === 'function' && fruitUnlocked() && fruitReady()),
+              grovesMatured: grovesMatured,
+              plantsReturned: bootPlantReturn ? bootPlantReturn.plants : 0,
+              plantSeedsReturned: bootPlantReturn ? bootPlantReturn.seeds : 0,
+              passiveTick: bootPassiveTickGain || {},
+              passiveTickSp: bootSpPassiveTickGain || {},
+              beeGained: beeGained,
+              beeAfter: beeAfter,
+              beeHoney: beeHoney,
+              beePollinated: beePollinated,
+              beeShown: !!beeSnap
+            };
+          }
+        }
+      }
+    }
+    if(fresh && pending){
+      pending.elapsed += fresh.elapsed;
+      pending.counted += fresh.counted;
+      pending.dew = bnAdd(pending.dew, fresh.dew);
+      pending.soilGained += fresh.soilGained;
+      pending.soilAfter = fresh.soilAfter;
+      pending.soilCap = fresh.soilCap;
+      pending.soilFrac = fresh.soilFrac;
+      pending.soilShown = pending.soilShown || fresh.soilShown;
+      pending.vineSteps += fresh.vineSteps;
+      pending.flowers += fresh.flowers;
+      pending.beeGained += fresh.beeGained;
+      pending.beeAfter = fresh.beeAfter;
+      pending.beeHoney += fresh.beeHoney;
+      pending.beePollinated += fresh.beePollinated;
+      pending.beeShown = pending.beeShown || fresh.beeShown;
+      pending.fruitReady = pending.fruitReady || fresh.fruitReady;
+      pending.grovesMatured += fresh.grovesMatured;
+      pending.plantsReturned += fresh.plantsReturned;
+      pending.plantSeedsReturned += fresh.plantSeedsReturned;
+      if(fresh.passiveTick){
+        if(!pending.passiveTick) pending.passiveTick = {};
+        for(var ptk2 in fresh.passiveTick) pending.passiveTick[ptk2] = (pending.passiveTick[ptk2] || 0) + fresh.passiveTick[ptk2];
+      }
+      if(fresh.passiveTickSp){
+        if(!pending.passiveTickSp) pending.passiveTickSp = {};
+        for(var ptk3 in fresh.passiveTickSp) pending.passiveTickSp[ptk3] = (pending.passiveTickSp[ptk3] || 0) + fresh.passiveTickSp[ptk3];
+      }
+      pending.capHours = fresh.capHours;
+      pending.ratePct = fresh.ratePct;
+      pending.at = fresh.at;
+      state.offlineReport = pending;
+    }else if(fresh){
+      state.offlineReport = fresh;
+    }
+    if(state.offlineReport){
+      /* A dry run's report belongs to the discarded clone: never
+         show it and never persist it. */
+      if(!COST_DRYRUN){
+        showOfflineReport();
+        /* persist the report (and the gains) at once, so any reload
+           before it is read brings the same report back */
+        saveGame(true);
+      }
+    }
+  }
+  $('offlineClose').addEventListener('click', function(){
+    state.offlineReport = null;
+    $('offlineModal').classList.remove('open');
+    saveGame(true);
+  });
+
+  /* Migration: the ascpath discount nodes were removed from the tree
+     (the requirement takes no discount anymore). Refund the cores any
+     existing save spent on them — 3 for 還帰の近道， 10 for 還帰の古道，
+     the prices they were bought at — and drop the stale keys. */
+  function migrateTree(){
+    var refund = 0;
+    if(state.tree && state.tree.ascpath1){ refund += 3; delete state.tree.ascpath1; }
+    if(state.tree && state.tree.ascpath2){ refund += 10; delete state.tree.ascpath2; }
+    if(refund > 0) state.cores = (state.cores || 0) + refund;
+    /* The event tree used to be a separate list tree bought into
+       state.evtree; its nodes are now a branch of the ascension
+       tree, so fold any purchases an older save made there into
+       state.tree at equal standing (same nodes, same costs paid). */
+    if(state.evtree && state.tree){
+      for(var eid in state.evtree){ if(state.evtree[eid]) state.tree[eid] = true; }
+    }
+  }
+

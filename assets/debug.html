@@ -1,0 +1,1458 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
+<title>DEBUG — 森のミューズ クリッカー</title>
+<script>
+/* 有効/無効ゲート（描画前に判定し、無効時はコンソールを見せない） */
+(function(){ try{ if(localStorage.getItem('muse-clicker-beta-debug-enabled')==='off'){ window.__DBG_DISABLED__=true; document.documentElement.className+=' dbg-off'; document.title='404 Not Found'; } }catch(e){} })();
+</script>
+<style>
+  :root{
+    color-scheme: dark;
+    --bg:#0e130f; --panel:#161d18; --panel2:#1b241e;
+    --line:#2c3a30; --ink:#d9e6da; --ink-dim:#8fa695;
+    --green:#5fc98a; --amber:#e3c565; --red:#ef8f7d; --cyan:#7fc7d9;
+    --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{background:var(--bg);color:var(--ink);font-family:var(--mono);font-size:13.5px;line-height:1.65;padding:18px 14px 60px;}
+  .wrap{max-width:1080px;margin:0 auto;}
+  header{border:1px solid var(--line);background:var(--panel);padding:14px 16px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:baseline;}
+  header h1{font-size:17px;margin:0;letter-spacing:.06em;color:var(--green);font-weight:700;}
+  header .tag{border:1px solid var(--amber);color:var(--amber);padding:1px 9px;font-size:11.5px;border-radius:3px;letter-spacing:.08em;}
+  header .ro{border-color:var(--green);color:var(--green);}
+  header .meta{color:var(--ink-dim);font-size:12px;width:100%;}
+  header .meta b{color:var(--ink);font-weight:600;}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 0;align-items:center;}
+  button{font-family:var(--mono);font-size:12.5px;background:var(--panel2);color:var(--ink);border:1px solid var(--line);padding:7px 13px;cursor:pointer;border-radius:4px;}
+  button:hover{border-color:var(--green);color:var(--green);}
+  button.warn:hover{border-color:var(--amber);color:var(--amber);}
+  label.chk{font-size:12.5px;color:var(--ink-dim);display:inline-flex;gap:6px;align-items:center;cursor:pointer;}
+  section{border:1px solid var(--line);background:var(--panel);margin-top:16px;padding:14px 16px 16px;}
+  section > h2{font-size:14.5px;margin:0 0 4px;color:var(--green);letter-spacing:.05em;}
+  section > h2 .sub{color:var(--ink-dim);font-size:11.5px;letter-spacing:0;margin-left:8px;}
+  p.note{color:var(--ink-dim);font-size:12.5px;margin:4px 0 10px;}
+  table{width:100%;border-collapse:collapse;font-size:12.8px;}
+  th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;}
+  th{color:var(--ink-dim);font-weight:600;white-space:nowrap;}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;}
+  td.log{color:var(--amber);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;}
+  tr.total td{border-top:2px solid var(--green);border-bottom:none;color:var(--green);font-weight:700;}
+  tr.subtotal td{color:var(--cyan);}
+  .ok{color:var(--green);} .bad{color:var(--red);} .warn{color:var(--amber);} .dim{color:var(--ink-dim);}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:8px;margin-top:8px;}
+  .cell{border:1px solid var(--line);background:var(--panel2);padding:8px 11px;}
+  .cell .k{color:var(--ink-dim);font-size:11.5px;}
+  .cell .v{font-size:15.5px;font-variant-numeric:tabular-nums;word-break:break-all;}
+  .cell .v small{font-size:11.5px;color:var(--ink-dim);}
+  ul.tight{margin:6px 0;padding-left:18px;}
+  ul.tight li{margin:2px 0;}
+  #obsLog,#longTasks{background:#0a0e0b;border:1px solid var(--line);padding:9px 12px;max-height:220px;overflow-y:auto;font-size:12px;white-space:pre-wrap;word-break:break-all;}
+  pre.raw{background:#0a0e0b;border:1px solid var(--line);padding:10px 12px;max-height:420px;overflow:auto;font-size:11.5px;line-height:1.55;white-space:pre-wrap;word-break:break-all;}
+  details{margin-top:10px;} summary{cursor:pointer;color:var(--ink-dim);font-size:12.5px;}
+  textarea{width:100%;min-height:84px;background:#0a0e0b;color:var(--ink);border:1px solid var(--line);font-family:var(--mono);font-size:11px;padding:9px;word-break:break-all;}
+  canvas#frameChart{width:100%;height:110px;display:block;background:#0a0e0b;border:1px solid var(--line);}
+  .cols{display:grid;grid-template-columns:1fr;gap:16px;}
+  @media (min-width:900px){.cols{grid-template-columns:1fr 1fr;}}
+  .cols section{margin-top:16px;}
+  .hidden{display:none !important;}
+  #errBox{border:1px solid var(--red);color:var(--red);background:#241512;padding:12px 14px;margin-top:16px;}
+  /* 無効時の404風画面（コンソールとは無関係の素朴な見た目にする） */
+  html.dbg-off body{background:#fff;padding:0;}
+  html.dbg-off .wrap{display:none;}
+  #offView{display:none;background:#fff;color:#222;font-family:Arial,Helvetica,sans-serif;min-height:100vh;padding:56px 26px;position:relative;}
+  html.dbg-off #offView{display:block;}
+  #offView h1{font-family:inherit;font-size:30px;margin:0 0 6px;color:#222;letter-spacing:0;font-weight:700;}
+  #offView p{font-size:14px;color:#444;margin:0 0 6px;}
+  #offView hr{border:none;border-top:1px solid #ddd;margin:18px 0;}
+  #offSig{position:absolute;right:14px;bottom:12px;font-size:11px;color:#999;font-style:normal;user-select:none;}
+</style>
+</head>
+<body>
+<div id="offView">
+  <h1>404 Not Found</h1>
+  <p>The requested URL was not found on this server.</p>
+  <hr>
+  <address id="offSig">Apache/2.4.57 (Debian)</address>
+</div>
+<div class="wrap">
+  <header>
+    <h1>MUSE CLICKER — DEBUG CONSOLE</h1>
+    <span class="tag">DIRECT URL ONLY</span>
+    <span class="tag ro">READ-ONLY → 本体セーブ</span>
+    <div class="meta">
+      このページはゲーム内UIからは辿れない調査専用ページです。同じオリジンの <b>localStorage</b> を直接読み、
+      生産の内訳・セーブの整合・処理負荷をその場で計算して表示します。本体のセーブキーには<b>一切書き込みません</b>
+      （書き込み計測は専用のプローブキーだけを使います）。<br>
+      origin: <b id="mOrigin">—</b> ／ 最終読込: <b id="lastRead">—</b> ／ 定義: <b id="defsStatus">読込中…</b> ／ 本体バージョン: <b id="verStatus">—</b><br>
+      有効/無効はこのブラウザの localStorage に保存されます。「デバッグを無効化する」を押すと、このブラウザでは404風の画面だけが表示されるようになります。再有効化は、その画面右下のサーバ表記を3回クリックしてください（目隠しのための仕掛けで、秘密の鍵ではありません）。
+    </div>
+    <div class="bar">
+      <button type="button" id="btnReload">↻ 再読込</button>
+      <button type="button" id="btnDisable" class="warn">デバッグを無効化する</button>
+      <label class="chk"><input type="checkbox" id="autoRefresh"> 2秒ごとに自動再読込（観測ログは保持）</label>
+      <label class="chk"><input type="checkbox" id="watchStorage" checked> 他タブの保存をライブ観測</label>
+    </div>
+  </header>
+
+  <div id="errBox" class="hidden"></div>
+
+  <section id="secSave">
+    <h2>1. セーブ状態 <span class="sub">rev / savedAt / バックアップ / 保存検証</span></h2>
+    <p class="note">保存検証は「読み直して、読んだ文字列が保存文字列と一致するか」の再読チェックです。復元の見込みは、本体の loadGame が行う reconcile（蜂＝全体が初期状態なら復元／果実＝コンポーネント別に接ぎ木）の条件を、現在の保存内容に対して先回りで判定したものです。</p>
+    <table>
+      <thead><tr><th>キー</th><th>状態</th><th class="num">サイズ</th><th>rev</th><th>savedAt (JST)</th><th>経過</th><th>再読検証</th></tr></thead>
+      <tbody id="saveTable"></tbody>
+    </table>
+    <ul class="tight" id="verifyList"></ul>
+    <h3 style="font-size:13px;color:var(--amber);margin:14px 0 4px;">ライブ観測ログ（このページを開いてからの rev の動き）</h3>
+    <p class="note">ゲームを別タブ／別画面で開いている間、10秒ごとの自動保存で rev が増えていくのが見えます。rev の巻き戻り・savedAt の大きな跳びは、復元や別画面からの保存が起きた痕跡です。</p>
+    <div id="obsLog">（観測待機中）</div>
+  </section>
+
+  <section id="secSnap">
+    <h2>2. 状態スナップショット <span class="sub">保存値そのまま＋主な派生値</span></h2>
+    <div class="grid" id="snapGrid"></div>
+    <div id="snapDetail"></div>
+  </section>
+
+  <section id="secProd">
+    <h2>3. 生産の内訳 <span class="sub">最終対数がどの因子で何桁できているか（log10）</span></h2>
+    <p class="note">本体の生産パイプライン（raw → 第2層リフト → レイヤー合算 → 蔦の増幅 → 生産指数 → 最終値）を、セーブ値とゲーム定義から再計算したものです。イベントバフと臨界チャージはセッション内だけの値でセーブに残らないため、ここには含みません（含む場合はその旨を注記します）。試算モデルとの答え合わせに使えます。</p>
+    <div class="grid" id="prodSummary"></div>
+    <div class="cols" style="margin-top:2px;">
+      <div>
+        <h3 style="font-size:13px;color:var(--amber);margin:12px 0 4px;">自動生産（毎秒）</h3>
+        <table><thead><tr><th>因子</th><th class="num">×倍率</th><th class="num">+log10（桁）</th></tr></thead><tbody id="autoTable"></tbody></table>
+      </div>
+      <div>
+        <h3 style="font-size:13px;color:var(--amber);margin:12px 0 4px;">タップ（1タップ）</h3>
+        <table><thead><tr><th>因子</th><th class="num">×倍率</th><th class="num">+log10（桁）</th></tr></thead><tbody id="clickTable"></tbody></table>
+      </div>
+    </div>
+    <h3 style="font-size:13px;color:var(--amber);margin:14px 0 4px;">共通パイプライン（finishProd）と花のごほうび</h3>
+    <table><thead><tr><th>因子</th><th class="num">×倍率</th><th class="num">+log10（桁）</th></tr></thead><tbody id="pipeTable"></tbody></table>
+  </section>
+
+  <section id="secPerf">
+    <h2>4. 処理負荷の計測 <span class="sub">この端末・このブラウザでの実測</span></h2>
+    <p class="note">絶対値は端末性能に依存します。ゲーム本体の tick（250ms）そのものは本体側に計装がないため、ここでは tick の材料になる処理（セーブ読込・JSON化・生産計算）の単価と、フレーム時間の分布を測ります。長時間プレイでの悪化を見る場合は、フレーム計測を開始したままゲームを別タブで遊び、戻ってきて分布を確認してください。</p>
+    <div class="bar">
+      <button type="button" id="btnBenchStorage">ストレージ計測</button>
+      <button type="button" id="btnBenchProd">生産計算ベンチ（×2000）</button>
+      <button type="button" id="btnFrameStart">フレーム時間の計測 開始</button>
+      <button type="button" id="btnFrameStop" disabled>停止</button>
+    </div>
+    <ul class="tight" id="perfOut"><li class="dim">未計測</li></ul>
+    <h3 style="font-size:13px;color:var(--amber);margin:14px 0 4px;">フレーム時間（requestAnimationFrame 間隔）</h3>
+    <canvas id="frameChart" width="1000" height="110"></canvas>
+    <ul class="tight" id="frameStats"><li class="dim">未計測</li></ul>
+    <h3 style="font-size:13px;color:var(--amber);margin:14px 0 4px;">Long Task（50ms超のメインスレッド占有・対応ブラウザのみ）</h3>
+    <div id="longTasks">（PerformanceObserver: longtask を監視中…）</div>
+  </section>
+
+  <section id="secCopy">
+    <h2>5. テスト操作 <span class="sub">セーブの「コピー」専用 — 本体は汚さない</span></h2>
+    <p class="note">ここでの操作はすべて、読み込んだセーブの<b>メモリ上のコピー</b>に対してだけ行われます。本体の localStorage には書きません。改変したコピーは生産内訳に即座に反映して試算でき、必要ならゲーム設定の「読み込んで復元」で使える形式（MUSECLICKER3.）で書き出せます — 本体へ戻すかどうかは、ゲーム側で貼る操作をしたときだけ決まります。</p>
+    <div class="bar">
+      <button type="button" class="warn" data-addlog="10">コピーのしずく +10桁</button>
+      <button type="button" class="warn" data-addlog="100">コピーのしずく +100桁</button>
+      <button type="button" class="warn" id="btnCopyMaxRun">コピーの最高記録を現在値に同期</button>
+      <button type="button" id="btnCopyReset">コピーを破棄して本体を再読込</button>
+      <button type="button" id="btnCopyExport">コピーを復元用テキストで書き出す</button>
+    </div>
+    <ul class="tight" id="copyInfo"><li class="dim">コピーは本体と同一の内容で開始します。</li></ul>
+    <textarea id="copyOut" class="hidden" readonly spellcheck="false" aria-label="コピーの復元用テキスト"></textarea>
+  </section>
+
+  <section id="secRaw">
+    <h2>6. 生データ <span class="sub">整形済み JSON（読み取り専用表示）</span></h2>
+    <details><summary>本体セーブ (muse-clicker-beta-save-v1)</summary><pre class="raw" id="rawMain">—</pre></details>
+    <details><summary>蜂バックアップ (muse-clicker-beta-bee-v1)</summary><pre class="raw" id="rawBee">—</pre></details>
+    <details><summary>果実バックアップ (muse-clicker-beta-fruit-v1)</summary><pre class="raw" id="rawFruit">—</pre></details>
+    <details><summary>鳥バックアップ (muse-clicker-beta-bird-v1)</summary><pre class="raw" id="rawBird">—</pre></details>
+  </section>
+
+  <section id="secCsv">
+    <h2>7. CSV書き出し <span class="sub">図鑑タブから移設 — 内容・形式は移設前と同一</span></h2>
+    <p class="note">ゲーム本体の図鑑タブにあった書き出しを、ここへ移したものです。定義はゲームが起動時に localStorage へ置いた定義スナップショット（muse-clicker-beta-defs-v1）をそのまま使い、「状態」列（現在Lv・受けた／未入手・達成・解放済みなど）は現在表示中の状態（本体セーブ、コピー改変中はそのコピー）から取ります。書き出しはダウンロードだけで、本体セーブには書き込みません。Googleスプレッドシートへは「ファイル ＞ インポート」から取り込めます。</p>
+    <div class="bar">
+      <button type="button" id="csvOnce" disabled>恵み</button>
+      <button type="button" id="csvAch" disabled>実績</button>
+      <button type="button" id="csvTree" disabled>ツリー</button>
+      <button type="button" id="csvGrowth" disabled>成長曲線</button>
+      <button type="button" id="csvPrice" disabled>価格推移</button>
+      <button type="button" id="csvTreeCum" disabled>累積コスト</button>
+    </div>
+    <ul class="tight"><li class="dim" id="csvStatus">定義を読込中…</li><li id="csvDetail" class="dim" style="white-space:pre-line;display:none;"></li></ul>
+  </section>
+
+  <section id="secCost">
+    <h2>8. 計算コスト <span class="sub">オンデマンド計測 — 本体プローブ経由</span></h2>
+    <p class="note">ゲーム本体を隠しフレーム内の<b>プローブ</b>として読み込み、本物の関数（finishProd／render系／BigNumber／JSON化／オフライン精算）をそのまま叩いて測ります。プローブはセーブキーへ一切書き込まないモードで起動し、計測はすべてボタン実行時のみです（常時計測はしません）。絶対値はこの端末・このブラウザでの実測です。結果はこのページ専用キー（muse-clicker-beta-cost-history-v1）に直近分だけ保持し、次回開いたときに「前回」列へ並べます。本体セーブには書きません。<br>v3.4.3 拡張: <b>4b. セーブ全体</b>は saveGame 1回分の全工程（保存全体の parse／state の stringify／読戻し検証 parse／蜂・果樹園バックアップ／localStorage 書き込み×3）を合算＋内訳で測ります。書き込みだけは実キーではなく同サイズの専用スクラッチキーへ行い、計測後に消去します（実セーブは無変更を計測側でも照合）。<b>2b. UI更新の内訳</b>は refreshShop／renderStats／renderTree／その他レイヤーを個別に測ります（統計タブ・ツリー画面が閉じていても直接呼んで計測）。<b>6. 連打シミュレーション</b>はプローブ上のクローン状態へ実タップ経路（pointerdown）を秒30回×10秒流し、1タップの平均・最大と50ms超の件数・最長、対応環境では PerformanceObserver のロングタスクを記録します。</p>
+    <div class="bar">
+      <button type="button" id="btnProbeStart">プローブ起動</button>
+      <label class="chk"><input type="checkbox" id="costFlag"> BigNumber計測フラグ（localStorage 共通・本体タブにも効きます）</label>
+      <span id="probeStatus" class="dim">プローブ未起動</span>
+    </div>
+    <div class="bar">
+      <button type="button" id="btnCostAll" disabled>まとめて計測（1・1b・2・2b・3・4・4b・5／連打6は除く）</button>
+      <button type="button" id="btnCostPipe" disabled>1. 生産パイプライン</button>
+      <button type="button" id="btnCostLayers" disabled>1b. レイヤー内訳</button>
+      <button type="button" id="btnCostRender" disabled>2. UI更新</button>
+      <button type="button" id="btnCostRenderBreak" disabled>2b. UI更新の内訳</button>
+      <button type="button" id="btnCostBn" disabled>3. BigNumber（ベンチ連動）</button>
+      <button type="button" id="btnCostSample" disabled>3b. BigNumber（5秒実サンプル）</button>
+      <button type="button" id="btnCostSave" disabled>4. セーブ（stringify単体）</button>
+      <button type="button" id="btnCostSaveFull" disabled>4b. セーブ全体（全工程）</button>
+      <button type="button" id="btnCostOffline" disabled>5. オフライン72hドライラン</button>
+      <button type="button" id="btnCostTap" disabled>6. 連打シミュレーション（秒30回×10秒）</button>
+    </div>
+    <ul class="tight"><li id="costStatus" class="dim">未計測</li></ul>
+    <ul class="tight" id="costMeta"></ul>
+    <table>
+      <thead><tr><th>項目</th><th class="num">今回</th><th class="num">前回</th><th>備考</th></tr></thead>
+      <tbody id="costTable"><tr><td colspan="4" class="dim">未計測（プローブを起動してから計測してください）</td></tr></tbody>
+    </table>
+    <ul class="tight" id="costNote"></ul>
+  </section>
+</div>
+<script>
+(function(){
+"use strict";
+var $ = function(id){ return document.getElementById(id); };
+var SAVE_KEY='muse-clicker-beta-save-v1', BEE_KEY='muse-clicker-beta-bee-v1', FRUIT_KEY='muse-clicker-beta-fruit-v1', BIRD_KEY='muse-clicker-beta-bird-v1', PROBE_KEY='muse-clicker-beta-debug-probe-v1';
+var CRIT_LOG=250, CAP_LOG=308.2547;
+var SEED_IDS=['all','tsuru','spirit','flower','bee','soil','bird','tsuta'];
+var SEED_LABEL={all:'全増加',tsuru:'つる',spirit:'精霊',flower:'花',bee:'蜂',soil:'土',bird:'鳥',tsuta:'蔦'};
+var SEED_BONUS={all:0.2,tsuru:2.0,spirit:1.5,flower:2.0,bee:1.0,soil:0.5,bird:1.5,tsuta:1.5};
+var PASSIVE_K={all:0.0025,tsuru:0.0030,spirit:0.0020,flower:0.0008,bee:0.0008,soil:0.0001,bird:0.0008,tsuta:0.0008};
+var SOIL_LOG_PER_STEP=1.1, BIRD_SONG_LOG=2.0, BIRD_CARRIED_LOG=0.8, VINE_WEB_LOG=2.5, VINE_WOVEN_LOG=1.0, VINE_AMP=0.15;
+
+/* ---------- BigNumber (本体と同じ {m,e} 規約・読み取り専用) ---------- */
+function toBN(x){ if(x && typeof x==='object' && typeof x.m==='number') return x; if(typeof x==='number' && isFinite(x) && x!==0){ var e=Math.floor(Math.log10(Math.abs(x))); return {m:x/Math.pow(10,e), e:e}; } return {m:0,e:0}; }
+function bnLog10(x){ var b=toBN(x); if(!b.m) return -Infinity; return b.e + Math.log10(b.m); }
+function bnText(x){ var b=toBN(x); if(!b.m) return '0'; return (Math.round(b.m*1000)/1000) + 'e' + b.e; }
+function logOf(x){ return x>0 ? Math.log10(x) : 0; }
+function fmtN(n){ return (Math.round(n*100)/100).toLocaleString('ja-JP'); }
+function fmtLog(L){ if(L===-Infinity||L==null||isNaN(L)) return '—'; return (Math.round(L*1000)/1000).toLocaleString('ja-JP',{minimumFractionDigits:0}); }
+function fmtMs(ms){ return (Math.round(ms*100)/100) + ' ms'; }
+function jst(ts){ if(!ts) return '—'; try{ return new Date(ts).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo',hour12:false}) + ' JST'; }catch(e){ return new Date(ts).toLocaleString('ja-JP'); } }
+function ageText(ts){ if(!ts) return '—'; var s=Math.max(0,Math.floor((Date.now()-ts)/1000)); if(s<60) return s+'秒前'; if(s<3600) return Math.floor(s/60)+'分'+(s%60)+'秒前'; if(s<86400) return Math.floor(s/3600)+'時間'+Math.floor(s%3600/60)+'分前'; return Math.floor(s/86400)+'日前'; }
+function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function countTrue(o){ var n=0; if(o) for(var k in o){ if(o[k]) n++; } return n; }
+
+/* ---------- 有効/無効ゲート（無効時はここで打ち切り、調査コードは走らせない） ---------- */
+var DBG_KEY='muse-clicker-beta-debug-enabled';
+function dbgSet(v){ try{ localStorage.setItem(DBG_KEY,v); }catch(e){} }
+function initOffView(){
+  /* 再有効化は「右下のサーバ表記を3回クリック」という隠し操作だけ。
+     合言葉のような鍵は置かない（クライアント側に置いた鍵は秘密にならないため、これは目隠し専用の仕掛け）。 */
+  var sig=$('offSig');
+  if(!sig) return;
+  document.title='404 Not Found';
+  var clicks=0, timer=null;
+  sig.addEventListener('click', function(){
+    clicks++;
+    if(timer) clearTimeout(timer);
+    timer=setTimeout(function(){ clicks=0; }, 1200);
+    if(clicks>=3){ clicks=0; dbgSet('on'); location.reload(); }
+  });
+}
+if(window.__DBG_DISABLED__){ initOffView(); return; }
+
+/* ---------- ゲーム定義（ゲームが localStorage へ置いた定義スナップショットから追随・無い／壊れている時は同梱フォールバック） ---------- */
+var DEFS={ once:{}, msSteps:{}, achCats:[], source:'fallback' };
+var FALLBACK_ONCE={
+ dewdrop:{click:2},goldwater:{click:2},honey:{auto:2},moon:{auto:2},tapdew:{tapPct:0.01},rainbow:{all:2},stardust:{flower:3},comet:{click:3},festival:{all:2},aurora:{auto:3},sunfruit:{flower:3},tapring:{tapPct:0.01},heart:{click:2,auto:2},deepseed:{all:2},oldtree:{all:3},worldseed:{click:5},starcore:{auto:5},tapstar:{tapPct:0.02},expsprout:{exp:0.002},eternalbloom:{flower:5},museheart:{all:3},origin:{all:5},
+ abyssdrop:{all:3},mooncore:{click:8},expmoon:{exp:0.003},sunabyss:{auto:8},galaxybloom:{all:4},voidflower:{flower:10},timetree:{all:5},expring:{exp:0.004},starforest:{click:10,auto:10},originring:{all:5},cosmosheart:{all:8},eternityseed2:{click:15,auto:15,flower:15},worldheart:{all:10},mugencrown:{all:15},
+ abysscrown:{all:6},starheart2:{click:20},expdrop:{exp:0.006},moonriver:{auto:20},sunwomb:{all:8},tapvoid:{tapPct:0.03},voidgarden:{flower:25},genesisseed:{all:10},explimit:{exp:0.008},twinworld:{all:12},starcrown2:{click:30,auto:30},deepcrown:{all:15},expstar:{exp:0.010},voidbloom2:{flower:40},tapbeyond:{tapPct:0.03},oldceiling:{all:20},beyondseed:{all:25},
+ eoncrown:{all:30},seaseed:{click:40},expsea:{exp:0.012},seariver:{auto:40},allheart:{all:35},farlink:{tapPct:0.03},farbloom:{flower:50},infseed:{all:40},staremperor:{click:50,auto:50},primcrown:{all:45},expfar:{exp:0.014},abyssbloom2:{flower:60},eonheart:{all:50},inflink:{tapPct:0.04},expinf:{exp:0.016},genesistree:{all:60},infiniteseed:{all:100}
+};
+var FALLBACK_MS={power:[10,25,50,100,200,300,400,500,600,700,800,900,1000],spirit:[10,25,50,100,200,300,400,500,600,700,800,900,1000],bloom:[5,10,25,50,100],crystal:[10,25,50,100],roots:[10,25,50,100],dewpot:[10,25,50,100,200,300,400,500,600,700,800,900,1000],starspirit:[10,25,50,100,200,300,400,500,600,700,800,900,1000],mycelium:[10,25,50,100],sunres:[10,25,50,100]};
+var FALLBACK_ACH=[
+ {id:'click',type:'click',pct:2,steps:[1,50,100,250,500,1000,2500,5000,10000,25000,50000,100000,250000,500000,1000000,2500000,5000000,10000000,25000000,50000000,100000000,250000000,500000000,1000000000,2500000000,5000000000,10000000000,25000000000,50000000000,100000000000]},
+ {id:'flower',type:'flower',pct:3,steps:[1,10,25,50,100,200,350,500,750,1000,1500,2500,4000,6000,10000,15000,25000,40000,60000,100000,150000,250000,400000,600000,1000000,1500000,2500000,4000000]},
+ {id:'dew',type:'all',pct:1,steps:[2,3,4,5,6,7,8,9,10,12,14,16,18,21,24,30,40,50,60,80,100,125,150,175,200,225,250,275,308]},
+ {id:'upg',type:'all',pct:1,steps:[5,15,30,50,80,120,180,250,350,500,700,1000,1400,2000]},
+ {id:'spirit',type:'auto',pct:2,steps:[1,5,10,20,35,50,75,100,150,200,300,500,750,1000]},
+ {id:'power',type:'click',pct:2,steps:[1,5,10,20,35,50,75,100,150,200,300,500,750,1000]},
+ {id:'once',type:'all',pct:2,steps:[1,2,3,4,5,6,8,10,12,15,18,21,25,30,35,40,45,50,55,60,65,70,75]},
+ {id:'milestone',type:'all',pct:2,steps:[1,3,5,8,12,16,20,24,27,30,35,40,45,50,55,60,62,65,68,70,73]},
+ {id:'asc',type:'all',pct:3,steps:[1,2,3,5,8,12,20,30,50,75,100,150,200]},
+ {id:'core',type:'all',pct:2,steps:[1,5,15,30,60,100,200,400,700,1200,2000,3000,4500,5598]},
+ {id:'time',type:'all',pct:2,steps:[5,30,60,180,600,1440,4320,10080,20160,43200]},
+ {id:'event',type:'all',pct:1,steps:[1,5,15,30,60,120]},
+ {id:'reach',type:'all',pct:0,steps:[17,50,100,125,150,175,200,225,250,308]},
+ {id:'cap',type:'all',pct:2,steps:[1,3,10,20,30,50,75,100]},
+ {id:'break',type:'all',pct:3,steps:[1]},
+ {id:'bee',type:'all',pct:2,steps:[100,1000,5000,10000,50000,100000,500000,1000000,5000000,10000000,50000000,100000000,500000000,1000000000]},
+ {id:'hive',type:'all',pct:2,steps:[1000]},
+ {id:'soil',type:'all',pct:2,steps:[1,3,5,8,12,16,20,25,30,35,40,45,50,55,65,75]},
+ {id:'bird',type:'all',pct:2,steps:[1,3,5,10,20,40,80,150,300]},
+ {id:'improve',type:'all',pct:0,steps:[100,300,1000,3000,10000,30000,100000,300000,1000000]},
+ {id:'vine',type:'all',pct:2,steps:[100,500,1000,2500,5000,10000,25000,50000,100000,250000]},
+ {id:'fruit',type:'flower',pct:3,steps:[1,10,25,50,100,200,400,700,1000]},
+ {id:'tree',type:'all',pct:2,steps:[1,5,10,20,35,50,65,80,90,98]},
+ {id:'primal',type:'all',pct:0,logBonus:1,steps:[1,2,3,4,5,6,7,8,9,10]}
+];
+DEFS.once=FALLBACK_ONCE; DEFS.msSteps=FALLBACK_MS; DEFS.achCats=FALLBACK_ACH;
+/* CSV定義の取得結果（理由の出し分け表示用）。state: loading/ok/missing/corrupt/shortage/version-mismatch */
+var DEFS_KEY='muse-clicker-beta-defs-v1';
+/* このページが想定する本体のバージョン。本体 index.html の定義ブロックにある
+   GAME_VERSION と同じビルドで配布される前提の期待値で、スナップショット側の
+   バージョンと食い違う場合は、古い定義でCSVを作る事故を防ぐためCSVを無効にする。
+   本体のバージョンを上げたら、ここも同じ値に合わせること。 */
+var EXPECTED_VERSION='3.6.6';
+var CSV_LOAD_INFO={ state:'loading', counts:null, detail:'', savedAt:null, snapVersion:null };
+var CSV_GATES=[
+  {key:'upgrades', label:'通常強化', min:9},
+  {key:'once', label:'一度きりの恵み', min:50},
+  {key:'milestones', label:'節目', min:50},
+  {key:'treeFlat', label:'ツリー', min:50},
+  {key:'ceilTree', label:'天井ツリー', min:6},
+  {key:'mTree', label:'原初掌握ツリー', min:10},
+  {key:'achs', label:'実績', min:200}
+];
+var CSV_LAST_COUNTS=null;
+function csvCountsTotal(c){
+  if(!c) return 0;
+  var tot=0; CSV_GATES.forEach(function(g){ tot+=Number(c[g.key])||0; }); return tot;
+}
+function loadDefs(){
+  CSV_DEFS=null; CSV_LAST_COUNTS=null;
+  CSV_LOAD_INFO={ state:'loading', counts:null, detail:'', savedAt:null, snapVersion:null };
+  var verEl=$('verStatus'); if(verEl) verEl.textContent='v'+EXPECTED_VERSION;
+  var raw=null;
+  try{ raw=localStorage.getItem(DEFS_KEY); }catch(e){
+    CSV_LOAD_INFO={ state:'corrupt', counts:null, detail:'localStorage を読めませんでした: '+String((e&&e.message)||e), savedAt:null };
+    $('defsStatus').textContent='定義スナップショットを読めず — 同梱フォールバック（概算）';
+    refreshCsvUI(); return;
+  }
+  if(raw==null){
+    /* スナップショット未存在はエラーではない: 新ビルドのゲームをまだ一度も開いていないだけ */
+    CSV_LOAD_INFO={ state:'missing', counts:null, detail:'', savedAt:null };
+    $('defsStatus').textContent='定義スナップショット未受信（ゲームを一度開くと届きます）';
+    refreshCsvUI(); return;
+  }
+  var snap=null;
+  try{ snap=JSON.parse(raw); }catch(e){
+    CSV_LOAD_INFO={ state:'corrupt', counts:null, detail:'JSONとして読めませんでした: '+String((e&&e.message)||e), savedAt:null };
+    $('defsStatus').textContent='定義スナップショットが壊れています — 同梱フォールバック（概算）';
+    refreshCsvUI(); return;
+  }
+  if(!snap || typeof snap!=='object' || Array.isArray(snap)){
+    CSV_LOAD_INFO={ state:'corrupt', counts:null, detail:'スナップショットの形式が不正でした（オブジェクトではありません）。', savedAt:null };
+    $('defsStatus').textContent='定義スナップショットが壊れています — 同梱フォールバック（概算）';
+    refreshCsvUI(); return;
+  }
+  /* バージョン照合: スナップショットがこのページの想定する本体バージョンと
+     食い違う（またはバージョン情報自体が無い旧ビルドの）場合は、古い定義で
+     CSVを作る事故を防ぐため、理由を表示した上でCSVを無効にする。 */
+  var snapVer=(typeof snap.gameVersion==='string' && snap.gameVersion) ? snap.gameVersion : null;
+  if(snapVer!==EXPECTED_VERSION){
+    CSV_LOAD_INFO={ state:'version-mismatch', counts:null, detail:'', savedAt:(typeof snap.savedAt==='number'?snap.savedAt:null), snapVersion:snapVer };
+    $('defsStatus').textContent='定義スナップショットのバージョンが本体と不一致 — CSV無効';
+    if(verEl) verEl.textContent='v'+EXPECTED_VERSION+'（スナップショット: '+(snapVer?('v'+snapVer):'バージョン情報なし')+' — 不一致）';
+    refreshCsvUI(); return;
+  }
+  if(applySnapshot(snap)){
+    CSV_LOAD_INFO={ state:'ok', counts:CSV_LAST_COUNTS, detail:'', savedAt:(typeof snap.savedAt==='number'?snap.savedAt:null), snapVersion:snapVer };
+    $('defsStatus').textContent='定義スナップショットから生成（自動追随）';
+    refreshCsvUI();
+    renderAll();
+  }else{
+    var total=csvCountsTotal(CSV_LAST_COUNTS);
+    if(!CSV_LAST_COUNTS || total===0){
+      CSV_LOAD_INFO={ state:'corrupt', counts:CSV_LAST_COUNTS, detail:'スナップショットに定義が含まれていませんでした。', savedAt:(typeof snap.savedAt==='number'?snap.savedAt:null) };
+      $('defsStatus').textContent='定義スナップショットが壊れています — 同梱フォールバック（概算）';
+    }else{
+      CSV_LOAD_INFO={ state:'shortage', counts:CSV_LAST_COUNTS, detail:'', savedAt:(typeof snap.savedAt==='number'?snap.savedAt:null) };
+      $('defsStatus').textContent='定義の件数不足 — 同梱フォールバック（概算）';
+    }
+    refreshCsvUI();
+  }
+}
+
+/* ---------- CSV書き出し用：定義スナップショットの適用 ----------
+   ゲーム本体が起動時に localStorage (muse-clicker-beta-defs-v1) へ置いた
+   定義 JSON を、生産計算用 DEFS と CSV 用 CSV_DEFS の両方へ変換する。
+   件数ゲートは従来どおり: 全カテゴリが下限を満たした時だけ有効化する。 */
+var CSV_DEFS=null;
+function applySnapshot(snap){
+  CSV_DEFS=null; CSV_LAST_COUNTS=null;
+  if(!snap || typeof snap!=='object') return false;
+  var upgrades=Array.isArray(snap.upgrades)?snap.upgrades:[];
+  var onceList=Array.isArray(snap.once)?snap.once:[];
+  var msTable=Array.isArray(snap.msTable)?snap.msTable:[];
+  var treeFlat=Array.isArray(snap.treeFlat)?snap.treeFlat:[];
+  var ceilTree=Array.isArray(snap.ceilTree)?snap.ceilTree:[];
+  var mTree=Array.isArray(snap.mTree)?snap.mTree:[];
+  var achCatsIn=Array.isArray(snap.achCats)?snap.achCats:[];
+  var milestones=[];
+  msTable.forEach(function(tb){
+    if(!tb || !tb.upg || !Array.isArray(tb.steps)) return;
+    tb.steps.forEach(function(s){
+      if(!Array.isArray(s) || s.length<2) return;
+      milestones.push({ id:'ms_'+tb.upg+'_'+s[0], upg:tb.upg, need:s[0], mult:2, name:s[1] });
+    });
+  });
+  var achCats=[], achs=[];
+  achCatsIn.forEach(function(c){
+    if(!c || !c.id || !c.bonus || !Array.isArray(c.steps)) return;
+    var cat={ id:c.id, label:c.label||'', steps:c.steps, names:Array.isArray(c.names)?c.names:[], rewards:(c.rewards===undefined?null:c.rewards),
+              bonus:{type:c.bonus.type, pct:c.bonus.pct}, unit:c.unit||'', logBonus:c.logBonus?1:0 };
+    achCats.push(cat);
+    cat.steps.forEach(function(th, i){
+      achs.push({ id:cat.id+'_t'+th, cat:cat.id, name:cat.names[i], threshold:th, bonus:cat.bonus,
+                  reward:cat.rewards?cat.rewards[i]:null, logBonus:cat.logBonus, unit:cat.unit, catLabel:cat.label });
+    });
+  });
+  CSV_LAST_COUNTS={ upgrades:upgrades.length, once:onceList.length, milestones:milestones.length, treeFlat:treeFlat.length, ceilTree:ceilTree.length, mTree:mTree.length, achs:achs.length };
+  if(!(upgrades.length>=9 && onceList.length>=50 && milestones.length>=50 && treeFlat.length>=50 && ceilTree.length>=6 && mTree.length>=10 && achs.length>=200)) return false;
+  var upgById={}, treeById={}, ceilById={}, mById={};
+  upgrades.forEach(function(u){ upgById[u.id]=u; });
+  treeFlat.forEach(function(n){ treeById[n.id]=n; });
+  ceilTree.forEach(function(n){ ceilById[n.id]=n; });
+  mTree.forEach(function(n){ mById[n.id]=n; });
+  CSV_DEFS={ upgrades:upgrades, upgById:upgById, once:onceList, msTable:msTable, milestones:milestones,
+             treeFlat:treeFlat, treeById:treeById, ceilTree:ceilTree, ceilById:ceilById,
+             mTree:mTree, mById:mById, achCats:achCats, achs:achs };
+  /* 生産内訳用の DEFS も同じスナップショットから組み立てる */
+  var onceMap={};
+  onceList.forEach(function(d){
+    if(!d || !d.id) return;
+    var o={};
+    if(d.mult){ for(var k in d.mult){ if(typeof d.mult[k]==='number') o[k]=d.mult[k]; } }
+    if(typeof d.exp==='number') o.exp=d.exp;
+    if(typeof d.tapPct==='number') o.tapPct=d.tapPct;
+    onceMap[d.id]=o;
+  });
+  var msSteps={};
+  msTable.forEach(function(tb){
+    if(!tb || !tb.upg || !Array.isArray(tb.steps)) return;
+    var needs=tb.steps.map(function(s){ return Array.isArray(s)?s[0]:null; }).filter(function(v){ return typeof v==='number'; });
+    if(needs.length) msSteps[tb.upg]=needs;
+  });
+  var prodAchCats=achCats.map(function(c){ return { id:c.id, type:c.bonus.type, pct:c.bonus.pct, steps:c.steps, logBonus:c.logBonus||0 }; });
+  DEFS={ once:onceMap, msSteps:Object.keys(msSteps).length?msSteps:FALLBACK_MS, achCats:prodAchCats, source:'game' };
+  return true;
+}
+
+/* ---------- CSV書き出し本体（本体の図鑑にあった生成処理の移設：
+   整形・計算式・ファイル名は移設前と同一。本体セーブへは書き込まない） ---------- */
+var CSV_WIKI_LEVELS=[1,2,3,5,7,10,15,20,25,30,40,50,75,100,150,200,300,400,500,750,1000];
+var CSV_BONUS_LABEL={ all:'全生産', click:'タップ', auto:'自動生産', flower:'花' };
+var CSV_JA_UNITS=['','万','億','兆','京','垓','秭','穣','溝','澗','正','載','極','恒河沙','阿僧祇','那由他','不可思議','無量大数'];
+function csvSciOfLog(L){
+  if(!isFinite(L)) return '0';
+  var e=Math.floor(L), m=Math.pow(10, L-e);
+  return (Math.round(m*100)/100)+'e'+e;
+}
+function csvFmt(n, st){
+  var b=toBN(n);
+  if(!b.m) return '0';
+  if(b.e<4 && b.e>-5){ var small=b.m*Math.pow(10, b.e); return Math.floor(small).toLocaleString('ja-JP'); }
+  var mTxt=(Math.round(b.m*100)/100).toFixed(2);
+  if(st && st.settings && st.settings.notation==='sci') return mTxt+'e'+b.e;
+  var idx=Math.floor(b.e/4);
+  if(idx>=CSV_JA_UNITS.length || idx<0) return mTxt+'e'+b.e;
+  var v=b.m*Math.pow(10, b.e-idx*4);
+  return (v>=100?v.toFixed(0):v>=10?v.toFixed(1):v.toFixed(2))+CSV_JA_UNITS[idx];
+}
+var CSV_SURGE_START=75, CSV_SURGE_END=100, CSV_SURGE_END_LOG=241;
+function csvUpgRawLogAt(def, level){
+  var lg=Math.log10(def.base), gr=Math.log10(def.growth);
+  if(!def.max4 || level<=CSV_SURGE_START) return lg+level*gr;
+  var atStart=lg+CSV_SURGE_START*gr;
+  return atStart+(level-CSV_SURGE_START)*(CSV_SURGE_END_LOG-atStart)/(CSV_SURGE_END-CSV_SURGE_START);
+}
+function csvOnceLogOf(def){ return def.costLog!=null ? def.costLog : Math.log10(def.cost); }
+function csvMsLogOf(def){ var u=CSV_DEFS.upgById[def.upg]; return csvUpgRawLogAt(u, def.need)+1; }
+function csvFxText(def){
+  var f=def.mult||{};
+  var parts=[];
+  if(def.exp) parts.push('生産指数 +'+def.exp.toFixed(3));
+  if(def.tapPct) parts.push('タップ連動 +'+Math.round(def.tapPct*100)+'%（毎秒の自動生産の割合をタップでも得る）');
+  if(def.fruit) parts.push('果実園の解放（この周回）');
+  if(def.bee) parts.push('蜂の園の解放（この周回）');
+  if(def.soil) parts.push('土壌の解放（この周回）');
+  if(def.bird) parts.push('鳥たちの解放（この周回）');
+  if(def.vine) parts.push('巡る蔦の解放（この周回）');
+  if(def.bloom) parts.push('未受粉の花が増える量 ×'+def.bloom);
+  if(def.soilUp) parts.push('土壌の上限 +'+def.soilUp+'段');
+  if(f.all) parts.push('全生産 ×'+f.all);
+  if(f.click) parts.push('タップ ×'+f.click);
+  if(f.auto) parts.push('自動生産 ×'+f.auto);
+  if(f.flower) parts.push('花ボーナス ×'+f.flower);
+  return parts.join('・');
+}
+function csvMsDesc(def){
+  var u=CSV_DEFS.upgById[def.upg];
+  return '「'+u.name+'」が Lv.'+def.need+' に達した証の恵み。この周回、'+u.name+'の生産が '+def.mult+' 倍になる。';
+}
+function csvAchNeedText(a, st){
+  if(a.cat==='dew') return '条件：累計生産が 10^'+a.threshold+' しずくに到達';
+  if(a.cat==='reach') return '条件：周回の生産が e'+a.threshold+' に到達';
+  return '条件：'+csvFmt(a.threshold, st)+' '+a.unit;
+}
+function csvAchBonusText(a){
+  var parts=[];
+  if(a.logBonus) parts.push('全生産の対数 +'+a.logBonus+'（全生産 ×10）');
+  else if(a.bonus && a.bonus.pct) parts.push((CSV_BONUS_LABEL[a.bonus.type]||a.bonus.type)+' +'+a.bonus.pct+'%');
+  if(a.reward) parts.push(a.reward);
+  return parts.join(' ・ ');
+}
+function csvWikiMsMultAt(upgId, L){
+  var m=1;
+  CSV_DEFS.msTable.forEach(function(t){
+    if(t.upg!==upgId) return;
+    t.steps.forEach(function(s){ if(L>=s[0]) m*=2; });
+  });
+  return m;
+}
+function csvWikiGrowthPoints(){
+  var D=CSV_DEFS;
+  return CSV_WIKI_LEVELS.map(function(L){
+    var logs=[];
+    D.upgrades.forEach(function(u){
+      var n=Math.min(L, u.max||Infinity);
+      if(n<=0) return;
+      logs.push(Math.log10(u.base)+n*Math.log10(u.growth)-Math.log10(u.growth-1)+Math.log10(1-Math.pow(u.growth, -n)));
+    });
+    var mx=Math.max.apply(null, logs), sum=0;
+    logs.forEach(function(x){ sum+=Math.pow(10, x-mx); });
+    var lv=function(id){ return Math.min(L, D.upgById[id].max||Infinity); };
+    var base=lv('spirit')*csvWikiMsMultAt('spirit', lv('spirit'))+lv('starspirit')*8*csvWikiMsMultAt('starspirit', lv('starspirit'));
+    var psLog=-Infinity;
+    if(base>0){
+      var pct=1+lv('roots')*0.25*csvWikiMsMultAt('roots', lv('roots'))+lv('mycelium')*0.12*csvWikiMsMultAt('mycelium', lv('mycelium'));
+      var all=(1+lv('crystal')*0.20*csvWikiMsMultAt('crystal', lv('crystal')))*(1+lv('sunres')*0.15*csvWikiMsMultAt('sunres', lv('sunres')));
+      psLog=Math.log10(base)+Math.log10(pct)+Math.log10(all);
+    }
+    return { L:L, costLog:mx+Math.log10(sum), psLog:psLog };
+  }).filter(function(p){ return isFinite(p.psLog); });
+}
+function csvState(){
+  var st=workState||S;
+  if(st) return st;
+  return { lv:{}, once:{}, ms:{}, ach:{}, tree:{}, ceiltree:{}, mtree:{} };
+}
+function csvCell(v){ return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; }
+function downloadCsv(filename, rows){
+  var text=rows.map(function(r){ return r.map(csvCell).join(','); }).join('\r\n');
+  var blob=new Blob(['\uFEFF'+text], { type:'text/csv;charset=utf-8' });
+  var url=URL.createObjectURL(blob);
+  var a=document.createElement('a');
+  a.href=url; a.download=filename;
+  document.body.appendChild(a); a.click();
+  setTimeout(function(){ if(a.parentNode) a.parentNode.removeChild(a); URL.revokeObjectURL(url); }, 400);
+}
+function csvBlessings(){
+  var D=CSV_DEFS, st=csvState(), lv=st.lv||{}, once=st.once||{}, ms=st.ms||{};
+  var rows=[['種別', '名前', '価格（指数表記）', '価格の桁 log10', '効果', '説明', '状態']];
+  D.upgrades.forEach(function(u){
+    rows.push(['通常強化', u.name, csvSciOfLog(Math.log10(u.base)) + '（素価格／Lv、価格倍率 ×' + u.growth + '）', Math.log10(u.base).toFixed(2), u.desc, '', '現在 Lv.' + (lv[u.id] || 0)]);
+  });
+  D.once.slice().sort(function(a, b){ return csvOnceLogOf(a) - csvOnceLogOf(b); }).forEach(function(def){
+    rows.push(['一度きりの恵み', def.name, csvSciOfLog(csvOnceLogOf(def)), csvOnceLogOf(def).toFixed(2), csvFxText(def), def.desc, once[def.id] ? '受けた' : '未入手']);
+  });
+  D.milestones.forEach(function(def){
+    rows.push(['節目の恵み', def.name, csvSciOfLog(csvMsLogOf(def)), csvMsLogOf(def).toFixed(2), D.upgById[def.upg].name + 'の生産 ×' + def.mult, csvMsDesc(def), (ms && ms[def.id]) ? '受けた' : '未入手']);
+  });
+  return rows;
+}
+function csvAchievements(){
+  var D=CSV_DEFS, st=csvState(), ach=st.ach||{};
+  var rows=[['カテゴリ', '名前', '条件', 'ボーナス・報酬', '状態']];
+  D.achs.forEach(function(a){
+    rows.push([a.catLabel, a.name, csvAchNeedText(a, st), csvAchBonusText(a), ach[a.id] ? '達成' : '未達成']);
+  });
+  return rows;
+}
+function csvTrees(){
+  var D=CSV_DEFS, st=csvState(), tree=st.tree||{};
+  var rows=[['ツリー', '名前', 'コスト', '通貨', '前提', '出現条件', '効果・説明', '状態']];
+  D.treeFlat.forEach(function(n){
+    rows.push(['根の力', n.name, n.cost, '森の核', (n.req || []).map(function(r){ return D.treeById[r] ? D.treeById[r].name : r; }).join(' ／ '), '', n.desc, tree[n.id] ? '解放済み' : '未解放']);
+  });
+  D.ceilTree.forEach(function(n){
+    rows.push(['天井ツリー', n.name, n.cost, '森の核', (n.req || []).map(function(r){ return D.ceilById[r] ? D.ceilById[r].name : r; }).join(' ／ '), n.revealText, n.desc, (st.ceiltree && st.ceiltree[n.id]) ? '解放済み' : '未解放']);
+  });
+  D.mTree.forEach(function(n){
+    rows.push(['原初掌握', n.name, n.cost, '第二層の通貨', (n.req || []).map(function(r){ return D.mById[r] ? D.mById[r].name : r; }).join(' ／ '), '', n.desc, (st.mtree && st.mtree[n.id]) ? '解放済み' : '未解放']);
+  });
+  return rows;
+}
+function csvPrice(){
+  var D=CSV_DEFS;
+  var rows=[['種別', '価格順', '価格の桁 log10', '価格（指数表記）']];
+  D.once.map(function(def){ return csvOnceLogOf(def); }).sort(function(a, b){ return a - b; }).forEach(function(v, i){
+    rows.push(['一度きりの恵み', i + 1, v.toFixed(2), csvSciOfLog(v)]);
+  });
+  D.milestones.map(function(def){ return csvMsLogOf(def); }).sort(function(a, b){ return a - b; }).forEach(function(v, i){
+    rows.push(['節目の恵み', i + 1, v.toFixed(2), csvSciOfLog(v)]);
+  });
+  return rows;
+}
+function csvTreeCum(){
+  var D=CSV_DEFS;
+  var rows=[['解放順（安い順）', 'ノード名', 'コスト（森の核）', '累積コスト']];
+  var cum=0;
+  D.treeFlat.slice().sort(function(a, b){ return a.cost - b.cost; }).forEach(function(n, i){
+    cum += n.cost;
+    rows.push([i + 1, n.name, n.cost, cum]);
+  });
+  return rows;
+}
+function csvGrowth(){
+  var rows=[['全強化レベル（そろい）', '累計投資しずく log10', '累計投資しずく（指数表記）', '毎秒生産 log10', '毎秒生産（指数表記）']];
+  csvWikiGrowthPoints().forEach(function(p){
+    rows.push([p.L, p.costLog.toFixed(2), csvSciOfLog(p.costLog), p.psLog.toFixed(3), csvSciOfLog(p.psLog)]);
+  });
+  return rows;
+}
+var CSV_BTN_IDS=['csvOnce','csvAch','csvTree','csvGrowth','csvPrice','csvTreeCum'];
+function csvCountsLine(counts){
+  if(!counts) counts={};
+  return CSV_GATES.map(function(g){
+    var n=Number(counts[g.key])||0;
+    var short=g.min-n;
+    return g.label+' '+n+'件／ゲート'+g.min+'件'+(short>0?'（あと'+short+'件不足）':'（OK）');
+  }).join('\n');
+}
+function refreshCsvUI(){
+  var ok=!!CSV_DEFS;
+  CSV_BTN_IDS.forEach(function(id){ var b=$(id); if(b) b.disabled=!ok; });
+  var s=$('csvStatus'); if(!s) return;
+  var d=$('csvDetail');
+  function setDetail(text){
+    if(!d) return;
+    if(text){ d.textContent=text; d.style.display=''; }
+    else{ d.textContent=''; d.style.display='none'; }
+  }
+  if(ok){
+    var D=CSV_DEFS;
+    s.textContent='定義OK（ゲームの定義スナップショットから取得）: 恵み '+(D.upgrades.length+D.once.length+D.milestones.length)+' 行 ／ 実績 '+D.achs.length+' 行 ／ ツリー '+(D.treeFlat.length+D.ceilTree.length+D.mTree.length)+' 行を書き出せます。';
+    s.className='ok';
+    var counts=(CSV_LOAD_INFO && CSV_LOAD_INFO.counts) || { upgrades:D.upgrades.length, once:D.once.length, milestones:D.milestones.length, treeFlat:D.treeFlat.length, ceilTree:D.ceilTree.length, mTree:D.mTree.length, achs:D.achs.length };
+    var lines=['取得できた定義の内訳:'];
+    lines.push(csvCountsLine(counts));
+    if(CSV_LOAD_INFO && CSV_LOAD_INFO.savedAt) lines.push('スナップショット日時: '+jst(CSV_LOAD_INFO.savedAt));
+    if(CSV_LOAD_INFO && CSV_LOAD_INFO.snapVersion) lines.push('スナップショットのバージョン: v'+CSV_LOAD_INFO.snapVersion+'（本体 v'+EXPECTED_VERSION+' と一致）');
+    setDetail(lines.join('\n'));
+  } else if(CSV_LOAD_INFO && CSV_LOAD_INFO.state==='missing'){
+    /* 未受信はエラーではない: 新ビルドのゲームをまだ一度も開いていないだけ */
+    s.textContent='定義スナップショットがまだ届いていません。ゲームを一度開くと定義が届きます（開いたあと、このページを再読込してください）。';
+    s.className='dim';
+    setDetail('');
+  } else if(CSV_LOAD_INFO && CSV_LOAD_INFO.state==='corrupt'){
+    s.textContent='定義スナップショットが壊れているため、CSV書き出しは使えません。ゲームを一度開き直すとスナップショットが作り直されます。';
+    s.className='bad';
+    var clines=[];
+    if(CSV_LOAD_INFO.detail) clines.push('理由: '+CSV_LOAD_INFO.detail);
+    if(CSV_LOAD_INFO.counts){ clines.push('取得できた定義の内訳:'); clines.push(csvCountsLine(CSV_LOAD_INFO.counts)); }
+    setDetail(clines.join('\n'));
+  } else if(CSV_LOAD_INFO && CSV_LOAD_INFO.state==='version-mismatch'){
+    s.textContent='定義スナップショットのバージョンが本体（v'+EXPECTED_VERSION+'）と一致しないため、CSV書き出しは使えません。古い定義のままCSVを作る事故を防ぐための停止です。ゲームを開き直してスナップショットを現在のバージョンに更新してから、このページを再読込してください。';
+    s.className='bad';
+    var vlines=['スナップショットのバージョン: '+(CSV_LOAD_INFO.snapVersion?('v'+CSV_LOAD_INFO.snapVersion):'なし（旧ビルドのスナップショット）')+' ／ 本体のバージョン: v'+EXPECTED_VERSION];
+    if(CSV_LOAD_INFO.savedAt) vlines.push('スナップショット日時: '+jst(CSV_LOAD_INFO.savedAt));
+    setDetail(vlines.join('\n'));
+  } else if(CSV_LOAD_INFO && CSV_LOAD_INFO.state==='shortage'){
+    s.textContent='件数不足のため、CSV書き出しは使えません（再読込で再試行できます）。どの定義が何件取れて、ゲートに何件足りないかは下記をご覧ください。';
+    s.className='bad';
+    setDetail(['取得できた定義の内訳:', csvCountsLine(CSV_LOAD_INFO.counts)].join('\n'));
+  } else if(CSV_LOAD_INFO && CSV_LOAD_INFO.state && CSV_LOAD_INFO.state!=='loading'){
+    s.textContent='本体の定義を取得できなかったため、CSV書き出しは使えません（再読込で再試行できます）。';
+    s.className='bad';
+    setDetail(CSV_LOAD_INFO.detail||'');
+  } else {
+    s.textContent='定義を読込中…';
+    s.className='dim';
+    setDetail('');
+  }
+}
+$('csvOnce').addEventListener('click', function(){ if(CSV_DEFS) downloadCsv('megumi.csv', csvBlessings()); });
+$('csvAch').addEventListener('click', function(){ if(CSV_DEFS) downloadCsv('jisseki.csv', csvAchievements()); });
+$('csvTree').addEventListener('click', function(){ if(CSV_DEFS) downloadCsv('tree.csv', csvTrees()); });
+$('csvGrowth').addEventListener('click', function(){ if(CSV_DEFS) downloadCsv('growth-curve.csv', csvGrowth()); });
+$('csvPrice').addEventListener('click', function(){ if(CSV_DEFS) downloadCsv('price-curve.csv', csvPrice()); });
+$('csvTreeCum').addEventListener('click', function(){ if(CSV_DEFS) downloadCsv('tree-cumulative.csv', csvTreeCum()); });
+
+/* ---------- セーブ読込（読み取り専用） ---------- */
+var rawMain=null, rawBee=null, rawFruit=null, rawBird=null;   /* 文字列そのまま */
+var S=null, beeBk=null, fruitBk=null, birdBk=null;          /* パース済み */
+var parseErr={};
+var workState=null;                            /* テスト操作用コピー */
+var copyDirty=false;
+function readKey(key){
+  try{ return localStorage.getItem(key); }catch(e){ return null; }
+}
+function parseRaw(raw, slot){
+  if(raw==null) return null;
+  try{ var d=JSON.parse(raw); parseErr[slot]=''; return (d&&typeof d==='object')?d:null; }
+  catch(e){ parseErr[slot]=String(e&&e.message||e); return null; }
+}
+function loadSave(){
+  rawMain=readKey(SAVE_KEY); rawBee=readKey(BEE_KEY); rawFruit=readKey(FRUIT_KEY); rawBird=readKey(BIRD_KEY);
+  S=parseRaw(rawMain,'main'); beeBk=parseRaw(rawBee,'bee'); fruitBk=parseRaw(rawFruit,'fruit'); birdBk=parseRaw(rawBird,'bird');
+  if(!copyDirty){ workState = S ? JSON.parse(JSON.stringify(S)) : null; }
+  $('lastRead').textContent=jst(Date.now());
+}
+function beeIsPristine(b){
+  if(!b) return true;
+  var nums=['bees','unpollinated','pollinated','honey','offered','swarms'];
+  for(var i=0;i<nums.length;i++){ if((Number(b[nums[i]])||0)>0) return false; }
+  if(b.fields && countTrue(b.fields)>0) return false;
+  if((Number(b.hives)||0)>1) return false;
+  return true;
+}
+function fruitPlants(f){ return (f&&Array.isArray(f.plants))?f.plants:[]; }
+function fruitStockTotal(f){
+  if(!f||!f.stock) return 0;
+  if(typeof f.stock==='object'){ var n=0; SEED_IDS.forEach(function(id){ n+=Number(f.stock[id])||0; }); return n; }
+  return Number(f.stock)||0;
+}
+
+/* ---------- 生産の再計算（本体 finishProd の再現・バフ/臨界チャージは含まない） ---------- */
+function calcProd(st){
+  var now=Date.now();
+  var lv=st.lv||{}, tree=st.tree||{}, once=st.once||{}, ms=st.ms||{}, ach=st.ach||{};
+  var ceiltree=st.ceiltree||{}, mtree=st.mtree||{};
+  function msMult(upg){ var steps=DEFS.msSteps[upg]||[]; var n=0; steps.forEach(function(need){ if(ms['ms_'+upg+'_'+need]) n++; }); return Math.pow(2,n); }
+  function onceMult(type){ var m=1; for(var id in DEFS.once){ if(!once[id]) continue; var f=DEFS.once[id]; if(f.all) m*=f.all; if(type&&type!=='all'&&f[type]) m*=f[type]; } return m; }
+  function achMult(type){ var pct=0; DEFS.achCats.forEach(function(c){ if(c.type!==type&&c.type!=='all') return; c.steps.forEach(function(th){ if(ach[c.id+'_t'+th]) pct+=c.pct; }); }); return 1+pct/100; }
+  function achLog(){ var L=0; DEFS.achCats.forEach(function(c){ if(!c.logBonus) return; c.steps.forEach(function(th){ if(ach[c.id+'_t'+th]) L+=c.logBonus; }); }); return L; }
+  function treeMult(type){
+    var m=1;
+    if(tree.root) m*=1.5; if(tree.heartwood) m*=3; if(tree.crown) m*=5; if(tree.canopy) m*=5; if(tree.canopy2) m*=5;
+    if(ceiltree.ceil5) m*=2;
+    if(type==='all') return m;
+    var ex=1;
+    if(type==='click'){ if(tree.finger)ex*=2; if(tree.finger2)ex*=3; if(tree.finger3)ex*=5; if(tree.finger4)ex*=5; }
+    if(type==='auto'){ if(tree.spiritbond)ex*=2; if(tree.spirit2)ex*=3; if(tree.spirit3)ex*=5; if(tree.spirit4)ex*=5; }
+    return m*ex;
+  }
+  function heraldLog(){ var L=0; if(tree.herald)L+=0.3; if(tree.herald2)L+=0.4; if(tree.herald3)L+=0.4; if(tree.herald4)L+=0.5; return L; }
+  function capTier(){ var t=0; if(ach.reach_t17)t=1; if(ach.reach_t50)t=2; if(ach.reach_t125)t=3; return t; }
+  function expParts(){
+    var t=0; if(tree.exp1)t+=0.003; if(tree.exp2)t+=0.004; if(tree.exp3)t+=0.005; if(tree.exp4)t+=0.008; if(tree.exp5)t+=0.011; if(tree.exp6)t+=0.016; if(tree.fr_exp1)t+=0.003; if(tree.fr_exp2)t+=0.004; if(tree.vn_exp)t+=0.005;
+    var o=0; for(var id in DEFS.once){ if(DEFS.once[id].exp&&once[id]) o+=DEFS.once[id].exp; }
+    var m2=0; if(mtree.m_exp1)m2+=0.008; if(mtree.m_exp2)m2+=0.015; if(mtree.m_exp3)m2+=0.02;
+    var bp=bpDeltaEPlants()+bpDeltaEPassive();
+    return {tree:t, once:o, mtree:m2, bphase:bp, total:t+o+m2+bp};
+  }
+  function prodLogParts(){
+    var parts=[]; var L=0;
+    var a=achLog(); parts.push({name:'実績の対数ボーナス（原初の核）', log:a}); L+=a;
+    var ms2=0; if(mtree.m_seed)ms2+=Math.log10(3); if(mtree.m_prod1)ms2+=20; if(mtree.m_prod2)ms2+=60; if(mtree.m_prod3)ms2+=150;
+    parts.push({name:'第2層ツリー（原初）', log:ms2}); L+=ms2;
+    var c6=ceiltree.ceil6?10:0; parts.push({name:'天井ツリー最深部 (ceil6)', log:c6}); L+=c6;
+    var ct=capTier(); var cb=ct>=3?Math.log10(125):ct>=2?Math.log10(25):ct>=1?Math.log10(5):0;
+    parts.push({name:'上限突破ボーナス（tier'+ct+'）', log:cb}); L+=cb;
+    return {total:L, parts:parts};
+  }
+  function passivePt(id){ var v=st.passive?Number(st.passive[id]):0; return isFinite(v)&&v>0?v:0; }
+  function passiveLog(id){ return passivePt(id)*(PASSIVE_K[id]||0); }
+  function seedCount(id){
+    var n=0;
+    fruitPlants(st.fruit).forEach(function(p){ if(p&&p.t===id&&!p.sp&&p.m<=now&&p.u>now) n++; });
+    if(st.bird&&Array.isArray(st.bird.groves)) st.bird.groves.forEach(function(g){ if(g&&g.t===id&&g.u>now) n++; });
+    return n;
+  }
+  function spSeedCount(id){
+    var n=0;
+    fruitPlants(st.fruit).forEach(function(p){ if(p&&p.t===id&&p.sp&&p.m<=now&&p.u>now) n++; });
+    return n;
+  }
+  function orchardG(){ if(tree.g_mult3) return 3; if(tree.g_mult2) return 2; if(tree.g_mult1) return 1.5; return 1; }
+  function plantMult(){ return (tree.fr_boost2?1.5:(tree.fr_boost1?1.35:1.2)) + (tree.so_fruit?0.1:0); }
+  /* ---- 鳥フェーズ（本体の実効値の再現） ---- */
+  var bp = st.bphase||{};
+  function bpLevel(id){ var v=bp.levels?Math.floor(Number(bp.levels[id])||0):0; return v>0?v:0; }
+  function bpVarAdd(id){ var bl=bpLevel(id); return bl>0?0.7*Math.log(1+bl):0; }
+  function bpEffBonus(id){ return (SEED_BONUS[id]||0)+bpVarAdd(id); }
+  function bpSpBonus(id){ var bl=bpLevel(id); var base=(id==='bird')?5.0:2*(SEED_BONUS[id]||0); return base*(bl>0?1+0.05*Math.log(1+bl):1); }
+  function bpSpPt(id){ var v=bp.spPassive?Number(bp.spPassive[id]):0; return isFinite(v)&&v>0?v:0; }
+  function bpDeltaEPlants(){ var bl=bpLevel('all'); if(bl<=0) return 0; var n=spSeedCount('all'); if(n<=0) return 0; return 0.0018*Math.log(1+bl)*n/(n+2); }
+  function bpDeltaEPassive(){ var pt=bpSpPt('all'); return pt>0?0.0006*Math.log(1+pt):0; }
+  function seedMult(id){
+    var c=seedCount(id), G=orchardG();
+    if(id==='all'){ if(c<=0) return 1; return 1+((plantMult()-1)+bpVarAdd('all'))*G*c; }
+    var m=1;
+    if(c>0) m=1+bpEffBonus(id)*G*c;
+    var sc=spSeedCount(id);
+    if(sc>0) m+=bpSpBonus(id)*G*sc;
+    return m;
+  }
+  /* seedMult の内訳（表示専用）: 品種改良の ΔL と特化株の ΔL を種類ごとに取り出す */
+  function bpDetail(){
+    var G=orchardG(), rows=[];
+    SEED_IDS.forEach(function(id){
+      var c=seedCount(id), sc=spSeedCount(id), bl=bpLevel(id);
+      var baseB = id==='all' ? (plantMult()-1) : (SEED_BONUS[id]||0);
+      var noVar = c>0 ? 1+baseB*G*c : 1;
+      var withVar = id==='all' ? noVar : (c>0 ? 1+bpEffBonus(id)*G*c : 1);
+      if(id==='all' && c>0) withVar = 1+((plantMult()-1)+bpVarAdd('all'))*G*c;
+      var varDL = (c>0 && bl>0) ? (logOf(withVar)-logOf(noVar)) : 0;
+      var spDL = sc>0 ? (logOf(seedMult(id))-logOf(withVar)) : 0;
+      rows.push({id:id, bl:bl, effBonus:(id==='all'?(plantMult()-1)+bpVarAdd('all'):bpEffBonus(id)), count:c, varDL:varDL, spCount:sc, spBonus:bpSpBonus(id), spDL:spDL, spPt:bpSpPt(id)});
+    });
+    return { rows:rows, dEPlants:bpDeltaEPlants(), dEPassive:bpDeltaEPassive(), impTotal:Number(bp.impTotal)||0 };
+  }
+  function soilLevel(){ return st.soil?Math.floor(Number(st.soil.level)||0):0; }
+  function soilExtra(){ var pt=passivePt('soil'); return pt>0?2.0*Math.log10(1+pt/50):0; }
+  function beeUnlocked(){ return !!(mtree.m_bee||once.bees); }
+  function birdUnlocked(){ return !!(tree.bd_home||once.birdflock); }
+  function vineUnlocked(){ return !!(tree.vn_home||once.vineroot); }
+  function beeLog(){ var L=passiveLog('bee'); var off=st.bee?Number(st.bee.offered)||0:0; if(off>0)L+=1.55*Math.log10(1+off); if(beeUnlocked()&&st.bee){ var P=Number(st.bee.pollinated)||0; if(P>0)L+=2.0*Math.log10(1+P);} return L; }
+  function birdLog(){ var L=passiveLog('bird'); if(!st.bird) return L; var car=Number(st.bird.carried)||0; if(car>0)L+=BIRD_CARRIED_LOG*Math.log10(1+car); if(birdUnlocked()){ var Sg=Number(st.bird.song)||0; if(Sg>0)L+=BIRD_SONG_LOG*Math.log10(1+Sg)*(tree.bd_song?1.5:1);} return L; }
+  function soilLog(){ if(!st.soil) return 0; return (soilLevel()+soilExtra())*SOIL_LOG_PER_STEP; }
+  function vineLog(others){
+    var L=0; if(!st.vine) return 0;
+    var wv=Number(st.vine.woven)||0; if(wv>0)L+=VINE_WOVEN_LOG*Math.log10(1+wv);
+    if(vineUnlocked()){ var w=Number(st.vine.web)||0; if(w>0)L+=VINE_WEB_LOG*Math.log10(1+w)+logOf(seedMult('tsuta'))+passiveLog('tsuta'); if(others>0)L+=others*(tree.vn_bind?VINE_AMP*2:VINE_AMP)*Math.pow(10,passiveLog('tsuta')); }
+    return L;
+  }
+  var exp=expParts(); var plp=prodLogParts();
+  var layerParts=[
+    {name:'株（全増加の種）', log:logOf(seedMult('all'))},
+    {name:'蜂（受粉＋捧げ物＋パッシブ）', log:beeLog()},
+    {name:'鳥（さえずり＋運搬＋パッシブ）', log:birdLog()},
+    {name:'土壌（深さ×1.1）', log:soilLog()},
+    {name:'収穫パッシブ（全増加）', log:passiveLog('all')}
+  ];
+  var layerLog=0; layerParts.forEach(function(p){ layerLog+=p.log; });
+  var vineL=vineLog(layerLog);
+  function finish(rawLog){ var L=rawLog+plp.total+layerLog+vineL; var beforeExp=L; if(exp.total) L=L*(1+exp.total); return {log:L, beforeExp:beforeExp}; }
+  /* 自動 */
+  var autoBase=(lv.spirit||0)*msMult('spirit')+((lv.starspirit||0)*8)*msMult('starspirit');
+  var autoPct=1+(lv.roots||0)*0.25*msMult('roots')+((lv.mycelium||0)*0.12)*msMult('mycelium');
+  var allPct=(1+(lv.crystal||0)*0.20*msMult('crystal'))*(1+((lv.sunres||0)*0.15)*msMult('sunres'));
+  var autoRows=[], autoFinal=null;
+  if(autoBase>0){
+    autoRows=[
+      {name:'基礎（精霊＋星屑の精霊・節目込み）', mult:autoBase},
+      {name:'根％（根＋菌糸）', mult:autoPct},
+      {name:'一度きりの恵み（auto）', mult:onceMult('auto')},
+      {name:'ツリー（auto）', mult:treeMult('auto')},
+      {name:'実績ボーナス（auto）', mult:achMult('auto')},
+      {name:'全体％（水晶＋太陽）', mult:allPct},
+      {name:'先駆けの加護（log加算）', log:heraldLog()}
+    ];
+    var rawA=0; autoRows.forEach(function(r){ rawA+= (r.log!=null?r.log:logOf(r.mult)); });
+    var finA=finish(rawA);
+    autoFinal={rawLog:rawA, log:finA.log, seedSpirit:seedMult('spirit'), passiveSpiritLog:passiveLog('spirit')};
+    autoFinal.log += logOf(autoFinal.seedSpirit)+autoFinal.passiveSpiritLog;
+  }
+  /* タップ */
+  var clickBase=(1+(lv.power||0))*msMult('power')+((lv.dewpot||0)*5)*msMult('dewpot');
+  var clickRows=[
+    {name:'基礎（つる＋露の収穫壺・節目込み）', mult:clickBase},
+    {name:'一度きりの恵み（click）', mult:onceMult('click')},
+    {name:'ツリー（click）', mult:treeMult('click')},
+    {name:'実績ボーナス（click）', mult:achMult('click')},
+    {name:'全体％（水晶＋太陽）', mult:allPct},
+    {name:'先駆けの加護（log加算）', log:heraldLog()}
+  ];
+  var rawC=0; clickRows.forEach(function(r){ rawC+=(r.log!=null?r.log:logOf(r.mult)); });
+  var finC=finish(rawC);
+  var tapPctVal=0; for(var tid in DEFS.once){ if(DEFS.once[tid].tapPct&&once[tid]) tapPctVal+=DEFS.once[tid].tapPct; }
+  if(tree.link1)tapPctVal+=0.01; if(tree.link2)tapPctVal+=0.01; if(tree.link3)tapPctVal+=0.02; if(tree.link4)tapPctVal+=0.03;
+  var clickFinalLog=finC.log;
+  var linkedNote='';
+  if(tapPctVal>0&&autoFinal){
+    var flatLog=finC.log;
+    var linkedLog=autoFinal.log+logOf(tapPctVal);
+    var mx=Math.max(flatLog,linkedLog);
+    clickFinalLog=mx+Math.log10(Math.pow(10,flatLog-mx)+Math.pow(10,linkedLog-mx));
+    linkedNote='タップ連動 '+(Math.round(tapPctVal*1000)/10)+'%：連動分 log '+fmtLog(linkedLog)+' を素のタップ log '+fmtLog(flatLog)+' に加算';
+  }
+  clickFinalLog+=logOf(seedMult('tsuru'))+passiveLog('tsuru');
+  /* 花 */
+  var flowerBase=(2+(lv.bloom||0)*2)*msMult('bloom');
+  var flowerMult=achMult('flower')*onceMult('flower')*(tree.eternal?3:1)*(tree.eternal2?3:1)*(tree.eternal3?5:1)*(tree.eternal4?5:1);
+  var finF=finish(logOf(flowerBase)+logOf(flowerMult));
+  var flowerFinalLog=finF.log+logOf(seedMult('flower'))+passiveLog('flower');
+  /* 株レイヤー（全増加の種）の表示用分解: seedMult('all') の材料を
+     そのまま取り出すだけで、計算式・結果は一切変えない。 */
+  var pdBase = tree.fr_boost2?1.5:(tree.fr_boost1?1.35:1.2);
+  var pdMult = plantMult(), pdG = orchardG(), pdCount = seedCount('all');
+  var plantDetail = { mult:pdMult, base:pdBase,
+    baseName: tree.fr_boost2?'豊穣の加護':(tree.fr_boost1?'実りの加護':'基本（加護なし）'),
+    soil: !!tree.so_fruit, g:pdG, count:pdCount, per:(pdMult-1)*pdG, total:seedMult('all') };
+  return { autoRows:autoRows, autoFinal:autoFinal, clickRows:clickRows, clickFinalLog:clickFinalLog, rawClickLog:rawC,
+           flowerBase:flowerBase, flowerMult:flowerMult, flowerFinalLog:flowerFinalLog,
+           plantDetail:plantDetail, bphase:bpDetail(),
+           pipe:{prodLog:plp, layerParts:layerParts, layerLog:layerLog, vineLog:vineL, exp:exp},
+           tapPct:tapPctVal, linkedNote:linkedNote, seedCounts:SEED_IDS.map(function(id){return {id:id,n:seedCount(id),mult:seedMult(id)};}) };
+}
+
+/* ---------- 描画 ---------- */
+function rowHTML(name, mult, log, cls){
+  var m = mult!=null ? '×'+(Math.round(mult*1000)/1000).toLocaleString('ja-JP') : '—';
+  var l = log!=null ? '+'+fmtLog(log) : (mult!=null?'+'+fmtLog(logOf(mult)):'—');
+  return '<tr'+(cls?' class="'+cls+'"':'')+'><td>'+esc(name)+'</td><td class="num">'+m+'</td><td class="log">'+l+'</td></tr>';
+}
+function renderSave(){
+  var rows=[
+    {label:'本体 '+SAVE_KEY, raw:rawMain, d:S, slot:'main'},
+    {label:'蜂BK '+BEE_KEY, raw:rawBee, d:beeBk, slot:'bee'},
+    {label:'果実BK '+FRUIT_KEY, raw:rawFruit, d:fruitBk, slot:'fruit'}
+  ];
+  $('saveTable').innerHTML=rows.map(function(r){
+    if(r.raw==null) return '<tr><td>'+esc(r.label)+'</td><td class="dim">なし</td><td class="num">—</td><td>—</td><td>—</td><td>—</td><td class="dim">—</td></tr>';
+    var bytes=new Blob([r.raw]).size;
+    var st = r.d ? '<span class="ok">JSON OK</span>' : '<span class="bad">JSON NG: '+esc(parseErr[r.slot]||'形式不正')+'</span>';
+    var rev = r.d&&typeof r.d.rev==='number' ? r.d.rev : (r.slot==='main'?'（なし）':'—');
+    var at = r.d&&r.d.savedAt ? r.d.savedAt : 0;
+    var verify='<span class="dim">—</span>';
+    if(r.slot==='main'&&r.d){ var again=readKey(SAVE_KEY); verify = (again===r.raw) ? '<span class="ok">一致（再読OK）</span>' : '<span class="warn">読込後に変化あり</span>'; }
+    return '<tr><td>'+esc(r.label)+'</td><td>'+st+'</td><td class="num">'+bytes.toLocaleString()+' B</td><td>'+rev+'</td><td>'+jst(at)+'</td><td>'+ageText(at)+'</td><td>'+verify+'</td></tr>';
+  }).join('');
+  var notes=[];
+  if(!S){ notes.push('<li class="bad">本体セーブが見つからないか、パースできません。このオリジンにゲームの保存がまだ無い可能性があります（ゲームを一度開いて保存されると読めるようになります）。</li>'); }
+  else{
+    notes.push('<li>本体 rev <b>'+(S.rev!=null?S.rev:'—')+'</b> / savedAt と現在時刻の差で、開きっぱなしのゲーム画面があれば「古い画面」判定（保存停止）の対象かどうかが分かります。</li>');
+    if(beeBk){
+      var bp=beeIsPristine(S.bee), bb=beeIsPristine(beeBk.bee);
+      notes.push('<li>蜂バックアップ: 本体の蜂園は '+(bp?'<span class="warn">初期状態（pristine）</span>':'<span class="ok">データあり</span>')+'、バックアップは '+(bb?'初期状態':'<span class="ok">データあり</span>')+' → 次回ロード時の復元は <b>'+((bp&&!bb)?'<span class="warn">発動する見込み</span>':'<span class="ok">発動しない</span>')+'</b>（savedAt差: '+((beeBk.savedAt&&S.savedAt)?Math.round((S.savedAt-beeBk.savedAt)/100)/10+'秒':'—')+'）。</li>');
+    } else notes.push('<li class="dim">蜂バックアップなし（未解放か、保存がまだ書かれていません）。</li>');
+    if(fruitBk&&fruitBk.fruit){
+      var mp=fruitPlants(S.fruit).length, bp2=fruitPlants(fruitBk.fruit).length;
+      var clearedLegit=!!(S.fruit&&S.fruit.clearedAt&&fruitBk.savedAt&&S.fruit.clearedAt>=fruitBk.savedAt-1000);
+      var ascAfter=(typeof fruitBk.ascensions==='number'&&S.stats&&(Number(S.stats.ascensions)||0)>fruitBk.ascensions);
+      var graft=(!clearedLegit&&!ascAfter&&mp===0&&bp2>0);
+      notes.push('<li>果実バックアップ: 株 本体 <b>'+mp+'</b> / BK <b>'+bp2+'</b>、種在庫 本体 <b>'+fruitStockTotal(S.fruit)+'</b> / BK <b>'+fruitStockTotal(fruitBk.fruit)+'</b>、clearedAtガード '+(clearedLegit?'<span class="warn">成立（正規の空）</span>':'不成立')+'、転輪ガード '+(ascAfter?'<span class="warn">成立</span>':'不成立')+' → 株の接ぎ木復元は <b>'+(graft?'<span class="warn">発動する見込み</span>':'<span class="ok">発動しない</span>')+'</b>。</li>');
+      var ptM=0,ptB=0; SEED_IDS.forEach(function(id){ ptM+=(S.passive&&Number(S.passive[id]))||0; ptB+=(fruitBk.passive&&Number(fruitBk.passive[id]))||0; });
+      notes.push('<li>収穫パッシブ合計: 本体 <b>'+fmtN(ptM)+' pt</b> / BK <b>'+fmtN(ptB)+' pt</b>'+((ptM<=0&&ptB>0)?' → <span class="warn">次回ロードでBKから復元される見込み</span>':'')+'。</li>');
+    } else notes.push('<li class="dim">果実バックアップなし。</li>');
+    if(S.offlineReport){ var r=S.offlineReport; notes.push('<li>保存中のオフライン報告あり: 経過 <b>'+fmtN(r.elapsed||0)+'秒</b> / しずく log <b>'+fmtLog(bnLog10(r.dew))+'</b> / 土壌 +<b>'+(r.soilGained||0)+'</b>段（この報告はゲーム側で閉じられるまで残ります）。</li>'); }
+  }
+  $('verifyList').innerHTML=notes.join('');
+  $('rawMain').textContent = S?JSON.stringify(S,null,1):(rawMain||'（なし）');
+  $('rawBee').textContent = beeBk?JSON.stringify(beeBk,null,1):(rawBee||'（なし）');
+  $('rawFruit').textContent = fruitBk?JSON.stringify(fruitBk,null,1):(rawFruit||'（なし）');
+  $('rawBird').textContent = birdBk?JSON.stringify(birdBk,null,1):(rawBird||'（なし）');
+}
+function cellHTML(k,v,sub){ return '<div class="cell"><div class="k">'+esc(k)+'</div><div class="v">'+v+(sub?' <small>'+esc(sub)+'</small>':'')+'</div></div>'; }
+function renderSnap(st){
+  if(!st){ $('snapGrid').innerHTML=''; $('snapDetail').innerHTML='<p class="note bad">表示できるセーブがありません。</p>'; return; }
+  var stats=st.stats||{};
+  $('snapGrid').innerHTML=[
+    cellHTML('手持ちしずく', esc(bnText(st.dew)), 'log '+fmtLog(bnLog10(st.dew))),
+    cellHTML('この周回の生産', esc(bnText(st.run&&st.run.dew)), 'log '+fmtLog(bnLog10(st.run&&st.run.dew))),
+    cellHTML('生涯累計生産', esc(bnText(stats.totalDew)), 'log '+fmtLog(bnLog10(stats.totalDew))),
+    cellHTML('周回最高記録 maxRunLog', fmtLog(stats.maxRunLog||0), '桁'),
+    cellHTML('ゾーン / 臨界', (bnLog10(st.run&&st.run.dew)>=CRIT_LOG?'<span class="bad">臨界中（e250〜）</span>':'通常')+' / 天井まで残り log '+fmtLog(CAP_LOG-bnLog10(st.run&&st.run.dew)), ''),
+    cellHTML('森の核', fmtN(st.cores||0), '累計 '+fmtN(stats.totalCores||0)),
+    cellHTML('自然転輪', fmtN(stats.ascensions||0)+' 回', '最終転輪 '+ageText(st.lastAscAt||0)),
+    cellHTML('限界突破', st.limitBroken?'<span class="ok">済</span>':'未', 'カンスト回数 '+(stats.caps||0)),
+    cellHTML('レベル', 'つる'+(st.lv.power||0)+' / 精霊'+(st.lv.spirit||0)+' / 花'+(st.lv.bloom||0)+' / 水晶'+(st.lv.crystal||0), '根'+(st.lv.roots||0)+' 壺'+(st.lv.dewpot||0)+' 星精'+(st.lv.starspirit||0)+' 菌糸'+(st.lv.mycelium||0)+' 太陽'+(st.lv.sunres||0)),
+    cellHTML('所有数', '恵み'+countTrue(st.once)+' / 節目'+countTrue(st.ms), 'ツリー'+(countTrue(st.tree)+countTrue(st.evtree))+' 天井'+countTrue(st.ceiltree)+' 原初'+countTrue(st.mtree)+' 実績'+countTrue(st.ach)),
+    cellHTML('花 / タップ（周回）', fmtN(st.flowers||0)+' 輪 / '+fmtN(st.clicks||0)+' 回', '生涯花 '+fmtN(stats.totalFlowers||0)),
+    cellHTML('プレイ時間', fmtN(Math.floor((stats.playSeconds||0)/60))+' 分', '')
+  ].join('');
+  var b=st.bee||{}, so=st.soil||{}, bd=st.bird||{}, vn=st.vine||{};
+  var plants=fruitPlants(st.fruit);
+  var prodN=0, matN=0, now=Date.now();
+  plants.forEach(function(p){ if(p.u>now){ if(p.m<=now) prodN++; else matN++; } });
+  $('snapDetail').innerHTML='<ul class="tight">'
+    +'<li>蜂: '+(b.started?'開始':'未開始')+' / 蜂 '+fmtN(Math.floor(b.bees||0))+'匹・巣 '+(b.hives||1)+'・受粉 '+fmtN(Math.floor(b.pollinated||0))+'・生涯受粉 '+fmtN(Math.floor(b.lifePollinated||0))+'・蜂蜜 '+fmtN(Math.floor(b.honey||0))+'・捧げ累計 '+fmtN(Math.floor(b.offered||0))+'・分野 '+countTrue(b.fields)+'</li>'
+    +'<li>土壌: '+(so.started?'開始':'未開始')+' / '+(Math.floor(so.level||0))+'段・frac '+(Math.round((so.frac||0)*10)/10)+'秒・lastAt '+jst(so.lastAt||0)+'</li>'
+    +'<li>鳥: '+(bd.started?'開始':'未開始')+' / 鳥 '+fmtN(Math.floor(bd.birds||0))+'羽・さえずり '+fmtN(Math.floor(bd.song||0))+'・運搬累計 '+fmtN(Math.floor(bd.carried||0))+'・遠方の株 '+((bd.groves||[]).filter(function(g){return g.u>now;}).length)+'株</li>'
+    +'<li>蔦: '+(vn.started?'開始':'未開始')+' / web '+fmtN(Math.floor(vn.web||0))+'・生涯 woven '+fmtN(Math.floor(vn.woven||0))+'</li>'
+    +'<li>果実園: 株 '+plants.length+'（生産中 '+prodN+' / 成熟中 '+matN+'）・種在庫 合計 '+fruitStockTotal(st.fruit)+'・次回実り '+jst(st.fruit&&st.fruit.nextAt||0)+'・自動植え直し指定 '+(st.replant||'なし')+'</li>'
+    +'<li>収穫パッシブ(pt): '+SEED_IDS.map(function(id){ return SEED_LABEL[id]+' '+fmtN((st.passive&&st.passive[id])||0); }).join(' / ')+'</li>'
+    +'<li>鳥フェーズ: 品種Lv '+SEED_IDS.map(function(id){ return SEED_LABEL[id]+' '+fmtN((st.bphase&&st.bphase.levels&&st.bphase.levels[id])||0); }).join(' / ')+'・特化パッシブ(pt) '+SEED_IDS.map(function(id){ return SEED_LABEL[id]+' '+fmtN((st.bphase&&st.bphase.spPassive&&st.bphase.spPassive[id])||0); }).join(' / ')+'・累計改良pt '+fmtN((st.bphase&&st.bphase.impTotal)||0)+'・特化在庫 '+SEED_IDS.map(function(id){ return SEED_LABEL[id]+' '+fmtN((st.bphase&&st.bphase.spStock&&st.bphase.spStock[id])||0); }).join(' / ')+'</li>'
+    +'</ul>';
+}
+function renderProd(st){
+  if(!st){ $('prodSummary').innerHTML=''; $('autoTable').innerHTML=''; $('clickTable').innerHTML=''; $('pipeTable').innerHTML=''; return; }
+  var c=calcProd(st);
+  var autoLog=c.autoFinal?c.autoFinal.log:null;
+  $('prodSummary').innerHTML=[
+    cellHTML('自動生産（再計算）', autoLog!=null?fmtLog(autoLog):'—', autoLog!=null?'log10 / 秒':'精霊Lv0のため 0'),
+    cellHTML('タップ（再計算）', fmtLog(c.clickFinalLog), 'log10 / タップ'),
+    cellHTML('花のごほうび（再計算）', fmtLog(c.flowerFinalLog), 'log10 / 輪'),
+    cellHTML('生産指数 合計', '+'+(Math.round(c.pipe.exp.total*10000)/10000), 'ツリー '+c.pipe.exp.tree+' / 恵み '+Math.round(c.pipe.exp.once*1000)/1000+' / 原初 '+c.pipe.exp.mtree+' / 鳥フェーズ Δe '+Math.round(c.pipe.exp.bphase*10000)/10000),
+    cellHTML('定義ソース', DEFS.source==='game'?'本体定義':'<span class="warn">フォールバック概算</span>', ''),
+    cellHTML('生産中の株の構成', c.seedCounts.filter(function(s){return s.n>0;}).map(function(s){return SEED_LABEL[s.id]+'×'+s.n;}).join('・')||'なし', '')
+  ].join('');
+  $('autoTable').innerHTML = c.autoFinal ? c.autoRows.map(function(r){ return rowHTML(r.name, r.mult, r.log); }).join('')
+    + rowHTML('共通パイプライン（下表）', null, (c.autoFinal.log - c.autoRows.reduce(function(a,r){return a+(r.log!=null?r.log:logOf(r.mult));},0) - logOf(c.autoFinal.seedSpirit) - c.autoFinal.passiveSpiritLog))
+    + rowHTML('精霊の種（チャネル全体）', c.autoFinal.seedSpirit, null)
+    + rowHTML('精霊パッシブ（log加算）', null, c.autoFinal.passiveSpiritLog)
+    + '<tr class="total"><td>最終 log10（毎秒）</td><td class="num">—</td><td class="log">'+fmtLog(c.autoFinal.log)+'</td></tr>'
+    : '<tr><td class="dim">精霊Lvが0のため自動生産は0です。</td><td></td><td></td></tr>';
+  $('clickTable').innerHTML = c.clickRows.map(function(r){ return rowHTML(r.name, r.mult, r.log); }).join('')
+    + '<tr class="subtotal"><td>素のタップ＋共通パイプライン</td><td class="num">—</td><td class="log">'+fmtLog(c.clickFinalLog - logOf((c.seedCounts.find(function(s){return s.id==='tsuru';})||{mult:1}).mult) - ( (st.passive&&st.passive.tsuru)||0 )*PASSIVE_K.tsuru)+'</td></tr>'
+    + (c.linkedNote?'<tr><td colspan="3" class="dim">'+esc(c.linkedNote)+'（バフなし前提）</td></tr>':'')
+    + rowHTML('つるの種＋つるパッシブ込み最終', null, c.clickFinalLog, 'total');
+  var pipe=[];
+  c.pipe.prodLog.parts.forEach(function(p){ pipe.push(rowHTML('第2層リフト: '+p.name, null, p.log)); });
+  pipe.push(rowHTML('第2層リフト 合計', null, c.pipe.prodLog.total, 'subtotal'));
+  c.pipe.layerParts.forEach(function(p, idx){
+    pipe.push(rowHTML('レイヤー: '+p.name, null, p.log));
+    if(idx===0 && c.plantDetail){
+      /* 株レイヤーの合算行の直下に、seedMult('all') の内訳を分解表示する（表示専用）。 */
+      var pd=c.plantDetail;
+      var f2=function(v){ return (Math.round(v*100)/100).toFixed(2); };
+      pipe.push('<tr><td style="padding-left:24px;" class="dim">└ 株ブースト内訳：'+esc(pd.baseName)+' '+f2(pd.base)+(pd.soil?' ＋ 実りを育む土 +0.10':'（実りを育む土なし）')+'</td><td class="num">×'+f2(pd.mult)+'</td><td class="log">—</td></tr>');
+      pipe.push('<tr><td style="padding-left:24px;" class="dim">└ 果樹園倍率 G</td><td class="num">×'+f2(pd.g)+'</td><td class="log">—</td></tr>');
+      pipe.push('<tr><td style="padding-left:24px;" class="dim">└ 生産フェーズ中の株数（遠方の株を含む）</td><td class="num">'+pd.count+' 株</td><td class="log">—</td></tr>');
+      pipe.push('<tr><td style="padding-left:24px;" class="dim">└ 1株あたりの増分（株ブースト−1）×G</td><td class="num">+'+f2(pd.per)+'</td><td class="log">—</td></tr>');
+      pipe.push('<tr><td style="padding-left:24px;" class="dim">└ 株レイヤー合計 ＝ 1 ＋ 増分 × 株数</td><td class="num">×'+f2(pd.total)+'</td><td class="log">—</td></tr>');
+    }
+  });
+  pipe.push(rowHTML('レイヤー合算', null, c.pipe.layerLog, 'subtotal'));
+  pipe.push(rowHTML('蔦ネットワーク（自前＋他レイヤーの増幅）', null, c.pipe.vineLog));
+  pipe.push('<tr><td>生産指数の適用</td><td class="num">×(1+'+(Math.round(c.pipe.exp.total*10000)/10000)+') を log 全体へ</td><td class="log">値依存</td></tr>');
+  /* 鳥フェーズの寄与（実効値）: 品種改良の実効 bonus と ΔL、特化株の寄与、指数 Δe の内訳 */
+  if(c.bphase){
+    var bpd=c.bphase;
+    pipe.push('<tr><td colspan="3" class="dim">— 鳥フェーズ（累計改良pt '+fmtN(bpd.impTotal)+'）—</td></tr>');
+    bpd.rows.forEach(function(r){
+      if(r.bl>0 && r.count>0) pipe.push('<tr><td style="padding-left:24px;">鳥フェーズ: 品種改良 '+esc(SEED_LABEL[r.id])+' Lv'+r.bl+'（実効ボーナス +'+(Math.round(r.effBonus*100)/100)+'／株）</td><td class="num">—</td><td class="log">+'+fmtLog(r.varDL)+'</td></tr>');
+      else if(r.bl>0) pipe.push('<tr><td style="padding-left:24px;" class="dim">鳥フェーズ: 品種改良 '+esc(SEED_LABEL[r.id])+' Lv'+r.bl+'（実効ボーナス +'+(Math.round(r.effBonus*100)/100)+'／株・生産中の基本株なし）</td><td class="num">—</td><td class="log">+0</td></tr>');
+      if(r.spCount>0 && r.id!=='all') pipe.push('<tr><td style="padding-left:24px;">鳥フェーズ: 特化株 '+esc(SEED_LABEL[r.id])+' ×'+r.spCount+'（特化ボーナス +'+(Math.round(r.spBonus*100)/100)+'／株）</td><td class="num">—</td><td class="log">+'+fmtLog(r.spDL)+'</td></tr>');
+      if(r.spPt>0) pipe.push('<tr><td style="padding-left:24px;" class="dim">鳥フェーズ: 特化パッシブ '+esc(SEED_LABEL[r.id])+' '+fmtN(r.spPt)+' pt</td><td class="num">—</td><td class="log">—</td></tr>');
+    });
+    pipe.push('<tr><td style="padding-left:24px;">鳥フェーズ: 生産指数 Δe（全増加の特化株・植株分）</td><td class="num">+'+(Math.round(bpd.dEPlants*10000)/10000)+'</td><td class="log">指数へ加算</td></tr>');
+    pipe.push('<tr><td style="padding-left:24px;">鳥フェーズ: 生産指数 Δe（全増加の特化パッシブ分）</td><td class="num">+'+(Math.round(bpd.dEPassive*10000)/10000)+'</td><td class="log">指数へ加算</td></tr>');
+  }
+  pipe.push(rowHTML('花: 基礎（大輪の花・節目込み）', c.flowerBase, null));
+  pipe.push(rowHTML('花: 倍率（実績・恵み・ツリー）', c.flowerMult, null));
+  pipe.push('<tr class="total"><td>花のごほうび 最終 log10</td><td class="num">—</td><td class="log">'+fmtLog(c.flowerFinalLog)+'</td></tr>');
+  $('pipeTable').innerHTML=pipe.join('');
+}
+function renderAll(){
+  renderSave();
+  var target = workState||S;
+  renderSnap(target);
+  renderProd(target);
+  $('copyInfo').innerHTML = copyDirty
+    ? '<li class="warn">コピー改変中（本体セーブとは別物です）。生産内訳・スナップショットはコピーの値で表示しています。</li>'
+    : '<li class="dim">コピーは本体と同一の内容です。改変すると、内訳表示がコピー基準に切り替わります。</li>';
+}
+
+/* ---------- ライブ観測 ---------- */
+var obsLines=[], lastSeenRev=null, lastSeenAt=null;
+function obs(msg){
+  var line='['+jst(Date.now())+'] '+msg;
+  obsLines.unshift(line); if(obsLines.length>60) obsLines.pop();
+  $('obsLog').textContent=obsLines.join('\n');
+}
+function pollWatch(){
+  var raw=readKey(SAVE_KEY); if(raw==null) return;
+  var d=parseRaw(raw,'watch'); if(!d) return;
+  if(lastSeenRev===null){ lastSeenRev=d.rev; lastSeenAt=d.savedAt; obs('観測開始: rev '+(d.rev!=null?d.rev:'—')+' / savedAt '+jst(d.savedAt||0)); return; }
+  if(d.rev!==lastSeenRev||d.savedAt!==lastSeenAt){
+    var delta=(typeof d.rev==='number'&&typeof lastSeenRev==='number')?(d.rev-lastSeenRev):null;
+    var kind = delta!=null&&delta<0 ? '⚠ rev巻き戻り（復元/リセットの疑い）' : (delta!=null&&delta>3 ? 'revジャンプ（まとめ保存/復元の疑い）' : '保存を検出');
+    obs(kind+': rev '+lastSeenRev+' → '+d.rev+' / savedAt '+jst(d.savedAt||0));
+    lastSeenRev=d.rev; lastSeenAt=d.savedAt;
+    if(!$('autoRefresh').checked){ loadSave(); renderAll(); }
+  }
+}
+window.addEventListener('storage', function(ev){
+  if(ev&&ev.key===DEFS_KEY){ loadDefs(); return; }
+  if(!$('watchStorage').checked) return;
+  if(ev&&ev.key===SAVE_KEY) pollWatch();
+});
+setInterval(pollWatch, 1500);
+setInterval(function(){ if($('autoRefresh').checked){ loadSave(); renderAll(); } }, 2000);
+
+/* ---------- 処理負荷 ---------- */
+function benchStorage(){
+  if(rawMain==null){ $('perfOut').innerHTML='<li class="bad">本体セーブがないため計測できません。</li>'; return; }
+  var N=60, t0, i, acc=0;
+  t0=performance.now(); for(i=0;i<N;i++){ acc+=(readKey(SAVE_KEY)||'').length; } var tGet=(performance.now()-t0)/N;
+  var raw=readKey(SAVE_KEY);
+  t0=performance.now(); for(i=0;i<N;i++){ JSON.parse(raw); } var tParse=(performance.now()-t0)/N;
+  t0=performance.now(); for(i=0;i<N;i++){ JSON.stringify(S); } var tStr=(performance.now()-t0)/N;
+  var probe=raw;
+  t0=performance.now(); for(i=0;i<10;i++){ try{ localStorage.setItem(PROBE_KEY, probe); }catch(e){} } var tSet=(performance.now()-t0)/10;
+  try{ localStorage.removeItem(PROBE_KEY); }catch(e){}
+  $('perfOut').innerHTML=
+    '<li>getItem（本体 '+acc/N+' 文字）: <b>'+fmtMs(tGet)+'</b> / 回</li>'
+    +'<li>JSON.parse: <b>'+fmtMs(tParse)+'</b> / 回</li>'
+    +'<li>JSON.stringify: <b>'+fmtMs(tStr)+'</b> / 回</li>'
+    +'<li>setItem（プローブキー・同サイズ）: <b>'+fmtMs(tSet)+'</b> / 回 ※本体キーには書いていません</li>'
+    +'<li class="dim">本体の自動保存は10秒周期＋タブを隠した時＋離脱時。保存1回の材料コストは parse+stringify+setItem の合計が目安です。</li>';
+}
+function benchProd(){
+  var st=workState||S; if(!st){ $('perfOut').innerHTML='<li class="bad">セーブがないため計測できません。</li>'; return; }
+  var N=2000; var t0=performance.now();
+  for(var i=0;i<N;i++){ calcProd(st); }
+  var dt=performance.now()-t0;
+  $('perfOut').innerHTML='<li>生産再計算（内訳フル）×'+N+': 合計 <b>'+fmtMs(dt)+'</b> / 1回 <b>'+fmtMs(dt/N)+'</b></li>'
+    +'<li class="dim">本体は prodKey キャッシュで同一状態の再計算を避けているため、実プレイでの発生頻度は状態が変わった時だけです。この数字は「キャッシュが外れた1回の単価」の目安です。</li>';
+}
+var frameOn=false, frameData=[];
+function frameLoop(ts){
+  if(!frameOn) return;
+  if(frameLoop.last) frameData.push(ts-frameLoop.last);
+  frameLoop.last=ts;
+  if(frameData.length%10===0) drawFrameChart();
+  requestAnimationFrame(frameLoop);
+}
+function drawFrameChart(){
+  var cv=$('frameChart'); var ctx=cv.getContext('2d'); if(!ctx) return;
+  var Wd=cv.width, Hd=cv.height; ctx.clearRect(0,0,Wd,Hd);
+  var buckets=new Array(24).fill(0); var mx=1;
+  frameData.forEach(function(d){ var b=Math.min(23,Math.floor(d/4)); buckets[b]++; if(buckets[b]>mx)mx=buckets[b]; });
+  ctx.fillStyle='#5fc98a';
+  buckets.forEach(function(n,i){ var h=(n/mx)*(Hd-18); ctx.fillRect(8+i*((Wd-16)/24)+1, Hd-14-h, (Wd-16)/24-2, h); });
+  ctx.fillStyle='#8fa695'; ctx.font='10px monospace';
+  ctx.fillText('0ms',8,Hd-2); ctx.fillText('32ms',Wd/2-10,Hd-2); ctx.fillText('64ms+',Wd-44,Hd-2);
+  if(frameData.length){
+    var sorted=frameData.slice().sort(function(a,b){return a-b;});
+    var avg=frameData.reduce(function(a,b){return a+b;},0)/frameData.length;
+    var q=function(p){ return sorted[Math.min(sorted.length-1,Math.floor(sorted.length*p))]; };
+    $('frameStats').innerHTML='<li>サンプル '+frameData.length+' / 平均 <b>'+fmtMs(avg)+'</b>（約 '+(Math.round(10000/avg)/10)+' fps）/ p50 '+fmtMs(q(0.5))+' / p95 '+fmtMs(q(0.95))+' / p99 '+fmtMs(q(0.99))+' / 最大 '+fmtMs(sorted[sorted.length-1])+'</li>'
+      +'<li class="dim">16.7msが60fpsの線です。このページ自身のフレーム時間なので、ゲームを別タブで開いている間の劣化は「タブを切り替えた瞬間の跳び」として最大値側に現れます。</li>';
+  }
+}
+if('PerformanceObserver' in window){
+  try{
+    var lt=[];
+    var po=new PerformanceObserver(function(list){ list.getEntries().forEach(function(e){ lt.unshift(jst(Math.floor(e.startTime+performance.timeOrigin))+'  '+fmtMs(e.duration)+'  '+(e.name||'longtask')); if(lt.length>20)lt.pop(); $('longTasks').textContent=lt.join('\n'); }); });
+    po.observe({entryTypes:['longtask']});
+  }catch(e){ $('longTasks').textContent='（longtask はこのブラウザで観測できません）'; }
+} else { $('longTasks').textContent='（PerformanceObserver 非対応）'; }
+
+/* ---------- テスト操作（コピー専用） ---------- */
+function addLogToCopy(logs){
+  if(!workState) return;
+  function addBN(cur){
+    var L=bnLog10(cur); if(L===-Infinity) L=0;
+    var nl=L+logs; var e=Math.floor(nl); return {m:Math.round(Math.pow(10,nl-e)*1e12)/1e12, e:e};
+  }
+  workState.dew=addBN(workState.dew);
+  if(workState.run) workState.run.dew=addBN(workState.run.dew);
+  copyDirty=true; renderAll();
+  obs('コピーを改変: しずく +'+logs+'桁（本体セーブは無変更）');
+}
+document.querySelectorAll('[data-addlog]').forEach(function(btn){
+  btn.addEventListener('click', function(){ addLogToCopy(parseFloat(btn.getAttribute('data-addlog'))||0); });
+});
+$('btnCopyMaxRun').addEventListener('click', function(){
+  if(!workState) return;
+  if(!workState.stats) workState.stats={};
+  workState.stats.maxRunLog=bnLog10(workState.run&&workState.run.dew);
+  copyDirty=true; renderAll(); obs('コピーを改変: maxRunLog を現在の周回生産に同期（本体は無変更）');
+});
+$('btnCopyReset').addEventListener('click', function(){ copyDirty=false; loadSave(); renderAll(); obs('コピーを破棄し、本体セーブを再読込しました。'); });
+$('btnCopyExport').addEventListener('click', function(){
+  if(!workState) return;
+  var txt='MUSECLICKER3.'+btoa(unescape(encodeURIComponent(JSON.stringify(workState))));
+  var ta=$('copyOut'); ta.classList.remove('hidden'); ta.value=txt; ta.select();
+  obs('コピーを復元用テキストで書き出しました（本体は無変更。ゲームへ戻すにはゲーム設定の復元に貼ってください）。');
+});
+$('btnReload').addEventListener('click', function(){ loadSave(); loadDefs(); renderAll(); });
+var disableArmed=false, disableTimer=null;
+$('btnDisable').addEventListener('click', function(){
+  var btn=this;
+  if(!disableArmed){
+    disableArmed=true;
+    btn.textContent='本当に無効化しますか？（もう一度押すと無効化）';
+    disableTimer=setTimeout(function(){ disableArmed=false; btn.textContent='デバッグを無効化する'; }, 4000);
+    return;
+  }
+  clearTimeout(disableTimer);
+  dbgSet('off');
+  location.reload();
+});
+$('btnBenchStorage').addEventListener('click', benchStorage);
+$('btnBenchProd').addEventListener('click', benchProd);
+$('btnFrameStart').addEventListener('click', function(){ frameOn=true; frameData=[]; frameLoop.last=0; $('btnFrameStart').disabled=true; $('btnFrameStop').disabled=false; requestAnimationFrame(frameLoop); });
+$('btnFrameStop').addEventListener('click', function(){ frameOn=false; $('btnFrameStart').disabled=false; $('btnFrameStop').disabled=true; drawFrameChart(); });
+
+/* ---------- 計算コスト（本体プローブ経由・オンデマンド計測） ----------
+   プローブは本体 index.html を隠し iframe で読み込んだ実物です
+   （#costprobe 付き）。プローブ側の saveGame は無効化されている
+   ため、計測が本体セーブへ触れることはありません。オフラインの
+   ドライランはプローブ内で状態のクローンに対してだけ実行され、
+   実行前後の本体セーブ文字列の一致をこのページ側でも照合します。 */
+var COST_HIST_KEY='muse-clicker-beta-cost-history-v1';
+var COST_FLAG_KEY='muse-clicker-beta-cost-measure';
+var probeFrame=null, probeAPI=null, probeLoading=false, probeWaiters=[];
+var costRows={}, costOrder=[], costPrevRows={}, costPrevAt=null, costSummaryCache=null;
+try{
+  var histPrev=JSON.parse(localStorage.getItem(COST_HIST_KEY)||'null');
+  if(histPrev && histPrev.rows){ costPrevRows=histPrev.rows; costPrevAt=histPrev.at||null; }
+}catch(e){}
+var COST_BTN_IDS=['btnCostAll','btnCostPipe','btnCostLayers','btnCostRender','btnCostRenderBreak','btnCostBn','btnCostSample','btnCostSave','btnCostSaveFull','btnCostOffline','btnCostTap'];
+function fmtUs(us){
+  if(us==null||isNaN(us)) return '—';
+  if(us>=1000) return (Math.round(us/10)/100).toLocaleString('ja-JP')+' ms';
+  return (Math.round(us*100)/100).toLocaleString('ja-JP')+' μs';
+}
+function costStatus(msg, cls){
+  var el=$('costStatus'); if(!el) return;
+  el.textContent=msg; el.className=cls||'dim';
+}
+function setCostBusy(msg){
+  COST_BTN_IDS.forEach(function(id){ var b=$(id); if(b) b.disabled=!!msg; });
+  var bp=$('btnProbeStart'); if(bp) bp.disabled=!!msg;
+  if(msg) costStatus(msg,'warn');
+}
+function persistCostHist(){
+  try{ localStorage.setItem(COST_HIST_KEY, JSON.stringify({ at:Date.now(), summary:costSummaryCache, rows:costRows })); }catch(e){}
+}
+function renderCostTable(){
+  var tb=$('costTable'); if(!tb) return;
+  var keys=costOrder.slice();
+  Object.keys(costPrevRows).forEach(function(k){ if(keys.indexOf(k)<0) keys.push(k); });
+  if(!keys.length){ tb.innerHTML='<tr><td colspan="4" class="dim">未計測</td></tr>'; return; }
+  tb.innerHTML=keys.map(function(k){
+    var cur=costRows[k], prev=costPrevRows[k];
+    var label=(cur&&cur.label)||(prev&&prev.label)||k;
+    return '<tr><td>'+esc(label)+'</td>'
+      +'<td class="num">'+(cur?esc(cur.value):'<span class="dim">—</span>')+'</td>'
+      +'<td class="num dim">'+(prev?esc(prev.value):'—')+'</td>'
+      +'<td>'+(cur?esc(cur.note||''):esc((prev&&prev.note)||''))+'</td></tr>';
+  }).join('');
+  if(costPrevAt){
+    var note=$('costNote');
+    if(note && !note.querySelector('[data-prevnote]')) note.innerHTML+='<li class="dim" data-prevnote="1">「前回」列は前回計測（'+jst(costPrevAt)+'）の保持分です。</li>';
+  }
+}
+function costSetRow(key, label, value, note){
+  if(costOrder.indexOf(key)<0) costOrder.push(key);
+  costRows[key]={ label:label, value:value, note:note||'' };
+  renderCostTable(); persistCostHist();
+}
+function renderCostMeta(s){
+  if(!s) return;
+  costSummaryCache=s;
+  $('costMeta').innerHTML=
+    '<li>計測日時: <b>'+jst(Date.now())+'</b> ／ 本体 v'+esc(s.version)+'（プローブ実測） ／ 計測フラグ '+(s.measureOn?'<span class="warn">ON</span>':'OFF')+'</li>'
+    +'<li>状態の概要: 到達対数（周回最高記録） <b>'+fmtLog(s.maxRunLog)+'</b> ／ 現在の周回生産 log <b>'+fmtLog(s.runLog)+'</b> ／ しずく log <b>'+fmtLog(s.dewLog)+'</b> ／ 土壌 '+s.soilLevel+'段（実効 '+s.soilEffective+'段）／ 恵み '+s.onceCount+' ・ ツリー '+s.treeCount+' ・ 実績 '+s.achCount+' ・ 株 '+s.plants+'</li>'
+    +'<li class="dim">仕様値: tick '+s.tickMs+'ms周期 ／ 自動保存 '+(s.saveIntervalMs/1000)+'秒周期 ／ オフライン上限 '+s.offlineCapHours+'時間・効率 '+s.offlineRatePct+'%</li>';
+}
+function ensureProbe(cb){
+  if(probeAPI){ cb(null, probeAPI); return; }
+  probeWaiters.push(cb);
+  if(probeLoading) return;
+  probeLoading=true;
+  $('probeStatus').textContent='プローブ起動中…（本体を隠しフレームで読み込んでいます）';
+  var candidates=['../index.html#costprobe','../index.html?costprobe=1'];
+  var ci=0;
+  function tryNext(){
+    if(ci>=candidates.length){
+      probeLoading=false;
+      $('probeStatus').innerHTML='<span class="bad">プローブを起動できませんでした（本体フレームを読めません）</span>';
+      var ws=probeWaiters; probeWaiters=[];
+      ws.forEach(function(f){ f(new Error('probe load failed'), null); });
+      return;
+    }
+    var f=document.createElement('iframe');
+    f.src=candidates[ci]; ci++;
+    f.style.cssText='position:absolute;left:-10000px;top:0;width:420px;height:680px;visibility:hidden;border:0;';
+    f.setAttribute('aria-hidden','true'); f.tabIndex=-1;
+    document.body.appendChild(f);
+    var tries=0, done=false;
+    var iv=setInterval(function(){
+      tries++;
+      try{
+        var w=f.contentWindow;
+        if(w && w.__MUSE_COST__ && w.__MUSE_COST__.probe){
+          done=true; clearInterval(iv);
+          probeFrame=f; probeAPI=w.__MUSE_COST__; probeLoading=false;
+          var s=probeAPI.summary();
+          $('probeStatus').innerHTML='<span class="ok">プローブ準備完了</span>（本体 v'+esc(s.version)+'・プローブは保存しません）';
+          COST_BTN_IDS.forEach(function(id){ var b=$(id); if(b) b.disabled=false; });
+          var ws=probeWaiters; probeWaiters=[];
+          ws.forEach(function(fn){ fn(null, probeAPI); });
+          return;
+        }
+      }catch(e){}
+      if(tries>60 && !done){
+        clearInterval(iv);
+        if(f.parentNode) f.parentNode.removeChild(f);
+        tryNext();
+      }
+    }, 250);
+  }
+  tryNext();
+}
+function withProbe(msg, fn){
+  setCostBusy(msg);
+  ensureProbe(function(err, api){
+    if(err){ setCostBusy(null); costStatus('プローブを起動できなかったため計測できませんでした。','bad'); return; }
+    setTimeout(function(){
+      try{ fn(api); }
+      catch(e){ costStatus('計測中にエラー: '+String((e&&e.message)||e),'bad'); }
+      setCostBusy(null);
+      if(!/^計測中にエラー/.test($('costStatus').textContent)) costStatus('計測完了（'+jst(Date.now())+'）','ok');
+    }, 30);
+  });
+}
+function runCostPipe(api){
+  var r=api.benchPipeline(1000);
+  renderCostMeta(api.summary());
+  costSetRow('pipeFinish','1. 生産: finishProd（L×(1+e) の一式）','平均 '+fmtUs(r.finishProd.avgUs)+' / 最大 '+fmtUs(r.finishProd.maxUs),'×'+r.n+' 回・現在の状態で反復');
+  costSetRow('pipePs','1. 生産: perSecond（自動・素計算）','平均 '+fmtUs(r.perSecondRaw.avgUs)+' / 最大 '+fmtUs(r.perSecondRaw.maxUs),'×'+r.n+' 回（prodCache を介さない素の計算）');
+  costSetRow('pipeCg','1. 生産: clickGain（タップ・素計算）','平均 '+fmtUs(r.clickGainRaw.avgUs)+' / 最大 '+fmtUs(r.clickGainRaw.maxUs),'×'+r.n+' 回');
+  costSetRow('pipeFb','1. 生産: flowerBonus（花・素計算）','平均 '+fmtUs(r.flowerBonusRaw.avgUs)+' / 最大 '+fmtUs(r.flowerBonusRaw.maxUs),'×'+r.n+' 回');
+}
+function runCostLayers(api){
+  var rows=api.benchLayers(5000);
+  renderCostMeta(api.summary());
+  rows.forEach(function(r, i){
+    costSetRow('layer'+i,'1b. レイヤー: '+r.name,'平均 '+fmtUs(r.avgUs)+' / 最大 '+fmtUs(r.maxUs),'×'+r.n+' 回');
+  });
+}
+function runCostRender(api){
+  var r=api.benchRender(20);
+  renderCostMeta(api.summary());
+  costSetRow('render','2. UI更新: refresh（一式再描画）','平均 '+fmtMs(r.avgMs)+' / 最大 '+fmtMs(r.maxMs),'×'+r.n+' 回・プローブ画面での実描画');
+}
+function runCostRenderBreak(api){
+  if(!api.benchRenderBreakdown){ costSetRow('renderBreak','2b. UI更新の内訳','未対応','本体プローブが v3.4.3 未満です'); return; }
+  var r=api.benchRenderBreakdown(20);
+  renderCostMeta(api.summary());
+  costSetRow('render','2. UI更新: refresh（一式再描画）','平均 '+fmtMs(r.refreshTotal.avgMs)+' / 最大 '+fmtMs(r.refreshTotal.maxMs),'×'+r.n+' 回・プローブ画面での実描画（内訳計測と同時取得）');
+  r.parts.forEach(function(p){
+    costSetRow('renderPart_'+p.key,'2b. 内訳: '+p.name,'平均 '+fmtMs(p.stat.avgMs)+' / 最大 '+fmtMs(p.stat.maxMs),'×'+r.n+' 回'+(p.key==='stats'?'・統計タブ表示中: '+(r.statsTabActive?'はい':'いいえ（直接呼んで計測）'):'')+(p.key==='tree'?'・ツリー画面表示中: '+(r.treeScreenOpen?'はい':'いいえ（直接呼んで計測・全体再構築）'):''));
+  });
+  costSetRow('renderPart_other','2b. 内訳: その他（頭部数値・果実チェック等）','平均 '+fmtMs(r.other.avgMs),'refresh 合計 − 計測済み内訳の残差（0未満は0）');
+}
+function runCostBn(api){
+  var r=api.bnBench(1000);
+  renderCostMeta(api.summary());
+  costSetRow('bnGen','3. BigNumber: 生成回数（bn 正規化）',fmtN(r.bnGen)+' 回','生産3チャネル ×'+r.n+' 回の計測中 ／ 1セットあたり '+r.genPerIter+' 回');
+  costSetRow('bnOps','3. BigNumber: 演算呼び出し回数',fmtN(r.bnOps)+' 回','add/sub/mul/cmp/log/変換の合計（内部の toBN 変換を含む）／ 1セットあたり '+r.opsPerIter+' 回');
+}
+function runCostSave(api){
+  var r=api.benchSave(50);
+  renderCostMeta(api.summary());
+  var stored=readKey(SAVE_KEY);
+  var storedBytes=stored==null?null:new Blob([stored]).size;
+  costSetRow('saveBytes','4. セーブ: 直列化サイズ',r.bytes.toLocaleString('ja-JP')+' B','JSON '+r.chars.toLocaleString('ja-JP')+' 文字（UTF-8）'+(storedBytes!=null?' ／ 保存済み本体 '+storedBytes.toLocaleString('ja-JP')+' B':''));
+  costSetRow('saveMs','4. セーブ: シリアライズ所要時間（JSON.stringify）','平均 '+fmtMs(r.avgMs)+' / 最大 '+fmtMs(r.maxMs),'×'+r.n+' 回');
+  costSetRow('saveFreq','4. セーブ: 保存頻度（仕様値）',(r.saveIntervalMs/1000)+' 秒周期','自動保存タイマー ＋ タブを隠した時 ＋ 離脱時（beforeunload）');
+}
+function runCostSaveFull(api){
+  if(!api.benchSaveFull){ costSetRow('saveFullTotal','4b. セーブ全体: 合算','未対応','本体プローブが v3.4.3 未満です'); return; }
+  var rawBefore=readKey(SAVE_KEY);
+  var legacy=api.benchSave(50);
+  var r=api.benchSaveFull(20);
+  var rawAfter=readKey(SAVE_KEY);
+  renderCostMeta(api.summary());
+  var dbgSame=(rawBefore===rawAfter);
+  var b=r.breakdown||{};
+  function ph(k){ return b[k]||{avgMs:0,maxMs:0}; }
+  costSetRow('saveFullTotal','4b. セーブ全体: 合算（saveGame 1回分・全工程）','平均 '+fmtMs(r.avgMs)+' / 最大 '+fmtMs(r.maxMs),'×'+r.n+' 回 ／ stringify単体（従来計測）平均 '+fmtMs(legacy.avgMs)+' より大きいこと: '+((r.avgMs>legacy.avgMs)?'OK（合算が上回りました）':'要確認')+' ／ 合計サイズ '+r.totalBytes.toLocaleString('ja-JP')+' B（本体 '+r.bytes.toLocaleString('ja-JP')+' B＋蜂 '+r.beeBytes.toLocaleString('ja-JP')+' B＋果実 '+r.fruitBytes.toLocaleString('ja-JP')+' B）');
+  costSetRow('saveFullParse','4b. 内訳: 保存全体の読み取り parse','平均 '+fmtMs(ph('parseStored').avgMs)+' / 最大 '+fmtMs(ph('parseStored').maxMs),'保存済みセーブの getItem＋JSON.parse（rev/savedAt ガードの peek 相当）');
+  costSetRow('saveFullStringify','4b. 内訳: state の stringify','平均 '+fmtMs(ph('stringify').avgMs)+' / 最大 '+fmtMs(ph('stringify').maxMs),'全体 stringify（従来の benchSave と同じ工程）');
+  costSetRow('saveFullVerify','4b. 内訳: 読戻し検証 parse','平均 '+fmtMs(ph('verifyParse').avgMs)+' / 最大 '+fmtMs(ph('verifyParse').maxMs),'書き込んだ文字列を読み戻して parse する検証工程');
+  costSetRow('saveFullBackup','4b. 内訳: バックアップ（蜂・果樹園）','平均 '+fmtMs(ph('backup').avgMs)+' / 最大 '+fmtMs(ph('backup').maxMs),'蜂バックアップの stringify/parse ＋ 果樹園バックアップの旧データ parse と stringify/parse');
+  costSetRow('saveFullWrite','4b. 内訳: localStorage 書き込み×3','平均 '+fmtMs(ph('write').avgMs)+' / 最大 '+fmtMs(ph('write').maxMs),'同サイズの専用スクラッチキーへの同期書き込み×3（実キーへは書いていません・計測後に消去）');
+  costSetRow('saveFullCheck','4b. セーブ全体: 実状態への影響',(r.storedSaveUnchanged&&r.stateUnchanged&&dbgSame)?'なし（無変更を確認）':'⚠ 差異を検出','保存文字列の一致（プローブ判定 '+(r.storedSaveUnchanged?'OK':'NG')+'・このページ判定 '+(dbgSame?'OK':'NG')+'）／ プローブ内 state の不変 '+(r.stateUnchanged?'OK':'NG'));
+}
+function runCostTapResult(api, r){
+  renderCostMeta(api.summary());
+  if(!r || r.error){ costSetRow('tapAvg','6. 連打: 1タップ処理','エラー',(r&&r.error)||'計測できませんでした'); return; }
+  costSetRow('tapAvg','6. 連打: 1タップ処理（pointerdown 実経路）','平均 '+fmtMs(r.avgMs)+' / 最大 '+fmtMs(r.maxMs),'秒'+r.rate+'回 × '+r.seconds+'秒 ＝ '+r.taps+' タップ ／ 実経過 '+fmtMs(r.wallMs));
+  costSetRow('tapLong','6. 連打: 50ms超の長い処理',r.over50Count+' 回','最長 '+fmtMs(r.over50MaxMs)+'（1タップ処理が50msを超えた件数とその最長値）');
+  costSetRow('tapLongTask','6. 連打: Long Task（PerformanceObserver）',r.longTaskSupported?(r.longTaskCount+' 回 ／ 最長 '+fmtMs(r.longTaskMaxMs)):'未対応','このブラウザで longtask エントリが使える場合のみ併記します');
+  costSetRow('tapCheck','6. 連打: 実状態への影響',(r.stateRestored&&r.storedSaveUnchanged)?'なし（無変更を確認）':'⚠ 差異を検出','プローブ内状態の復元 '+(r.stateRestored?'OK':'NG')+' ／ 保存文字列の一致 '+(r.storedSaveUnchanged?'OK':'NG')+'（タップはクローン状態に対して実行）');
+}
+function runCostOffline(api){
+  var rawBefore=readKey(SAVE_KEY);
+  var r=api.offlineDryRun(72);
+  var rawAfter=readKey(SAVE_KEY);
+  renderCostMeta(api.summary());
+  if(r.error){ costSetRow('offMs','5. オフライン精算ドライラン（72時間）','エラー',r.error); return; }
+  var dbgSame=(rawBefore===rawAfter);
+  var okAll=r.stateRestored && r.storedSaveUnchanged && dbgSame;
+  costSetRow('offSteps','5. オフライン: 精算ステップ数',fmtN(r.steps)+' ステップ','72時間分・上限 '+r.capHours+'時間・効率 '+r.ratePct+'% の枠内（蜂解放時は1時間刻み）');
+  costSetRow('offMs','5. オフライン: ドライラン総所要時間',fmtMs(r.totalMs),'クローン上の獲得しずく log '+(r.cloneDewLog==null?'—':fmtLog(r.cloneDewLog))+' ／ クローンの土壌 '+r.cloneSoilAfter+'段');
+  costSetRow('offCheck','5. オフライン: 実状態への影響',okAll?'なし（無変更を確認）':'⚠ 差異を検出','プローブ内状態の復元 '+(r.stateRestored?'OK':'NG')+' ／ 保存文字列の一致（プローブ判定 '+(r.storedSaveUnchanged?'OK':'NG')+'・このページ判定 '+(dbgSame?'OK':'NG')+'）');
+}
+$('btnProbeStart').addEventListener('click', function(){
+  setCostBusy('プローブを起動中…');
+  ensureProbe(function(err){
+    setCostBusy(null);
+    if(err){ costStatus('プローブを起動できませんでした。','bad'); return; }
+    costStatus('プローブ準備完了。計測ボタンが使えます。','ok');
+  });
+});
+$('btnCostPipe').addEventListener('click', function(){ withProbe('1. 生産パイプラインを計測中…（×1000）', runCostPipe); });
+$('btnCostLayers').addEventListener('click', function(){ withProbe('1b. レイヤー内訳を計測中…（各 ×5000）', runCostLayers); });
+$('btnCostRender').addEventListener('click', function(){ withProbe('2. UI更新を計測中…（×20）', runCostRender); });
+$('btnCostRenderBreak').addEventListener('click', function(){ withProbe('2b. UI更新の内訳を計測中…（各 ×20）', runCostRenderBreak); });
+$('btnCostBn').addEventListener('click', function(){ withProbe('3. BigNumber を計測中…（生産ベンチ連動 ×1000）', runCostBn); });
+$('btnCostSave').addEventListener('click', function(){ withProbe('4. セーブ（stringify単体）を計測中…', runCostSave); });
+$('btnCostSaveFull').addEventListener('click', function(){ withProbe('4b. セーブ全体（全工程）を計測中…', runCostSaveFull); });
+$('btnCostOffline').addEventListener('click', function(){ withProbe('5. オフライン72時間のドライランを実行中…（実状態は変更されません）', runCostOffline); });
+$('btnCostTap').addEventListener('click', function(){
+  setCostBusy('6. 連打シミュレーション実行中…（秒30回×10秒・プローブ上のクローンへ実タップ経路を流しています）');
+  ensureProbe(function(err, api){
+    if(err){ setCostBusy(null); costStatus('プローブを起動できなかったため計測できませんでした。','bad'); return; }
+    if(!api.benchTapBurst){ setCostBusy(null); costSetRow('tapAvg','6. 連打: 1タップ処理','未対応','本体プローブが v3.4.3 未満です'); costStatus('計測できませんでした（未対応のプローブ）。','bad'); return; }
+    var rawBefore=readKey(SAVE_KEY);
+    Promise.resolve(api.benchTapBurst({ rate:30, seconds:10 })).then(function(r){
+      try{
+        var rawAfter=readKey(SAVE_KEY);
+        if(r && !r.error && rawBefore!==rawAfter){ r.storedSaveUnchanged=false; }
+        runCostTapResult(api, r);
+        costStatus('計測完了（'+jst(Date.now())+'）','ok');
+      }catch(e){ costStatus('計測中にエラー: '+String((e&&e.message)||e),'bad'); }
+      setCostBusy(null);
+    }, function(e){
+      costStatus('計測中にエラー: '+String((e&&e.message)||e),'bad');
+      setCostBusy(null);
+    });
+  });
+});
+$('btnCostSample').addEventListener('click', function(){
+  setCostBusy('3b. BigNumber 実サンプル計測中…（5秒間、プローブ内の通常 tick で数えます）');
+  ensureProbe(function(err, api){
+    if(err){ setCostBusy(null); costStatus('プローブを起動できませんでした。','bad'); return; }
+    try{ api.sampleBegin(); }catch(e){ setCostBusy(null); costStatus('計測中にエラー: '+String((e&&e.message)||e),'bad'); return; }
+    setTimeout(function(){
+      try{
+        var r=api.sampleRead();
+        renderCostMeta(api.summary());
+        costSetRow('sampleGen','3b. BigNumber: 生成回数（5秒実サンプル）',fmtN(r.bnGen)+' 回','プローブの通常プレイ相当（tick 250ms＋毎秒描画）5秒間 ／ 約 '+fmtN(Math.round(r.bnGen/5))+' 回/秒');
+        costSetRow('sampleOps','3b. BigNumber: 演算呼び出し回数（5秒実サンプル）',fmtN(r.bnOps)+' 回','同上 ／ 約 '+fmtN(Math.round(r.bnOps/5))+' 回/秒');
+        costStatus('計測完了（'+jst(Date.now())+'）','ok');
+      }catch(e){ costStatus('計測中にエラー: '+String((e&&e.message)||e),'bad'); }
+      setCostBusy(null);
+    }, 5000);
+  });
+});
+$('btnCostAll').addEventListener('click', function(){
+  withProbe('まとめて計測中…（1・1b・2・2b・3・4・4b・5 を順に実行／連打6は10秒かかるため除く）', function(api){
+    runCostPipe(api); runCostLayers(api); runCostRender(api); runCostRenderBreak(api); runCostBn(api); runCostSave(api); runCostSaveFull(api); runCostOffline(api);
+  });
+});
+(function initCostFlag(){
+  var chk=$('costFlag'); if(!chk) return;
+  var on=false;
+  try{ on=localStorage.getItem(COST_FLAG_KEY)==='on'; }catch(e){}
+  chk.checked=on;
+  chk.addEventListener('change', function(){
+    try{ localStorage.setItem(COST_FLAG_KEY, chk.checked?'on':'off'); }catch(e){}
+    if(probeAPI){ try{ probeAPI.setMeasure(chk.checked); }catch(e){} }
+    costStatus('BigNumber計測フラグを '+(chk.checked?'ON':'OFF')+' にしました（本体の開いているタブにも storage 経由で伝わります）。フラグOFF時の本体側コストは、呼び出しごとの真偽チェック1回だけです。','dim');
+  });
+})();
+renderCostTable();
+
+/* ---------- 起動 ---------- */
+$('mOrigin').textContent=location.origin||'(opaque)';
+loadSave(); renderAll(); loadDefs();
+})();
+</script>
+</body>
+</html>
