@@ -836,8 +836,7 @@
   var tzCenterBtn = $('tzCenter'); if(tzCenterBtn) tzCenterBtn.addEventListener('click', function(){ centerTreeOn(1200, 1200); });
   document.addEventListener('keydown', function(e){
     if(e.key !== 'Escape') return;
-    var cm = $('chainModal');
-    if(cm && cm.classList.contains('open')){ pendingChainBuy = null; cm.classList.remove('open'); return; }
+    if(modalIsOpen('chainModal')){ pendingChainBuy = null; closeModal('chainModal'); return; }
     closeTree();
   });
   function buyNode(n){

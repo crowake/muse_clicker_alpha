@@ -374,11 +374,10 @@
     });
     $('plantModalEmpty').hidden = anyStock;
     list.style.display = anyStock ? '' : 'none';
-    $('plantModal').classList.add('open');
+    openModal('plantModal');
   }
   function closePlantModal(){
-    var m = $('plantModal');
-    if(m) m.classList.remove('open');
+    closeModal('plantModal');
   }
   var plantModalEl = $('plantModal');
   if(plantModalEl){

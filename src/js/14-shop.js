@@ -424,6 +424,35 @@
     if(renderStdLast[key] && now - renderStdLast[key] < RENDER_STD_MS) return false;
     renderStdLast[key] = now; return true;
   }
+  /* ---- Modal conventions (beta.49) ----------------------------
+     Every .modal-wrap is opened and closed ONLY through
+     openModal / closeModal below (modalIsOpen for reads), and
+     every modal belongs to one of three types. A new modal
+     picks its type first and follows that type's manners:
+       - confirm (ascModal / chainModal / resetModal): buttons
+         only. Any pending action is dropped on cancel. Chain
+         alone also answers Escape, in the tree screen's key
+         handler, because its gate lives on that screen.
+       - pick (plantModal): choosing an entry applies it at
+         once and closes; the close button and a tap on the
+         dimmed wrap just close. There is no draft to discard.
+       - staging (birdModal): edits live in a draft and touch
+         the real jobs only when 決定 applies them. Every other
+         way out — キャンセル, a backdrop tap, switching to
+         another bird — discards the draft with the same toast.
+     Display-only modals (offlineModal / storyModal /
+     helpPopup) close by an explicit button like the confirm
+     type, with their own extras kept local: offline focuses
+     its close button on open and clears the stored report as
+     it closes, story runs its continuation callback after
+     closing, help also answers Escape.
+     Backdrop taps and Escape are deliberately NOT uniform:
+     only the pick and staging types dismiss on a backdrop
+     tap. Extending either manner to the confirm / display
+     modals is a behaviour change, not a convention fix. */
+  function openModal(id){ var m = $(id); if(m) m.classList.add('open'); }
+  function closeModal(id){ var m = $(id); if(m) m.classList.remove('open'); }
+  function modalIsOpen(id){ var m = $(id); return !!m && m.classList.contains('open'); }
   /* ---- 「強化後」の最終値（通常強化の各行） --------------------
      Each regular-upgrade row shows the FINAL value its channel
      reaches after the purchase the button will actually make

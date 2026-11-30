@@ -190,11 +190,10 @@
     body.innerHTML = named(body.innerHTML);
     var modalEl = popup.querySelector('.modal');
     if(modalEl) modalEl.scrollTop = 0;
-    popup.classList.add('open');
+    openModal('helpPopup');
   }
   function closeHelpPopup(){
-    var popup = $('helpPopup');
-    if(popup) popup.classList.remove('open');
+    closeModal('helpPopup');
   }
   /* Rows whose explanation already lives in a help section open
      that section's popup when tapped anywhere except their action

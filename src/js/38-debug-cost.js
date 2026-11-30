@@ -314,8 +314,7 @@
               }
             }catch(e8){}
             state = origState; activeBuffs = origBuffs; critCharge = origCrit;
-            var modal = $('offlineModal');
-            if(modal) modal.classList.remove('open');
+            closeModal('offlineModal');
             try{ refresh(); }catch(e9){}
             var r = costAvgMax(times);
             var over = 0, overMax = 0;
@@ -415,8 +414,7 @@
     }
     state = origState; activeBuffs = origBuffs; critCharge = origCrit;
     COST_DRYRUN = false;
-    var modal = $('offlineModal');
-    if(modal) modal.classList.remove('open');
+    closeModal('offlineModal');
     try{ refresh(); }catch(e2){}
     result.stateRestored = (state === origState);
     result.storedSaveUnchanged = (costStoredRaw() === storedBefore);

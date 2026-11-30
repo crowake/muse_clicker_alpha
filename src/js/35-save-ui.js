@@ -89,10 +89,10 @@
     reader.readAsText(f);
   });
   $('manualSaveBtn').addEventListener('click', function(){ saveGame(false); });
-  $('hardResetBtn').addEventListener('click', function(){ $('resetModal').classList.add('open'); });
-  $('resetCancel').addEventListener('click', function(){ $('resetModal').classList.remove('open'); });
+  $('hardResetBtn').addEventListener('click', function(){ openModal('resetModal'); });
+  $('resetCancel').addEventListener('click', function(){ closeModal('resetModal'); });
   $('resetConfirm').addEventListener('click', function(){
-    $('resetModal').classList.remove('open');
+    closeModal('resetModal');
     var keepSettings = state.settings;
     state = defaultState();
     state.settings = keepSettings;

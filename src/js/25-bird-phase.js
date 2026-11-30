@@ -756,22 +756,19 @@
     birdModalIdx = idx;
     birdDraft = null;
     renderBirdModal();
-    var m = $('birdModal');
-    if(m) m.classList.add('open');
+    openModal('birdModal');
   }
   function closeBirdModal(){
     var discarded = !!birdDraftChanges();
     birdDraft = null;
-    var m = $('birdModal');
-    if(m) m.classList.remove('open');
+    closeModal('birdModal');
     birdModalIdx = -1;
     if(discarded) toast('変更は破棄されたわ');
   }
   function decideBirdModal(){
     var applied = applyBirdDraft();
     birdDraft = null;
-    var m = $('birdModal');
-    if(m) m.classList.remove('open');
+    closeModal('birdModal');
     birdModalIdx = -1;
     if(applied) toast('変更を適用したわ');
   }

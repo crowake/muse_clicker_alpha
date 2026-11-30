@@ -174,12 +174,12 @@
     pendingChainBuy = run;
     var txt = '前提のノードも含めて、<b>' + name + '</b> まで <b>' + plan.chain.length + ' ノード</b>をまとめて解放するわ。<br>合計で <b>' + currencyLabel + ' ' + fmt(plan.total) + ' 個</b>を使うの。';
     $('chainConfirmText').innerHTML = txt;
-    $('chainModal').classList.add('open');
+    openModal('chainModal');
   }
-  $('chainCancel').addEventListener('click', function(){ pendingChainBuy = null; $('chainModal').classList.remove('open'); });
+  $('chainCancel').addEventListener('click', function(){ pendingChainBuy = null; closeModal('chainModal'); });
   $('chainConfirm').addEventListener('click', function(){
     var f = pendingChainBuy; pendingChainBuy = null;
-    $('chainModal').classList.remove('open');
+    closeModal('chainModal');
     if(f) f();
   });
   function buyTreeChain(byId, ownedMap, target, opts){

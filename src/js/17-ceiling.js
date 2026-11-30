@@ -195,10 +195,10 @@
     $('storyTitle').textContent = named(title);
     $('storyText').innerHTML = named(html);
     storyCb = cb || null;
-    $('storyModal').classList.add('open');
+    openModal('storyModal');
   }
   $('storyClose').addEventListener('click', function(){
-    $('storyModal').classList.remove('open');
+    closeModal('storyModal');
     var cb = storyCb; storyCb = null;
     if(cb) cb();
   });
@@ -297,8 +297,8 @@
     var bdM = coreBreakdown(capAscensionNow());
     var mysTxt = mysPendC > 0 ? '<br>カンスト超えの実りとして <b>原初の核 +' + fmt(mysPendC) + '</b> も得られるわ。' : '';
     $('ascConfirmText').innerHTML = 'しずく・花・通常強化・一度きりの恵みを還すわ。' + coreForecastHTML(bdM) + mysTxt + '<br>実績とツリーは残るから、安心してちょうだい。';
-    $('ascModal').classList.add('open');
+    openModal('ascModal');
   });
-  $('ascCancel').addEventListener('click', function(){ $('ascModal').classList.remove('open'); });
-  $('ascConfirm').addEventListener('click', function(){ $('ascModal').classList.remove('open'); doAscend(); });
+  $('ascCancel').addEventListener('click', function(){ closeModal('ascModal'); });
+  $('ascConfirm').addEventListener('click', function(){ closeModal('ascModal'); doAscend(); });
 

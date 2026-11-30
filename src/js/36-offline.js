@@ -109,7 +109,7 @@
   function showOfflineReport(){
     if(!state.offlineReport) return;
     renderOfflineReport(state.offlineReport);
-    $('offlineModal').classList.add('open');
+    openModal('offlineModal');
     var btn = $('offlineClose');
     if(btn && document.activeElement !== btn) btn.focus();
   }
@@ -385,7 +385,7 @@
   }
   $('offlineClose').addEventListener('click', function(){
     state.offlineReport = null;
-    $('offlineModal').classList.remove('open');
+    closeModal('offlineModal');
     saveGame(true);
   });
 
