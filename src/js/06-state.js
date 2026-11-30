@@ -265,7 +265,11 @@
     if(src.collapsed && typeof src.collapsed === 'object'){
       for(var ck in src.collapsed){ if(typeof ck === 'string' && ck && src.collapsed[ck]) v2.collapsed[ck] = true; }
     }
-    ['eventPower','milestonesHit','parallelBonus','cycleTurns'].forEach(function(k){ var v = Math.floor(Number(src[k]) || 0); if(v > 0) v2[k] = v; });
+    /* beta.52 (audit B1): the isFinite guard matters here too —
+       Math.floor(Infinity) is Infinity and would pass the v > 0
+       check, so a tampered 1e999 in JSON (which parses to
+       Infinity) must fall to the default 0 like any broken value. */
+    ['eventPower','milestonesHit','parallelBonus','cycleTurns'].forEach(function(k){ var v = Math.floor(Number(src[k]) || 0); if(isFinite(v) && v > 0) v2[k] = v; });
     if(src.quests && typeof src.quests === 'object'){
       var rawQ = [], pctQ = [];
       for(var qid in src.quests){
@@ -277,7 +281,15 @@
            the design names (env1 etc.), so migrate those keys and
            keep their completion counts. */
         var qid2 = qid.indexOf('rq_') === 0 ? qid.slice(3) : qid;
-        var entry = { st: st, prog: Math.max(0, Number(qs.prog) || 0), w: 1, on: (typeof qs.on === 'boolean') ? qs.on : (st === 'prog'), count: Math.max(0, Math.floor(Number(qs.count) || 0)), cd: 0, autoTried: (qs.autoTried === true) };
+        /* beta.52 (audit B1): prog / count take the same finite
+           guard as every other numeric field here — Number(x) || 0
+           lets Infinity through (JSON 1e999 parses to Infinity),
+           and an infinite prog made the dynamic roots1 requirement
+           resolve to Infinity, bricking that quest for the save. A
+           non-finite or negative value falls to 0. */
+        var progN = Number(qs.prog); if(!isFinite(progN) || progN < 0) progN = 0;
+        var countN = Math.floor(Number(qs.count) || 0); if(!isFinite(countN) || countN < 0) countN = 0;
+        var entry = { st: st, prog: progN, w: 1, on: (typeof qs.on === 'boolean') ? qs.on : (st === 'prog'), count: countN, cd: 0, autoTried: (qs.autoTried === true) };
         /* legacy repeat-cooldown value: beta.11 removed the
            cooldown, so any value stored by an older save is
            dropped here (entry.cd stays 0) and can never hold a
@@ -520,6 +532,14 @@
     var pg = Number(src.prog); if(isFinite(pg) && pg > 0) d.prog = pg;
     ['points','slotsBonus','totalFound','totalDug'].forEach(function(k){ var v = Math.floor(Number(src[k]) || 0); if(v > 0) d[k] = v; });
     if(Array.isArray(src.items)){
+      /* beta.52 (audit B2): uids must stay unique — digItemByUid
+         resolves first-wins, so a duplicated uid left the later
+         item unreachable (un-equippable, and un-dismantlable
+         while the first copy reads as equipped). First copy
+         wins and later duplicates are dropped here, which keeps
+         every equipped reference pointing at the same item it
+         pointed at before. */
+      var seenUid = {};
       src.items.forEach(function(it){
         if(!it || typeof it !== 'object') return;
         var mat = (it.mat === 'amber' || it.mat === 'fossil') ? it.mat : null;
@@ -539,6 +559,12 @@
         }
         while(props.length < need) props.push(digRollProp(mat, cat));
         var uid = (typeof it.uid === 'string' && it.uid) ? it.uid : digNewUid();
+        if(seenUid[uid]){
+          if(typeof it.uid === 'string' && it.uid) return;
+          uid = digNewUid();
+          if(seenUid[uid]) return;
+        }
+        seenUid[uid] = true;
         d.items.push({ uid: uid, mat: mat, cat: cat, level: level, rarity: rarity, props: props });
       });
     }

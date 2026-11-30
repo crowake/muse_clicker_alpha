@@ -442,9 +442,24 @@
     h += '<p class="note" style="margin-bottom:8px;">根が土を調べはじめた。調査が満ちるたび、種や、装備になる化石・琥珀を掘り出すわ。</p>';
     h += '<p class="note" style="margin-bottom:8px;">根が土の中を静かに調べているわ。深い層ほど、高いレベルの装備が眠っているの。詳しくはヘルプへ。</p>';
     h += '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">';
-    for(var t = 1; t <= digTierMax(); t++){
+    /* beta.52 (audit B3): display-only cap on the tier-button
+       row. Depth itself is uncapped and the sanitize corruption
+       guard allows up to 100000, but rendering one button per
+       tier would mean up to 100k DOM nodes for a tampered save.
+       Real play gains +1 depth per roots1 completion priced from
+       1.35e9 work, so 1000 buttons sit far beyond any plausible
+       depth; the saved depth, the selected tier and all digging
+       logic are untouched — only the button row stops there,
+       with the currently selected tier's button still shown
+       (appended after the row) if it lies past the cap. */
+    var tierBtnMax = Math.min(digTierMax(), 1000);
+    for(var t = 1; t <= tierBtnMax; t++){
       var band = digBandFor(t);
       h += '<button type="button" data-digact="tier" data-digtier="' + t + '" style="' + (t === tier ? DIG_BTN_ON : DIG_BTN) + '">深さ' + t + '（調査 ' + digReqFor(t) + 'pt・Lv' + band[0] + '〜' + band[1] + '）</button>';
+    }
+    if(tier > tierBtnMax){
+      var bandNow = digBandFor(tier);
+      h += '<button type="button" data-digact="tier" data-digtier="' + tier + '" style="' + DIG_BTN_ON + '">深さ' + tier + '（調査 ' + digReqFor(tier) + 'pt・Lv' + bandNow[0] + '〜' + bandNow[1] + '）</button>';
     }
     h += '</div>';
     var pct = Math.max(0, Math.min(100, (d.prog || 0) / req * 100));
