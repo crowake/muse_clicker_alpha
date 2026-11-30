@@ -212,13 +212,36 @@
     var plants = totalPlants(now);
     if(plants > 0){
       var parts = [];
+      var prodTotal = 0;
       SEED_TYPES.forEach(function(def){
         var c = seedCountOf(def.id, now);
-        if(c > 0) parts.push(def.short + ' ×' + c + '（' + def.target + ' ×' + seedMult(def.id).toFixed(2) + '）');
+        var sc = spSeedCountOf(def.id, now);
+        prodTotal += c + sc;
+        if(def.id === 'all'){
+          /* 全増加は通常株と特化株で効き先が違う：通常株は全生産の
+             倍率（seedMult)、特化株は倍率ではなく生産指数 Δe の
+             源泉（spDeltaEPlants)。内訳もその2枠に分けて出す。 */
+          if(c > 0) parts.push(def.short + ' ×' + c + '（' + def.target + ' ×' + seedMult(def.id).toFixed(2) + '）');
+          if(sc > 0) parts.push(def.short + '・特化 ×' + sc + '（生産指数 Δe +' + spDeltaEPlants().toFixed(4) + '）');
+          return;
+        }
+        if(c <= 0 && sc <= 0) return;
+        /* 特化株は seedMult の特化項として同じ倍率に合流するので、
+           株数だけを「・特化 ×M」として分けて併記する（beta.46:
+           以前は通常株しか数えず、特化株だけの種類が内訳から
+           落ちていた）。 */
+        var cnt = def.short;
+        if(c > 0) cnt += ' ×' + c;
+        if(sc > 0) cnt += '・特化 ×' + sc;
+        parts.push(cnt + '（' + def.target + ' ×' + seedMult(def.id).toFixed(2) + '）');
       });
-      /* the composition lists PRODUCTION-phase株 only (maturing株
-         produce nothing yet); the total still counts every living株 */
-      if(parts.length) chips.push('生産中の株 ' + totalPlants(now) + '：' + parts.join('・'));
+      /* beta.46: the total counts the SAME population as the
+         breakdown — production-phase株 (garden base + specialized)
+         plus the birds' living groves — so the「生産中の株」
+         heading and the per-type counts always add up. totalPlants
+         itself still counts every living株 for its other callers
+         (bird capacity, vine weight) and is untouched. */
+      if(parts.length) chips.push('生産中の株 ' + prodTotal + '：' + parts.join('・'));
     }
     bar.innerHTML = '';
     chips.forEach(function(c){
