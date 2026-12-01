@@ -516,14 +516,23 @@
      Matching is OR within a category and AND across categories,
      except the property category, which is a stacking AND: the
      item must hold at least the requested COUNT of each
-     requested property type (multiset inclusion). Polarity is
+     requested property type (multiset inclusion). beta.62: the
+     property category's join is selectable per filter system —
+     propsMode 'and' (the default; the multiset inclusion above)
+     or 'or' (any ONE requested property type held at its
+     requested count is enough). The mode rides the shared
+     shape, so it is stored with the auto-dismantle rule and
+     session-only with the other two systems, and a filter that
+     carries no mode (every save written before beta.62)
+     sanitises to 'and' — the pre-beta.62 behaviour, exactly.
+     Polarity is
      positive in every system — what you select is what is
      picked. sanitizeDigFilter is the load-side half of the
      numeric-input robustness rule: anything uninterpretable is
      dropped, every number is finite and range-clamped, so no
      NaN / Infinity can ever ride into logic or a save through
      a filter. */
-  function defaultDigFilter(){ return { rarityOn:false, rarities:[], levelOn:false, levelDir:'le', levelVal:10, catsOn:false, cats:[], propsOn:false, props:{} }; }
+  function defaultDigFilter(){ return { rarityOn:false, rarities:[], levelOn:false, levelDir:'le', levelVal:10, catsOn:false, cats:[], propsOn:false, props:{}, propsMode:'and' }; }
   function sanitizeDigFilter(src){
     var f = defaultDigFilter();
     if(!src || typeof src !== 'object') return f;
@@ -553,6 +562,9 @@
         if(isFinite(n) && n >= 1) f.props[p] = Math.min(5, n);
       });
     }
+    /* beta.62: anything but the literal 'or' reads as 'and',
+       so mode-less legacy filters keep the old join exactly */
+    f.propsMode = (src.propsMode === 'or') ? 'or' : 'and';
     return f;
   }
   function sanitizeDig(src, host){

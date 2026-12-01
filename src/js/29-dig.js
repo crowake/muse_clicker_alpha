@@ -481,7 +481,20 @@
         any = true;
         var cnt = {};
         (it.props || []).forEach(function(p){ cnt[p] = (cnt[p] || 0) + 1; });
-        for(k in f.props){ if(f.props[k] > 0 && (cnt[k] || 0) < f.props[k]) return false; }
+        /* beta.62: the join inside the property category is
+           selectable. 'and' (default, and the only reading of
+           a mode-less filter) is the stacking multiset
+           inclusion; 'or' asks for any ONE requested type held
+           at its requested count. With nothing requested the
+           category stays inactive in both modes (the need
+           check above). */
+        if(f.propsMode === 'or'){
+          var hit = false;
+          for(k in f.props){ if(f.props[k] > 0 && (cnt[k] || 0) >= f.props[k]){ hit = true; break; } }
+          if(!hit) return false;
+        } else {
+          for(k in f.props){ if(f.props[k] > 0 && (cnt[k] || 0) < f.props[k]) return false; }
+        }
       }
     }
     return any;
@@ -759,8 +772,14 @@
       });
       h += '</div>';
     });
-    /* properties: the stacking AND — a per-type count */
+    /* properties: a per-type count, joined by AND (every
+       requested type at its count — the stacking inclusion) or
+       by OR (any one requested type at its count); beta.62 */
     h += digFilterSectionHead('props', '効果（積んだ数だけ含む物）', f.propsOn);
+    h += '<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:4px;font-size:13px;">'
+      + '<span style="color:var(--ink-soft);">複数指定したとき：</span>'
+      + '<label><input type="radio" name="digFPropsMode" data-fpmode="and"' + (f.propsMode === 'or' ? '' : ' checked') + '> すべて含む（AND）</label>'
+      + '<label><input type="radio" name="digFPropsMode" data-fpmode="or"' + (f.propsMode === 'or' ? ' checked' : '') + '> どれか1種でよい（OR）</label></div>';
     h += '<div style="margin-top:4px;">';
     DIG_PROP_IDS.forEach(function(p){
       var n = f.props[p] || 0;
@@ -1159,6 +1178,8 @@
           f.rarities = Array.prototype.map.call(fbody.querySelectorAll('input[data-frar]:checked'), function(x){ return Number(x.getAttribute('data-frar')); });
         }else if(t.hasAttribute && t.hasAttribute('data-fcat')){
           f.cats = Array.prototype.map.call(fbody.querySelectorAll('input[data-fcat]:checked'), function(x){ return x.getAttribute('data-fcat'); });
+        }else if(t.hasAttribute && t.hasAttribute('data-fpmode')){
+          f.propsMode = (t.getAttribute('data-fpmode') === 'or') ? 'or' : 'and';
         }else if(t.id === 'digFLevelDir'){
           f.levelDir = (t.value === 'ge') ? 'ge' : 'le';
         }
