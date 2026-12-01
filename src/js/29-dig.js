@@ -391,7 +391,32 @@
     digSig = '';
     return y;
   }
-  function digRerollCost(it, lockedCount){ return Math.ceil(10 * (lockedCount + 1) * (1 + 0.1 * it.level) * (it.rarity + 1)); }
+  /* beta.67: the reroll cost is anchored to the item's OWN
+     effective dismantle value — digDismantleYield is the single
+     dismantle-side computation and every dismantle path (manual,
+     bulk, auto) credits exactly that, so the base below is by
+     construction what this item would yield if dismantled right
+     now. If a dismantle-gain multiplier is ever folded into the
+     yield, the cost follows it automatically; the cost formula
+     must never re-derive the yield on its own. The lock factor
+     is the table (locks+1)!/2 — 0.5 / 1 / 3 / 12 / 60 for 0..4
+     locks — times a flat 1.5, so the effective multipliers are
+     x0.75 / x1.5 / x4.5 / x18 / x90: locking is cheap for the
+     first slot and jumps factorially after that (decided
+     2026-12-01, replacing the old linear 10 x (locks+1) x
+     (1 + 0.1Lv) x (rarity+1), under which a 4-lock reroll cost
+     only ~2.5x the item's own dismantle value). Locks can never
+     exceed 4: at least one property must stay unlocked
+     (digReroll refuses a full lock), and no item carries more
+     than 5 properties, so the table covers every real case;
+     the index is clamped regardless. */
+  var DIG_REROLL_LOCK_MULT = [0.5, 1, 3, 12, 60];
+  function digRerollCost(it, lockedCount){
+    var k = Math.floor(Number(lockedCount) || 0);
+    if(k < 0) k = 0;
+    if(k > DIG_REROLL_LOCK_MULT.length - 1) k = DIG_REROLL_LOCK_MULT.length - 1;
+    return Math.ceil(digDismantleYield(it) * DIG_REROLL_LOCK_MULT[k] * 1.5);
+  }
   function digReroll(uid, lockedIdx){
     var d = dig();
     var it = digItemByUid(uid);
