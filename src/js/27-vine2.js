@@ -837,17 +837,72 @@
     if(next < 1) next = 1;
     s.w = next;
   }
+  /* beta.59 (skill-offer rules, user decision 2026-12-01): the
+     milestone offers are no longer the first three unowned
+     skills in list order. The pool and the two fixed slots:
+       - sk_star appears ONLY at the final milestone, offered
+         alone, and is excluded from every earlier offer and
+         from the oq6 bonus choice — it is always the last
+         skill taken.
+       - sk_bloom is offered alone at the 6th milestone
+         (4,500 m). Before that milestone it is in no pool;
+         once the 6th milestone has passed it joins the normal
+         pool, so a save that never took it (possible under
+         the old rules) can still pick it up later — no skill
+         can be missed for good.
+       - every other offer (milestones and the bonus choice
+         alike) draws up to three at random from the pool of
+         unowned skills minus the two fixed slots above.
+       - a fixed slot whose skill is already owned (possible
+         on saves from the old rules) falls back to the normal
+         random draw for that milestone.
+       - a milestone whose pool is empty pays growth +500 m
+         and is consumed — the same precedent as the bonus
+         choice below — instead of ever offering sk_star
+         early.
+     The draw happens once, when the milestone is reached;
+     the result is stored in pendingSkill / bonusSkill and
+     never re-drawn. Ownership stays a set of skill ids, so
+     existing saves keep every skill and effect they had. */
+  function vine2SkillPool(){
+    var v2 = vine2();
+    var hit = v2.milestonesHit || 0;
+    var pool = [];
+    for(var i = 0; i < VINE_SKILLS.length; i++){
+      var id = VINE_SKILLS[i].id;
+      if(v2.skills && v2.skills[id]) continue;
+      if(id === 'sk_star') continue;
+      if(id === 'sk_bloom' && hit < 6) continue;
+      pool.push(id);
+    }
+    return pool;
+  }
+  function vine2DrawSkillChoices(){
+    var pool = vine2SkillPool();
+    for(var i = pool.length - 1; i > 0; i--){
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = pool[i]; pool[i] = pool[j]; pool[j] = t;
+    }
+    return pool.slice(0, 3);
+  }
+  function vine2MilestoneChoices(hit){
+    var v2 = vine2();
+    var owned = v2.skills || {};
+    if(hit === VINE2_MILESTONES.length - 1 && !owned.sk_star) return ['sk_star'];
+    if(hit === 5 && !owned.sk_bloom) return ['sk_bloom'];
+    return vine2DrawSkillChoices();
+  }
   function vine2CheckMilestones(){
     var v2 = vine2();
     if(v2.pendingSkill) return;
-    var hit = v2.milestonesHit || 0;
-    if(hit >= VINE2_MILESTONES.length) return;
-    if((v2.growth || 0) < VINE2_MILESTONES[hit]) return;
-    var choices = [];
-    for(var i = 0; i < VINE_SKILLS.length && choices.length < 3; i++){
-      if(!v2.skills || !v2.skills[VINE_SKILLS[i].id]) choices.push(VINE_SKILLS[i].id);
+    while((v2.milestonesHit || 0) < VINE2_MILESTONES.length){
+      var hit = v2.milestonesHit || 0;
+      if((v2.growth || 0) < VINE2_MILESTONES[hit]) return;
+      var choices = vine2MilestoneChoices(hit);
+      if(choices.length){ v2.pendingSkill = choices; return; }
+      v2.growth = (v2.growth || 0) + 500;
+      v2.milestonesHit = hit + 1;
     }
-    if(choices.length) v2.pendingSkill = choices;
   }
   function vine2ChooseSkill(id){
     var v2 = vine2();
@@ -869,13 +924,14 @@
   /* oq6's reward: offer one skill choice right away. The choice
      rides the same UI as milestone choices but lives in
      bonusSkill, so it never consumes a milestone slot. When no
-     unowned skill remains, it pays growth instead. */
+     unowned skill remains, it pays growth instead.
+     beta.59: the bonus choice draws from the same pool under
+     the same rules as the milestone offers (see the beta.59
+     note above), so sk_star can never slip in early here
+     either, and sk_bloom joins only after the 6th milestone. */
   function vine2GrantSkillChoice(){
     var v2 = vine2();
-    var choices = [];
-    for(var i = 0; i < VINE_SKILLS.length && choices.length < 3; i++){
-      if(!v2.skills || !v2.skills[VINE_SKILLS[i].id]) choices.push(VINE_SKILLS[i].id);
-    }
+    var choices = vine2DrawSkillChoices();
     if(!choices.length){ v2.growth = (v2.growth || 0) + 500; return 'growth'; }
     v2.bonusSkill = choices;
     return 'choice';
