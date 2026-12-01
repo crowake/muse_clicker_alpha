@@ -86,7 +86,7 @@
        forced ascension has actually happened. */
     if(capRevealed()){
       rows.splice(16, 0,
-        ['カンスト回数（旧き天井到達）', fmt(state.stats.caps || 0) + ' 回'],
+        ['天井到達回数', fmt(state.stats.caps || 0) + ' 回'],
         ['原初回帰', state.limitBroken ? '達成——天井を超えて生産できる' : '未達'],
         [state.limitBroken ? '原初の核（累計獲得）' : '謎の通貨（累計獲得）', fmt(state.stats.mysteryTotal || 0) + ' 個（所持 ' + fmt(state.mystery || 0) + ' 個）']);
     }
@@ -190,8 +190,8 @@
     if(ceilRev && !body.getAttribute('data-filled')){
       body.setAttribute('data-filled', '1');
       body.innerHTML = named(
-        '<div class="help-word"><button type="button" class="help-word-head" aria-expanded="false">臨界と強制自然転輪</button><div class="help-word-body"><p class="note">生産が <b>e250</b> を超えると臨界が始まって、森は止まらなくなるわ。生産が<b>旧き天井（約1.8e308）</b>に届いた周回は、無秩序の自然に呑まれて<b>強制自然転輪</b>になるの。核は通常の計算で得られるし、カンストのたびに謎の通貨も手に入るわ。</p></div></div>' +
-        '<div class="help-word"><button type="button" class="help-word-head" aria-expanded="false">原初回帰（限界突破）</button><div class="help-word-body"><p class="note">謎の追加ツリーの最初の枝を開けた状態でカンストすると<b>原初回帰（限界突破）</b>：謎の通貨の名は「原初の核」と判明し、原初掌握が開かれて、天井を超えてどこまでも生産を伸ばせるようになるわ。第二層は、天井の先の進行と、第一層への還元（核の増加など）を支えるの。</p></div></div>' +
+        '<div class="help-word"><button type="button" class="help-word-head" aria-expanded="false">臨界と強制自然転輪</button><div class="help-word-body"><p class="note">生産が <b>e250</b> を超えると臨界が始まって、森は止まらなくなるわ。生産が<b>旧き天井（約1.8e308）</b>に届いた周回は、無秩序の自然に呑まれて<b>強制自然転輪</b>になるの。核は通常の計算で得られるし、天井に届くたびに謎の通貨も手に入るわ。</p></div></div>' +
+        '<div class="help-word"><button type="button" class="help-word-head" aria-expanded="false">原初回帰（限界突破）</button><div class="help-word-body"><p class="note">謎の追加ツリーの最初の枝を開けた状態で天井に届くと<b>原初回帰（限界突破）</b>：謎の通貨の名は「原初の核」と判明し、原初掌握が開かれて、天井を超えてどこまでも生産を伸ばせるようになるわ。第二層は、天井の先の進行と、第一層への還元（核の増加など）を支えるの。</p></div></div>' +
         '<div class="help-word"><button type="button" class="help-word-head" aria-expanded="false">原初回帰後の原初の核</button><div class="help-word-body"><p class="note"><b>原初回帰後の原初の核</b>：供給は止まらないわ。突破後は強制自然転輪が起きない代わりに、旧き天井を超えた状態で自然転輪を行うと、その周回の実りとして原初の核が得られるの。得られる数は超えた分で増えて、ちょうど天井で 1 個、そこから天井を10桁超えるごとに +1。「混沌の実り」の +1 も、この獲得にそのまま乗るわ。</p></div></div>');
     }
   }

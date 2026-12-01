@@ -154,14 +154,14 @@
     { id:'ceil1', name:'天井の兆し', cost:10, req:[], reveal:function(s){ return (s.stats.maxRunLog || 0) >= 100; }, revealText:'この周回の生産が e100 に届くと姿を見せる',
       desc:'臨界（e250〜）の加速が緩やかになる。呑まれるまでの猶予が伸びる。' },
     { id:'ceil2', name:'呑まれ耐性', cost:25, req:['ceil1'], reveal:function(s){ return (s.stats.maxRunLog || 0) >= 200; }, revealText:'この周回の生産が e200 に届くと姿を見せる',
-      desc:'カンスト時の自然転輪で得る森の核が +25% 増える（天井を超えられるようになった後は、カンスト超えの自然転輪が対象）。' },
+      desc:'天井に届いた時の自然転輪で得る森の核が +25% 増える（天井を超えられるようになった後は、天井超えの自然転輪が対象）。' },
     { id:'ceil3', name:'臨界の実り', cost:40, req:['ceil2'], reveal:function(s){ return (s.stats.maxRunLog || 0) >= 250; }, revealText:'臨界（e250）に届くと姿を見せる',
       desc:'臨界の間、タップの実りが 3 倍になる。荒ぶる森でも指先は実らせる。' },
-    { id:'ceil4', name:'天井の実り', cost:60, req:['ceil2'], reveal:function(s){ return (s.stats.caps || 0) >= 1; }, revealText:'初めてカンストすると姿を見せる',
-      desc:'カンストのたびに得る謎の通貨が +1 増える。天井を超えられるようになった後は、カンスト超えの自然転輪でも発動する。' },
-    { id:'ceil5', name:'天井踏破', cost:100, req:['ceil3','ceil4'], reveal:function(s){ return (s.stats.caps || 0) >= 3; }, revealText:'3回カンストすると姿を見せる',
+    { id:'ceil4', name:'天井の実り', cost:60, req:['ceil2'], reveal:function(s){ return (s.stats.caps || 0) >= 1; }, revealText:'初めて天井に届くと姿を見せる',
+      desc:'天井に届くたびに得る謎の通貨が +1 増える。天井を超えられるようになった後は、天井超えの自然転輪でも発動する。' },
+    { id:'ceil5', name:'天井踏破', cost:100, req:['ceil3','ceil4'], reveal:function(s){ return (s.stats.caps || 0) >= 3; }, revealText:'3回天井に届くと姿を見せる',
       desc:'すべての生産 2 倍。天井に触れ続けた森の力。' },
-    { id:'ceil6', name:'深淵の歩行', cost:150, req:['ceil5'], reveal:function(s){ return (s.stats.caps || 0) >= 5; }, revealText:'5回カンストすると姿を見せる',
+    { id:'ceil6', name:'深淵の歩行', cost:150, req:['ceil5'], reveal:function(s){ return (s.stats.caps || 0) >= 5; }, revealText:'5回天井に届くと姿を見せる',
       desc:'すべての生産が ×10^10 底上げされる。天井の先を歩く力。' }
   ];
   var CEILTREE_BY_ID = {};
@@ -188,7 +188,7 @@
     { id:'m_exp2', name:'指数の実', cost:12, req:['m_exp1'], desc:'生産指数 +0.015。' },
     { id:'m_exp3', name:'指数の核', cost:18, req:['m_exp2'], desc:'生産指数 +0.02（第二層の指数分は合計 +0.043）。原初の核に宿る、指数の芯。' },
     { id:'m_core2', name:'還元の大環', cost:10, req:['m_core1'], desc:'自然転輪で得る森の核が さらに ×2 になる。' },
-    { id:'m_mys', name:'混沌の実り', cost:15, req:['m_prod2'], desc:'カンストのたびに得る原初の核が +1 増える。原初回帰後は、カンスト超えの自然転輪でも発動する。' },
+    { id:'m_mys', name:'混沌の実り', cost:15, req:['m_prod2'], desc:'天井に届くたびに得る原初の核が +1 増える。原初回帰後は、天井超えの自然転輪でも発動する。' },
     { id:'m_event1', name:'兆しの風', cost:8, req:['m_off1'], desc:'ランダムイベントが訪れやすくなり（間隔 ×2/3）、効果の強さ +50%。' },
     { id:'m_prod3', name:'原初の樹冠', cost:20, req:['m_prod2','m_exp2'], desc:'すべての生産 ×10^150。第二層の到達点。' }
   ];

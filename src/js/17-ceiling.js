@@ -156,7 +156,7 @@
       toast('強制自然転輪 <b>森の核 +' + fmt(pend) + '</b>／謎の通貨を獲得', 'ntAscend');
     }else{
       sayPriority('自然転輪……森が光に還っていくわ。でも大丈夫、核と年輪は残ってる。ここから、もっと大きな森に育てましょ。');
-      toast('自然転輪完了 <b>森の核 +' + fmt(pend) + '</b>' + (mysGain > 0 ? '／カンスト超えで <b>原初の核 +' + fmt(mysGain) + '</b>' : ''), 'ntAscend');
+      toast('自然転輪完了 <b>森の核 +' + fmt(pend) + '</b>' + (mysGain > 0 ? '／天井超えで <b>原初の核 +' + fmt(mysGain) + '</b>' : ''), 'ntAscend');
     }
     if(isFirstAscension) toast('通常強化の <b>纏め買い</b> が解放されたわ（強化タブ）', 'ntMilestone');
     fanfare();
@@ -405,7 +405,7 @@
     if(!canAscend()) return;
     var mysPendC = pendingMystery();
     var bdM = coreBreakdown(capAscensionNow());
-    var mysTxt = mysPendC > 0 ? '<br>カンスト超えの実りとして <b>原初の核 +' + fmt(mysPendC) + '</b> も得られるわ。' : '';
+    var mysTxt = mysPendC > 0 ? '<br>天井超えの実りとして <b>原初の核 +' + fmt(mysPendC) + '</b> も得られるわ。' : '';
     $('ascConfirmText').innerHTML = 'しずく・花・通常強化・一度きりの恵みを還すわ。' + coreForecastHTML(bdM) + mysTxt + '<br>実績とツリーは残るから、安心してちょうだい。';
     openModal('ascModal');
   });

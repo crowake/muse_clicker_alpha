@@ -27,7 +27,7 @@
     }
     if(!state.limitBroken && bnLog10(state.run.dew) >= 200){
       if(capRevealed()){
-        info += '<br>……それと、森のざわめきが強くなってきてる。生産が <b>e250</b> を超えると臨界が始まって、森は止まらなくなるわ。<b>旧き天井（約1.8e308）</b>に届いた周回は、無秩序の自然に呑まれて強制自然転輪になるの。核は通常の計算で得られるし、カンストのたびに謎の通貨も手に入るわ。';
+        info += '<br>……それと、森のざわめきが強くなってきてる。生産が <b>e250</b> を超えると臨界が始まって、森は止まらなくなるわ。<b>旧き天井（約1.8e308）</b>に届いた周回は、無秩序の自然に呑まれて強制自然転輪になるの。核は通常の計算で得られるし、天井に届くたびに謎の通貨も手に入るわ。';
       }else{
         info += '<br>……それと、森のざわめきが、少しずつ強くなってきてる気がするの。うまく言えないけど……気のせいかもしれないわ。';
       }
@@ -232,7 +232,7 @@
     setTxtIf($('mysteryTitle'), state.limitBroken ? '原初掌握（第二層）' : '謎の追加ツリー');
     setHtmlIf($('mysteryNote'), state.limitBroken
       ? '謎の通貨の名は <b>原初の核</b>。無秩序の自然を御す力そのものよ。これは原初回帰の層——森の核とは別の通貨系で、天井の先の進行と、第一層への還元を支えるわ。所持：<b>原初の核 ' + fmt(state.mystery || 0) + ' 個</b>'
-      : 'カンストのたびに手に入る、正体不明の通貨 <b>？？？（所持 ' + fmt(state.mystery || 0) + ' 個）</b> で開くツリーよ。名前も効果も伏せられたまま。最初の枝は 10 個で開けるけれど……何が起きるかは、私にも分からない。信じて開けるしかないわ。');
+      : '天井に届くたびに手に入る、正体不明の通貨 <b>？？？（所持 ' + fmt(state.mystery || 0) + ' 個）</b> で開くツリーよ。名前も効果も伏せられたまま。最初の枝は 10 個で開けるけれど……何が起きるかは、私にも分からない。信じて開けるしかないわ。');
     var defs = state.limitBroken ? MTREE : MTREE.slice(0, 1).map(function(n){
       return { id:n.id, name:'？？？', cost:n.cost, req:[], desc:'？？？', hideUntilReveal:true };
     });
@@ -241,7 +241,7 @@
       buyListNode(state.mtree, real, function(nn){
         if((state.mystery || 0) < nn.cost) return false;
         state.mystery -= nn.cost;
-        say(state.limitBroken ? '原初掌握「' + nn.name + '」が開いたわ。' : '……開いてしまったわね。何かが、森の奥で目覚めた気がする。でも、まだ何も起きない。……次にカンストした時、何かが分かるのかもしれない。');
+        say(state.limitBroken ? '原初掌握「' + nn.name + '」が開いたわ。' : '……開いてしまったわね。何かが、森の奥で目覚めた気がする。でも、まだ何も起きない。……次に天井に届いた時、何かが分かるのかもしれない。');
         return true;
       }, state.limitBroken ? null : '？？？');
     }, 'mys' + (state.limitBroken ? 'B' : 'H'), 'mys:', {
