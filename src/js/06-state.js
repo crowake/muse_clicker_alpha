@@ -1015,7 +1015,8 @@
      readers are tolerant by design — the booleans are read by
      truthiness (sound / fx) or by === false (offlineEnabled /
      chainConfirm / questNotify: anything but literal false
-     means on) and
+     means on — the beta.65 notification family (the nt* keys
+     below) follows questNotify's exact contract) and
      notation by === 'sci' — so rewriting a stored value could
      change what those readers see; the schema records the
      contract instead of coercing. playerName carries
@@ -1030,6 +1031,33 @@
     { key:'offlineEnabled', def:true,     type:'boolean' },
     { key:'chainConfirm',   def:true,     type:'boolean' },
     { key:'questNotify',    def:true,     type:'boolean' },
+    /* beta.65: per-type toast switches, one per NOTIFY_TYPES
+       entry in 11-notices.js (questNotify above is the family's
+       first member and keeps its key, so a stored false carries
+       into the notification modal unchanged). All default ON —
+       the pre-beta.65 behaviour — and, having no fix, any stored
+       value but literal false reads as ON, so a broken value can
+       never silence a notification the player never turned off. */
+    { key:'ntNews',         def:true,     type:'boolean' },
+    { key:'ntAch',          def:true,     type:'boolean' },
+    { key:'ntTree',         def:true,     type:'boolean' },
+    { key:'ntMilestone',    def:true,     type:'boolean' },
+    { key:'ntFind',         def:true,     type:'boolean' },
+    { key:'ntEvent',        def:true,     type:'boolean' },
+    { key:'ntVineEvent',    def:true,     type:'boolean' },
+    { key:'ntHarvest',      def:true,     type:'boolean' },
+    { key:'ntBootReturn',   def:true,     type:'boolean' },
+    { key:'ntAscend',       def:true,     type:'boolean' },
+    { key:'ntSwarm',        def:true,     type:'boolean' },
+    { key:'ntBirdFallback', def:true,     type:'boolean' },
+    { key:'ntShop',         def:true,     type:'boolean' },
+    { key:'ntTreeBulk',     def:true,     type:'boolean' },
+    { key:'ntBeeOp',        def:true,     type:'boolean' },
+    { key:'ntFruitHarvest', def:true,     type:'boolean' },
+    { key:'ntFruitPlant',   def:true,     type:'boolean' },
+    { key:'ntBirdOp',       def:true,     type:'boolean' },
+    { key:'ntDigOp',        def:true,     type:'boolean' },
+    { key:'ntSkill',        def:true,     type:'boolean' },
     { key:'digView',        def:'grid',   type:'string', values:['grid','list'], fix:'enum' },
     { key:'breedPay',       def:'base',   type:'string', values:['base','sp','mix'], fix:'enum' },
     { key:'toastLines',     def:0,        type:'number', values:[0,1,2,3,4], fix:'choice' },

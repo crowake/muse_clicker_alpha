@@ -152,7 +152,7 @@
       if(ev.alraune) showAlraunePortrait(true);
     }
     if(ev.apply) resultTxt = ev.name + '：' + ev.apply();
-    toast('イベント <b>' + resultTxt + '</b>');
+    toast('イベント <b>' + resultTxt + '</b>', 'ntEvent');
     fanfare();
     var rect = frame.getBoundingClientRect();
     burst(rect.width / 2, rect.height / 2, 18);

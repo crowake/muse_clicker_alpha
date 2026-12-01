@@ -11,8 +11,6 @@
     $('offlineOff').classList.toggle('active', state.settings.offlineEnabled === false);
     $('chainConfirmOn').classList.toggle('active', state.settings.chainConfirm !== false);
     $('chainConfirmOff').classList.toggle('active', state.settings.chainConfirm === false);
-    $('questNotifyOn').classList.toggle('active', state.settings.questNotify !== false);
-    $('questNotifyOff').classList.toggle('active', state.settings.questNotify === false);
     var tl = Number(state.settings.toastLines) || 0;
     $('toastLines0').classList.toggle('active', tl === 0);
     $('toastLines1').classList.toggle('active', tl === 1);
@@ -40,8 +38,52 @@
   $('offlineOff').addEventListener('click', function(){ setSetting('offlineEnabled', false); renderSettings(); saveGame(true); });
   $('chainConfirmOn').addEventListener('click', function(){ setSetting('chainConfirm', true); renderSettings(); saveGame(true); });
   $('chainConfirmOff').addEventListener('click', function(){ setSetting('chainConfirm', false); renderSettings(); saveGame(true); });
-  $('questNotifyOn').addEventListener('click', function(){ setSetting('questNotify', true); renderSettings(); saveGame(true); });
-  $('questNotifyOff').addEventListener('click', function(){ setSetting('questNotify', false); renderSettings(); saveGame(true); });
+  /* beta.65: the per-type notification switches live in their
+     own modal, not in the settings rows (the old questNotify row
+     moved in here as the quest switch — same key, same value).
+     A display-type modal in the beta.49 conventions: toggles
+     apply at once like every other settings control (no draft,
+     nothing to confirm), and it closes by its button, with a
+     backdrop tap and Escape as local extras — the help popup's
+     manners. The list is rendered from NOTIFY_TYPES
+     (11-notices.js) on every open, so the registry is the only
+     place a switch is ever declared. */
+  function renderNotifyList(){
+    var box = $('notifyList');
+    if(!box) return;
+    var h = '', group = null;
+    NOTIFY_TYPES.forEach(function(t){
+      if(t.group !== group){ group = t.group; h += '<div class="nt-group">' + group + '</div>'; }
+      var on = state.settings[t.key] !== false;
+      h += '<div class="setrow"><div><div class="sname">' + t.label + '</div><div class="sdesc">' + t.desc + '</div></div>'
+        + '<div class="seg"><button type="button" data-nt-key="' + t.key + '" data-nt-val="on"' + (on ? ' class="active"' : '') + '>オン</button>'
+        + '<button type="button" data-nt-key="' + t.key + '" data-nt-val="off"' + (!on ? ' class="active"' : '') + '>オフ</button></div></div>';
+    });
+    box.innerHTML = h;
+  }
+  function openNotifyModal(){ renderNotifyList(); openModal('notifyModal'); }
+  function closeNotifyModal(){ closeModal('notifyModal'); }
+  $('notifyOpenBtn').addEventListener('click', openNotifyModal);
+  $('notifyClose').addEventListener('click', closeNotifyModal);
+  $('notifyList').addEventListener('click', function(e){
+    var b = e.target;
+    if(!b || !b.getAttribute) return;
+    var key = b.getAttribute('data-nt-key');
+    if(!key) return;
+    setSetting(key, b.getAttribute('data-nt-val') === 'on');
+    renderNotifyList();
+    saveGame(true);
+  });
+  var notifyModalEl = $('notifyModal');
+  if(notifyModalEl){
+    notifyModalEl.addEventListener('click', function(ev){ if(ev.target === notifyModalEl) closeNotifyModal(); });
+  }
+  document.addEventListener('keydown', function(e){
+    if(e.key === 'Escape' && notifyModalEl && notifyModalEl.classList.contains('open')){
+      e.stopPropagation();
+      closeNotifyModal();
+    }
+  }, true);
   $('toastLines0').addEventListener('click', function(){ setSetting('toastLines', 0); renderSettings(); saveGame(true); });
   $('toastLines1').addEventListener('click', function(){ setSetting('toastLines', 1); renderSettings(); saveGame(true); });
   $('toastLines2').addEventListener('click', function(){ setSetting('toastLines', 2); renderSettings(); saveGame(true); });

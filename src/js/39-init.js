@@ -82,7 +82,7 @@
      tally when one is owed) — say it out loud too, so an emptied
      畝 is never a silent surprise on load */
   if(bootPlantReturn && bootPlantReturn.plants > 0){
-    toast('留守の間に株が実りを終えてた <b>' + bootPlantReturn.plants + ' 株</b>（種 +' + bootPlantReturn.seeds + ' 戻ってきたわ）');
+    toast('留守の間に株が実りを終えてた <b>' + bootPlantReturn.plants + ' 株</b>（種 +' + bootPlantReturn.seeds + ' 戻ってきたわ）', 'ntBootReturn');
   }
   if(loadedSave) say('おかえりなさい。森は' + playerName() + 'の帰りを待ってたわ。');
   /* beta.64 (C/D): a boot that recovered the forest from the

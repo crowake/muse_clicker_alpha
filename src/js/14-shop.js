@@ -167,7 +167,7 @@
        価格チェックより前に置く：ボタンが押せる時点で価格は
        足りているので、弾く理由は常に「根の力」になる。 */
     if(def.primal && !rootTreeComplete()){
-      toast('何かが足りなくて手が届かない。自然の力である根の力を先に制覇するべきかもしれない');
+      toast('何かが足りなくて手が届かない。自然の力である根の力を先に制覇するべきかもしれない', 'ntShop');
       return;
     }
     if(bnCmp(state.dew, onceCost(def)) < 0) return;
@@ -179,7 +179,7 @@
          環境では何も起きない）。 */
       state.stats.primalBought = true;
       say('……受けてしまったわね。何かが、森の奥で静かに目覚めた気がする。');
-      toast('一度きりの恵み <b>原初の恵み</b> を受けたわ');
+      toast('一度きりの恵み <b>原初の恵み</b> を受けたわ', 'ntShop');
       if(typeof __betaPrimalStart !== 'undefined' && __betaPrimalStart) __betaPrimalStart();
       checkAchievements();
       refresh();
@@ -187,7 +187,7 @@
       return;
     }
     say('「' + onceName(def) + '」を受けたわ。この周回、森がぐっと豊かになるはず。');
-    toast('一度きりの恵み <b>' + onceName(def) + '</b> を受けたわ');
+    toast('一度きりの恵み <b>' + onceName(def) + '</b> を受けたわ', 'ntShop');
     checkAchievements();
     refresh();
     /* persist a purchase the moment it happens — an unlock (the bee
@@ -207,7 +207,7 @@
     if(bnCmp(state.dew, msCost(def)) < 0) return;
     applyMsPurchase(def);
     say('節目の恵み「' + def.name + '」を受けたわ。' + UPG_BY_ID[def.upg].name + 'の実りが ' + def.mult + ' 倍になったの。');
-    toast('節目の恵み <b>' + def.name + '</b>（' + UPG_BY_ID[def.upg].name + ' ×' + def.mult + '）を受けたわ');
+    toast('節目の恵み <b>' + def.name + '</b>（' + UPG_BY_ID[def.upg].name + ' ×' + def.mult + '）を受けたわ', 'ntShop');
     checkAchievements();
     refresh();
     saveGame(true);
@@ -273,7 +273,7 @@
     }
     if(!bought) return;
     say('買える恵みを、まとめて受けたわ（' + bought + ' 種）。この周回の森が、一気に豊かになったはず。');
-    toast('恵みを <b>' + bought + ' 種</b> まとめて受けたわ');
+    toast('恵みを <b>' + bought + ' 種</b> まとめて受けたわ', 'ntShop');
     checkAchievements();
     refresh();
     saveGame(true);
@@ -441,7 +441,8 @@
          way out — キャンセル, a backdrop tap, switching to
          another bird — discards the draft with the same toast.
      Display-only modals (offlineModal / storyModal /
-     helpPopup) close by an explicit button like the confirm
+     helpPopup / notifyModal — the last one's toggles apply at
+     once, like every settings control) close by an explicit button like the confirm
      type, with their own extras kept local: offline focuses
      its close button on open and clears the stored report as
      it closes, story runs its continuation callback after

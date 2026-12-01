@@ -82,13 +82,13 @@
     lastGardenSig = null;
     if(p.sp){
       say(def.fruitName + '（特化型）を収穫したわ。特化パッシブに +' + fmtPt(gain) + 'pt。' + def.short + 'の特化パッシブは累計 ' + fmtPt(spPassivePt(p.t)) + 'pt・' + spPassiveEffectText(p.t) + ' よ。');
-      toast(def.fruitName + '（特化型）を収穫 <b>特化パッシブ +' + fmtPt(gain) + 'pt</b>（累計 ' + fmtPt(spPassivePt(p.t)) + 'pt）');
+      toast(def.fruitName + '（特化型）を収穫 <b>特化パッシブ +' + fmtPt(gain) + 'pt</b>（累計 ' + fmtPt(spPassivePt(p.t)) + 'pt）', 'ntFruitHarvest');
     }else if(p.t === 'soil'){
       say(def.fruitName + 'を収穫したわ。' + def.short + 'の収穫パッシブに +' + fmtPt(gain) + 'pt。' + def.short + 'のパッシブは累計 ' + fmtPt(passivePt(p.t)) + 'pt・土壌の実効段数への追加 +' + soilPassiveExtraSteps().toFixed(2) + ' 段・時間側の倍率 ×' + fmtPassiveMult('soil') + ' よ。');
-      toast(def.fruitName + 'を収穫 <b>' + def.short + 'パッシブ +' + fmtPt(gain) + 'pt</b>（累計 ' + fmtPt(passivePt(p.t)) + 'pt）');
+      toast(def.fruitName + 'を収穫 <b>' + def.short + 'パッシブ +' + fmtPt(gain) + 'pt</b>（累計 ' + fmtPt(passivePt(p.t)) + 'pt）', 'ntFruitHarvest');
     }else{
       say(def.fruitName + 'を収穫したわ。' + def.short + 'の収穫パッシブに +' + fmtPt(gain) + 'pt。' + def.short + 'のパッシブは累計 ' + fmtPt(passivePt(p.t)) + 'pt・倍率 ×' + fmtPassiveMult(p.t) + ' よ。');
-      toast(def.fruitName + 'を収穫 <b>' + def.short + 'パッシブ +' + fmtPt(gain) + 'pt</b>（累計 ' + fmtPt(passivePt(p.t)) + 'pt）');
+      toast(def.fruitName + 'を収穫 <b>' + def.short + 'パッシブ +' + fmtPt(gain) + 'pt</b>（累計 ' + fmtPt(passivePt(p.t)) + 'pt）', 'ntFruitHarvest');
     }
     chime();
     renderFruit();
@@ -111,7 +111,7 @@
     state.fruit.clearedAt = 0;
     var def = seedDef(typeId);
     say(def.name + 'を植えたわ。まずは成熟の時間——' + fmtTime(beeTimerDurationMs(maturationMs()) / 1000) + 'ほど静かに育って、それから' + def.target + 'を押し上げながら実り始めるわ。');
-    toast(def.name + 'を植えた <b>区画 ' + state.fruit.plants.length + ' / ' + fruitSlots() + '</b>（成熟まで ' + fmtTime(beeTimerDurationMs(maturationMs()) / 1000) + '・全体の寿命 ' + fmtTime((beeTimerDurationMs(maturationMs()) + productionDurationMs()) / 1000) + '）');
+    toast(def.name + 'を植えた <b>区画 ' + state.fruit.plants.length + ' / ' + fruitSlots() + '</b>（成熟まで ' + fmtTime(beeTimerDurationMs(maturationMs()) / 1000) + '・全体の寿命 ' + fmtTime((beeTimerDurationMs(maturationMs()) + productionDurationMs()) / 1000) + '）', 'ntFruitPlant');
     chime();
     renderFruit();
     refresh();
@@ -141,7 +141,7 @@
     state.fruit.clearedAt = 0;
     var def = seedDef(typeId);
     say(spSeedName(typeId) + 'を植えたわ。鳥たちが遠方で仕上げてきた種よ——まずは成熟の時間、静かに育つのを見守りましょ。');
-    toast(spSeedName(typeId) + 'を植えた <b>区画 ' + state.fruit.plants.length + ' / ' + fruitSlots() + '</b>（成熟まで ' + fmtTime(beeTimerDurationMs(maturationMs()) / 1000) + '・全体の寿命 ' + fmtTime((beeTimerDurationMs(maturationMs()) + productionDurationMs()) / 1000) + '）');
+    toast(spSeedName(typeId) + 'を植えた <b>区画 ' + state.fruit.plants.length + ' / ' + fruitSlots() + '</b>（成熟まで ' + fmtTime(beeTimerDurationMs(maturationMs()) / 1000) + '・全体の寿命 ' + fmtTime((beeTimerDurationMs(maturationMs()) + productionDurationMs()) / 1000) + '）', 'ntFruitPlant');
     chime();
     renderFruit();
     refresh();
@@ -188,11 +188,11 @@
     if(planted > 0){
       state.fruit.clearedAt = 0;
       say('前回の構成を思い出して、' + planted + ' 株を植え直したわ。' + (skipped > 0 ? '在庫や区画の都合で、' + skipped + ' 株は植えられなかったわ。' : '覚えていた構成は、全部植えられたわ。'));
-      toast('前回の構成で植えた <b>' + planted + ' 株</b>' + (skipped > 0 ? '（' + skipped + ' 株は植えられなかった）' : ''));
+      toast('前回の構成で植えた <b>' + planted + ' 株</b>' + (skipped > 0 ? '（' + skipped + ' 株は植えられなかった）' : ''), 'ntFruitPlant');
       chime();
     }else{
       say('前回の構成で植え直そうとしたけれど、今は種の在庫も空き区画も足りないみたい。');
-      toast('前回の構成では <b>1株も植えられなかった</b>（在庫・区画不足）');
+      toast('前回の構成では <b>1株も植えられなかった</b>（在庫・区画不足）', 'ntFruitPlant');
     }
     renderFruit();
     refresh();
@@ -281,7 +281,7 @@
     if(!state.fruit.plants.length) state.fruit.clearedAt = Date.now();
     var def = seedDef(removed.t);
     say(def.fruitName + 'の株を間引いたわ。区画が空いたから、別の種を植えられるわよ。');
-    toast(def.name + 'の株を間引いた（種は戻らないわ）');
+    toast(def.name + 'の株を間引いた（種は戻らないわ）', 'ntFruitPlant');
     renderFruit();
     refresh();
     saveGame(true);

@@ -1,11 +1,57 @@
 "use strict";
   /* ================= toast & lines ================= */
+  /* beta.65: every toast KIND has its own switch in the
+     notification settings (the dedicated modal in the settings
+     tab). NOTIFY_TYPES is the single registry: the settings key
+     (a SETTINGS_SCHEMA boolean in 06-state.js), the family the
+     modal groups it under, and its label / description. A gated
+     toast passes its key as toast()'s second argument and the
+     gate itself lives HERE, in toast(), plus the two older
+     choke points (notifyNew / announceUnlock below and the
+     vine2 batch in 27-vine2.js for quest / find) — call sites
+     never test a setting themselves. A toast raised WITHOUT a
+     key is never gated: the save warnings (07-save-load) and
+     the boot recovery notices (39-init) are warnings, not
+     notifications, and no switch may silence them. Switches
+     read with questNotify's contract — anything but literal
+     false is ON — so a missing or broken value fails ON.
+     questNotify is the family's first member: it predates the
+     registry and keeps its key, so its stored value simply
+     becomes the quest switch in the modal. */
+  var NOTIFY_TYPES = [
+    { key:'ntNews',         group:'発見と解放', label:'新しい要素の発見', desc:'新しい要素が現れたときの通知。バッジと発見の記録は、通知を切っても残るわ。' },
+    { key:'ntAch',          group:'発見と解放', label:'実績の解放', desc:'実績を解放したときの通知。' },
+    { key:'ntTree',         group:'発見と解放', label:'ツリーの解放', desc:'ツリーのノードを解放したときの通知。' },
+    { key:'ntMilestone',    group:'発見と解放', label:'大きな節目', desc:'限界突破や原初回帰みたいな、一度きりの大きな節目の通知。' },
+    { key:'questNotify',    group:'クエストと発掘', label:'クエスト達成', desc:'クエストを達成したときの通知。報酬はそのまま入るわ。' },
+    { key:'ntFind',         group:'クエストと発掘', label:'発掘の発見', desc:'発掘で物が見つかったときの通知。深く掘っているとひっきりなしに出るから、煩いときはこれだけ切るのがおすすめ。' },
+    { key:'ntEvent',        group:'出来事', label:'ランダムイベント', desc:'森でランダムイベントが起きたときの通知。' },
+    { key:'ntVineEvent',    group:'出来事', label:'蔦の出来事', desc:'巡る蔦の出来事（時限バフなど）が起きたときの通知。' },
+    { key:'ntHarvest',      group:'園の営み', label:'株の実り完了', desc:'株が実りを終えて種が戻ってきたときの通知。' },
+    { key:'ntBootReturn',   group:'園の営み', label:'起動時の株の返却', desc:'留守の間に実りを終えた株の、起動時の返却通知。' },
+    { key:'ntAscend',       group:'園の営み', label:'転輪の結果', desc:'自然転輪の完了と、転輪後の自動植え直しの通知。' },
+    { key:'ntSwarm',        group:'園の営み', label:'分蜂', desc:'分蜂が起きて新しい分野が開けたときの通知。' },
+    { key:'ntBirdFallback', group:'園の営み', label:'鳥の仕事の振り替え', desc:'指定した特化型を持っていなくて、鳥の仕事が基本型に振り替わったときの通知。' },
+    { key:'ntShop',         group:'操作の結果', label:'恵みの購入', desc:'恵みを受けたときの通知。' },
+    { key:'ntTreeBulk',     group:'操作の結果', label:'ツリーの一括解放', desc:'前提込みでツリーをまとめて解放したときの通知。' },
+    { key:'ntBeeOp',        group:'操作の結果', label:'蜂の操作', desc:'巣箱を増やしたときや、蜂蜜を捧げたときの通知。' },
+    { key:'ntFruitHarvest', group:'操作の結果', label:'果実の収穫', desc:'果実を収穫したときの通知。' },
+    { key:'ntFruitPlant',   group:'操作の結果', label:'果実の植付・間引き', desc:'種を植えたときや、株を間引いたときの通知。' },
+    { key:'ntBirdOp',       group:'操作の結果', label:'鳥の改良・設定', desc:'鳥の品種改良や、仕事の設定を変えたときの通知。' },
+    { key:'ntDigOp',        group:'操作の結果', label:'発掘の操作', desc:'発掘物の装備・分解・保護・リロールなどの操作への通知。' },
+    { key:'ntSkill',        group:'操作の結果', label:'スキル取得', desc:'蔦のスキルを取ったときの通知。' }
+  ];
+  function notifyOn(key){
+    if(typeof state === 'undefined' || !state || !state.settings) return true;
+    return state.settings[key] !== false;
+  }
   /* A toast dismisses itself after settings.toastMs, or at once
      when tapped (the stack itself stays pointer-events:none, so
      only an actual toast swallows the tap). settings.toastLines
      clamps long texts; settings.toastPos moves the whole stack
      via applyToastPos(). At most three toasts show at once. */
-  function toast(html){
+  function toast(html, type){
+    if(type && !notifyOn(type)) return;
     var box = $('toasts');
     var t = document.createElement('div');
     t.className = 'toast'; t.innerHTML = named(html);
@@ -59,16 +105,29 @@
     state.news[key] = label;
     state.newsLog.unshift({ label: label, at: Date.now() });
     if(state.newsLog.length > 40) state.newsLog.length = 40;
-    toast('新しい要素 <b>' + label + '</b> が現れたわ');
+    /* beta.65: only the toast is gated — the badge and the
+       発見の記録 entry above are a separate axis and stay. */
+    toast('新しい要素 <b>' + label + '</b> が現れたわ', 'ntNews');
     renderNewsBadges();
   }
   /* Unlock announcements share one wording, assembled only here.
      Unlike a discovery (notifyNew), an unlock registers no badge
      and no log entry — it has always been toast-only, and stays so. */
   function announceUnlock(kind, name, bonusTxt){
-    if(kind === 'ach') toast('実績解放 <b>' + name + '</b>（' + bonusTxt + '）');
-    else toast('ツリー解放 <b>' + name + '</b>');
+    if(kind === 'ach') toast('実績解放 <b>' + name + '</b>（' + bonusTxt + '）', 'ntAch');
+    else toast('ツリー解放 <b>' + name + '</b>', 'ntTree');
   }
+  /* β verification hook (same pattern as window.__VINE2__):
+     lets the headless harness read the registry and fire typed
+     toasts through the real gate. */
+  window.__NOTIFY__ = {
+    types: NOTIFY_TYPES,
+    on: notifyOn,
+    toast: toast,
+    notifyNew: notifyNew,
+    announceUnlock: announceUnlock,
+    state: function(){ return state; }
+  };
   /* 新しいキー系統はここに1行足す。所属タブ（shop/asc）・消去ポイント
      （clear）・旧セーブ既読化の seed を1行に揃えることで、消去先のない
      キーは定義時点で生まれない。タブの集合と消去ポイントの解決は

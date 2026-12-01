@@ -335,7 +335,7 @@
     }
     if(!n) return;
     say('巣箱を ' + fmt(n) + ' 個、まとめて増やしたわ。蜂たちの家が一気に広がったの。');
-    toast('巣箱を <b>' + fmt(n) + ' 個</b> まとめて増やしたわ');
+    toast('巣箱を <b>' + fmt(n) + ' 個</b> まとめて増やしたわ', 'ntBeeOp');
     refresh();
     saveGame(true);
   }
@@ -476,13 +476,13 @@
         labelFn: honeyBuffLabel });
     }
     if(fullOffering){
-      toast('蜂蜜を捧げた <b>蜜の加護 ' + fmtMult(mult) + '</b>（5分）／捧げた累計 ' + fmt(Math.floor(b.offered)) + ' 個');
+      toast('蜂蜜を捧げた <b>蜜の加護 ' + fmtMult(mult) + '</b>（5分）／捧げた累計 ' + fmt(Math.floor(b.offered)) + ' 個', 'ntBeeOp');
       say('蜂蜜を捧げたわ。森が甘く光ってる……この加護と、捧げ物の積み重ねが、森を底上げするの。');
     }else if(existing){
-      toast('蜂蜜を捧げた（累計 ' + fmt(Math.floor(b.offered)) + ' 個）<b>蜜の加護 ' + fmtMult(mult) + '</b> に育ったけれど、100個未満だから加護の残り時間は延びていないわ');
+      toast('蜂蜜を捧げた（累計 ' + fmt(Math.floor(b.offered)) + ' 個）<b>蜜の加護 ' + fmtMult(mult) + '</b> に育ったけれど、100個未満だから加護の残り時間は延びていないわ', 'ntBeeOp');
       say('少しだけ捧げたわ。積み重ねにはなったけれど、加護の時間を延ばすには100個まとめて捧げてちょうだい。');
     }else{
-      toast('蜂蜜を捧げた（累計 ' + fmt(Math.floor(b.offered)) + ' 個）100個未満だから、蜜の加護はまだ付いていないわ');
+      toast('蜂蜜を捧げた（累計 ' + fmt(Math.floor(b.offered)) + ' 個）100個未満だから、蜜の加護はまだ付いていないわ', 'ntBeeOp');
       say('少しだけ捧げたわ。積み重ねにはなったけれど、蜜の加護が付くのは100個まとめて捧げたときよ。');
     }
     chime();
@@ -526,7 +526,7 @@
     b.hives = (b.hives || 1) + 1;
     b.swarmLatch = bought;
     notifyNew('bee:' + f.id, '分蜂「' + f.name + '」');
-    toast('分蜂が起きたわ <b>巣 +1</b>・分野「' + f.name + '」が開けた（' + f.desc + '）');
+    toast('分蜂が起きたわ <b>巣 +1</b>・分野「' + f.name + '」が開けた（' + f.desc + '）', 'ntSwarm');
     say('分蜂よ、{PlayerName}！ 巣が分かれて、新しい分野「' + f.name + '」が育ち始めたわ。');
     fanfare();
     /* no recursion, no chaining: one swarm opens exactly one field */

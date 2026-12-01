@@ -152,7 +152,7 @@
     if(!Array.isArray(v2.evtHistory)) v2.evtHistory = [];
     v2.evtHistory.unshift({ kind: kind, text: text });
     if(v2.evtHistory.length > 5) v2.evtHistory.length = 5;
-    toast('出来事 <b>' + text + '</b>');
+    toast('出来事 <b>' + text + '</b>', 'ntVineEvent');
     say(pickLine(VINE2_EVT_LINES[kind] || VINE2_EVT_LINES.instant));
     vine2Sig = '';
     return res;

@@ -241,7 +241,7 @@
       frame.classList.remove('critical'); frame.classList.remove('crit-warm'); frame.classList.remove('crit-hot');
       document.body.classList.remove('critical-mode'); document.body.classList.remove('crit-warm-mode'); document.body.classList.remove('crit-hot-mode');
       say('……開いてしまったわね。もう、戻れない場所よ。でも——靄の向こうが、少しだけ見えるようになった。');
-      toast('<b>限界突破</b>');
+      toast('<b>限界突破</b>', 'ntMilestone');
     }else{
       say('原初掌握「' + n.name + '」が開いたわ。');
       announceUnlock('tree', n.name);

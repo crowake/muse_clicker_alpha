@@ -999,7 +999,7 @@
             <div class="help-word">
               <button type="button" class="help-word-head" aria-expanded="false">トースト</button>
               <div class="help-word-body">
-                <p class="note">トースト（画面に出る通知）は、タップすればその場で消せるわ。表示する行数・出す位置・消えるまでの時間も、設定タブで変えられるの。</p>
+                <p class="note">トースト（画面に出る通知）は、タップすればその場で消せるわ。表示する行数・出す位置・消えるまでの時間も、設定タブで変えられるの。通知の種類ごとにオン・オフしたいときは、設定タブの「通知設定」からどうぞ（保存の警告だけは切れないわ）。</p>
               </div>
             </div>
             <div class="help-word">
@@ -1058,10 +1058,9 @@
             </div>
           </div>
           <div class="setrow">
-            <div><div class="sname">クエスト達成通知</div><div class="sdesc">クエストを達成したときの通知を出すかどうか。オフにすると達成通知は出なくなるけど、報酬はそのまま入るわ。繰り返しクエストの達成が続くときにどうぞ。</div></div>
+            <div><div class="sname">通知設定</div><div class="sdesc">トースト（画面に出る通知）を、種類ごとにオン・オフできるわ。発掘の発見だけ止める、みたいな細かい切り分けは専用の画面でどうぞ。保存の警告はここでは切れないの。</div></div>
             <div class="seg">
-              <button type="button" id="questNotifyOn">オン</button>
-              <button type="button" id="questNotifyOff">オフ</button>
+              <button type="button" id="notifyOpenBtn">通知設定を開く</button>
             </div>
           </div>
           <div class="setrow">
@@ -1183,7 +1182,7 @@
         </div>
 <!-- ALPHA-CHEAT:END -->
 <!-- LINE-BUILDVER:BEGIN -->
-                <p class="build-ver" id="buildVer">森のミューズ クリッカー α v3.6.6-beta.64</p>
+                <p class="build-ver" id="buildVer">森のミューズ クリッカー α v3.6.6-beta.65</p>
 <!-- LINE-BUILDVER:END -->
       </div>
     </section>
@@ -1377,6 +1376,17 @@
     <h3 id="helpPopupTitle">ヘルプ</h3>
     <div class="help-popup-body" id="helpPopupBody"></div>
     <button class="btn" id="helpPopupClose" type="button">閉じる</button>
+  </div>
+</div>
+
+<div class="modal-wrap" id="notifyModal" role="dialog" aria-modal="true" aria-labelledby="notifyModalTitle">
+  <div class="modal notify-modal">
+    <h3 id="notifyModalTitle">通知設定</h3>
+    <p>トーストに出る通知を、種類ごとにオン・オフできるわ。切っても出来事そのものは起きていて、報酬や記録もそのままよ。保存の警告だけは、ここでは切れないの。</p>
+    <div id="notifyList"></div>
+    <div class="btnrow" style="justify-content:center;margin-top:14px;">
+      <button class="btn primary" id="notifyClose" type="button">閉じる</button>
+    </div>
   </div>
 </div>
 

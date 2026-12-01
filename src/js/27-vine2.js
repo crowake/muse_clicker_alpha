@@ -951,8 +951,15 @@
      recorded and rewards still paid exactly as before. Dig-find
      toasts share the batch flush below but are NOT quest
      completions, so they are not gated here. Read with the same
-     === false contract as offlineEnabled / chainConfirm. */
+     === false contract as offlineEnabled / chainConfirm.
+     beta.65: the finds got their own switch (ntFind) in the
+     notification settings — the flood's main source, separable
+     from quests at last. Its gate sits at v2FindNotify, the one
+     entry every find passes through, so a silenced find is
+     never even collected into the batch below. The item itself
+     is granted exactly as before either way. */
   function v2QuestNotifyOn(){ return state.settings.questNotify !== false; }
+  function v2FindNotifyOn(){ return state.settings.ntFind !== false; }
   function v2QuestToastHtml(x){ return 'クエスト達成 <b>' + x.name + '</b>' + (x.growth ? '（蔦の成長 +' + x.growth + 'm）' : '') + (x.cycleLog ? '（輪の恵み 生産対数 +' + x.cycleLog + '）' : '') + (x.depth ? '（発掘の深さ +' + x.depth + '）' : ''); }
   function v2BatchEnd(){
     if(v2BatchDepth > 0) v2BatchDepth--;
@@ -975,6 +982,7 @@
     toast(v2QuestToastHtml({ name: q.name, growth: r.growth || 0, cycleLog: r.cycleLog || 0, depth: r.depth || 0 }));
   }
   function v2FindNotify(html){
+    if(!v2FindNotifyOn()) return;
     if(v2BatchDepth > 0 && v2BatchQuests){ v2BatchFinds++; v2BatchFindHtml = html; return; }
     toast(html);
   }

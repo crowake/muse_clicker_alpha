@@ -153,12 +153,12 @@
     stageNameEl.textContent = stages[0].name;
     if(forced){
       sayPriority('……ごめんね、{PlayerName}。呑まれちゃった。でも大丈夫、核は残ったし、謎の通貨も手に入ったわ。また一緒に育てましょ。');
-      toast('強制自然転輪 <b>森の核 +' + fmt(pend) + '</b>／謎の通貨を獲得');
+      toast('強制自然転輪 <b>森の核 +' + fmt(pend) + '</b>／謎の通貨を獲得', 'ntAscend');
     }else{
       sayPriority('自然転輪……森が光に還っていくわ。でも大丈夫、核と年輪は残ってる。ここから、もっと大きな森に育てましょ。');
-      toast('自然転輪完了 <b>森の核 +' + fmt(pend) + '</b>' + (mysGain > 0 ? '／カンスト超えで <b>原初の核 +' + fmt(mysGain) + '</b>' : ''));
+      toast('自然転輪完了 <b>森の核 +' + fmt(pend) + '</b>' + (mysGain > 0 ? '／カンスト超えで <b>原初の核 +' + fmt(mysGain) + '</b>' : ''), 'ntAscend');
     }
-    if(isFirstAscension) toast('通常強化の <b>纏め買い</b> が解放されたわ（強化タブ）');
+    if(isFirstAscension) toast('通常強化の <b>纏め買い</b> が解放されたわ（強化タブ）', 'ntMilestone');
     fanfare();
     checkAchievements();
     renderStageList();
@@ -174,9 +174,9 @@
     if(apR){
       renderFruit();
       if(apR.planted > 0){
-        toast('自動植え直し <b>' + plantedByText(apR.plantedBy) + '</b> を植えたわ' + (Object.keys(apR.missed).length ? '（' + missedText(apR.missed) + 'は在庫がなくて植えられなかった）' : ''));
+        toast('自動植え直し <b>' + plantedByText(apR.plantedBy) + '</b> を植えたわ' + (Object.keys(apR.missed).length ? '（' + missedText(apR.missed) + 'は在庫がなくて植えられなかった）' : ''), 'ntAscend');
       }else if(Object.keys(apR.missed).length){
-        toast('自動植え直し：' + missedText(apR.missed) + 'は在庫がなくて植えられなかったわ');
+        toast('自動植え直し：' + missedText(apR.missed) + 'は在庫がなくて植えられなかったわ', 'ntAscend');
       }
     }
     saveGame(true);
@@ -279,7 +279,7 @@
       showStory('原初回帰',
         '森が天井に届き、無秩序の自然があふれ出した、その瞬間——{PlayerName}の手が、謎の力に触れた。<br>荒ぶる森が、すっと静まる。呑まれるはずだった森は、御す力を得たのだった。<br><br>謎の通貨の名が分かる：<b>「原初の核」</b>。原初掌握の全容が開かれ、<b>原初回帰</b>の層に届いた証になる。<br>もう森が天井で終わることはない。生産は旧き天井を超えて、どこまでも伸びていく。',
         function(){ sayPriority('掴んだわ……！ 無秩序の自然を、御す力を。もう森に呑まれることはないの。{PlayerName}、見てて。ここから先は、誰も見たことのない森よ。'); });
-      toast('<b>原初回帰</b>：謎の通貨は「原初の核」だった');
+      toast('<b>原初回帰</b>：謎の通貨は「原初の核」だった', 'ntMilestone');
       refresh();
       saveGame(true);
       return;

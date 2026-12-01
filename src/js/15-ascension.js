@@ -203,7 +203,7 @@
     if(opts.say) opts.say(bought, reached);
     toast(reached
       ? '前提込みで <b>' + (opts.nameOf ? opts.nameOf(target) : target.name) + '</b> まで ' + bought + ' ノードを解放したわ'
-      : '<b>' + bought + ' ノード</b>を解放したわ（' + (opts.nameOf ? opts.nameOf(target) : target.name) + ' までは通貨が届かなかった）');
+      : '<b>' + bought + ' ノード</b>を解放したわ（' + (opts.nameOf ? opts.nameOf(target) : target.name) + ' までは通貨が届かなかった）', 'ntTreeBulk');
     fanfare();
     refresh();
     saveGame(true);

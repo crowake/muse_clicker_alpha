@@ -495,20 +495,20 @@
     var payBase = 0, paySp = 0;
     if(mode === 'sp'){
       if(spHave < seedCost){
-        toast(spSeedName(id) + 'が足りないわ（改良には ' + seedCost + ' 個いるの。今は ' + spHave + ' 個）');
+        toast(spSeedName(id) + 'が足りないわ（改良には ' + seedCost + ' 個いるの。今は ' + spHave + ' 個）', 'ntBirdOp');
         return;
       }
       paySp = seedCost;
     }else if(mode === 'mix'){
       if(baseHave + spHave < seedCost){
-        toast(seedDef(id).name + 'が足りないわ（改良には通常と特化型を合わせて ' + seedCost + ' 個いるの。今は合わせて ' + (baseHave + spHave) + ' 個）');
+        toast(seedDef(id).name + 'が足りないわ（改良には通常と特化型を合わせて ' + seedCost + ' 個いるの。今は合わせて ' + (baseHave + spHave) + ' 個）', 'ntBirdOp');
         return;
       }
       var split = mixPaySplit(baseHave, spHave, seedCost);
       payBase = split[0]; paySp = split[1];
     }else{
       if(baseHave < seedCost){
-        toast(seedDef(id).name + 'が足りないわ（改良には ' + seedCost + ' 個いるの。今は ' + baseHave + ' 個）');
+        toast(seedDef(id).name + 'が足りないわ（改良には ' + seedCost + ' 個いるの。今は ' + baseHave + ' 個）', 'ntBirdOp');
         return;
       }
       payBase = seedCost;
@@ -524,7 +524,7 @@
     if(payBase > 0) parts.push('通常の種 ×' + payBase);
     if(paySp > 0) parts.push('特化型の種 ×' + paySp);
     if(discount > 0) parts.push('鳥の改良ポイント ×' + discount);
-    toast(seedDef(id).short + 'の品種レベルが <b>' + varietyLevel(id) + '</b> に上がったわ（消費：' + (parts.length ? parts.join('・') : 'なし') + '）');
+    toast(seedDef(id).short + 'の品種レベルが <b>' + varietyLevel(id) + '</b> に上がったわ（消費：' + (parts.length ? parts.join('・') : 'なし') + '）', 'ntBirdOp');
     saveGame(true);
   }
   /* ---- the individual list: one row per bird ----------------
@@ -740,7 +740,7 @@
         fellBack = true;
       }
     }
-    if(fellBack) toast(spSeedName(birdDraft.type) + 'は持っていないから、基本型を増やす仕事にしたわ');
+    if(fellBack) toast(spSeedName(birdDraft.type) + 'は持っていないから、基本型を増やす仕事にしたわ', 'ntBirdFallback');
     var f = birdDraftChanges();
     if(!f) return false;
     var idx = birdModalIdx;
@@ -768,7 +768,7 @@
     /* Moving to another bird is a close like any other: staged
        edits for the previous bird are discarded, never carried
        across, with the same notice a cancel would give. */
-    if(birdModalIdx >= 0 && birdModalIdx !== idx && birdDraftChanges()) toast('変更は破棄されたわ');
+    if(birdModalIdx >= 0 && birdModalIdx !== idx && birdDraftChanges()) toast('変更は破棄されたわ', 'ntBirdOp');
     birdModalIdx = idx;
     birdDraft = null;
     renderBirdModal();
@@ -779,14 +779,14 @@
     birdDraft = null;
     closeModal('birdModal');
     birdModalIdx = -1;
-    if(discarded) toast('変更は破棄されたわ');
+    if(discarded) toast('変更は破棄されたわ', 'ntBirdOp');
   }
   function decideBirdModal(){
     var applied = applyBirdDraft();
     birdDraft = null;
     closeModal('birdModal');
     birdModalIdx = -1;
-    if(applied) toast('変更を適用したわ');
+    if(applied) toast('変更を適用したわ', 'ntBirdOp');
   }
   function renderBirdModal(){
     if(birdModalIdx < 0) return;

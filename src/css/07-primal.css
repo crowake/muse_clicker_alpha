@@ -60,6 +60,15 @@
   .modal p b{color:var(--emerald-deep);}
   .modal img{width:120px;height:90px;object-fit:cover;border-radius:12px;margin-bottom:10px;}
   #offlineModal{z-index:130;}
+  /* beta.65: the notification settings modal reuses the settings
+     rows (.setrow / .seg) under family headings; the rows read
+     left-aligned like the settings tab, and the shared .modal
+     base caps the height and scrolls (beta.61), so all 21
+     switches stay reachable on a phone. */
+  .notify-modal{text-align:left;}
+  .notify-modal h3{text-align:center;}
+  .nt-group{font-weight:700;font-size:13px;color:var(--emerald-deep);margin:16px 0 2px;}
+  .nt-group:first-child{margin-top:4px;}
   .offline-modal{text-align:left;max-height:calc(100vh - 36px);max-height:calc(100dvh - 36px);overflow-y:auto;}
   .offline-modal h3{text-align:center;}
   .offline-modal img{display:block;margin-left:auto;margin-right:auto;}

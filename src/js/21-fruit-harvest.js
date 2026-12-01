@@ -350,7 +350,7 @@
     state.fruit.kind = null; /* the next ripening rolls a fresh kind */
     state.stats.fruits = (state.stats.fruits || 0) + 1;
     say('果実を収穫したわ。種が ' + gain + ' 個取れたの（' + gotTxt + '）。それに、実りのしずくも ' + fmt(dewGain) + ' 滴こぼれたわ。添え物の実りとして、' + rpDef.short + 'の収穫パッシブも +' + fmtPt(rp.gain) + 'pt 入ったわ（累計 ' + fmtPt(passivePt(rp.id)) + 'pt）。' + (fb > 0 ? '受粉した花の力が、実りを後押ししたわ。' : '') + 'ストックから種類を選んで、空いた区画に植えてちょうだい。');
-    toast('果実を収穫 <b>種 +' + gain + '</b>（' + gotTxt + '）・<b>しずく +' + fmt(dewGain) + '</b>・<b>' + rpDef.short + 'パッシブ +' + fmtPt(rp.gain) + 'pt</b>');
+    toast('果実を収穫 <b>種 +' + gain + '</b>（' + gotTxt + '）・<b>しずく +' + fmt(dewGain) + '</b>・<b>' + rpDef.short + 'パッシブ +' + fmtPt(rp.gain) + 'pt</b>', 'ntFruitHarvest');
     chime();
     /* the seeds just paid out may cover configured empty plots:
        plant them at once (silent — the panel note carries it) */
@@ -593,6 +593,6 @@
     if(!r) return null;
     lastPlantReturnNote = plantReturnText(r);
     lastGardenSig = null; /* the garden panel picks the note up at once */
-    if(loud) toast('株が実りを終えた <b>種 +' + r.seeds + '</b> 戻ってきたわ');
+    if(loud) toast('株が実りを終えた <b>種 +' + r.seeds + '</b> 戻ってきたわ', 'ntHarvest');
     return r;
   }

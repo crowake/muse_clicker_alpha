@@ -1151,14 +1151,14 @@
       var tcur = Math.min(digTierMax(), Math.max(1, Math.floor(Number(dig().tier) || 1)));
       digSetTier(tcur + (act === 'tiernext' ? 1 : -1));
     }
-    else if(act === 'equip'){ if(!digEquip(uid)) toast('装備枠がいっぱいよ'); }
+    else if(act === 'equip'){ if(!digEquip(uid)) toast('装備枠がいっぱいよ', 'ntDigOp'); }
     else if(act === 'unequip') digUnequip(uid);
     else if(act === 'dismantle'){
       var y = digDismantle(uid);
-      if(y !== false) toast('分解して <b>' + y + ' pt</b> を得たわ');
-      else { var lit = digItemByUid(uid); if(lit && lit.lock) toast('保護中は分解できないわ'); }
+      if(y !== false) toast('分解して <b>' + y + ' pt</b> を得たわ', 'ntDigOp');
+      else { var lit = digItemByUid(uid); if(lit && lit.lock) toast('保護中は分解できないわ', 'ntDigOp'); }
     }
-    else if(act === 'lockitem') toast(digToggleLock(uid) ? '保護したわ。自動分解でも一括分解でも守られるの' : '保護を外したわ');
+    else if(act === 'lockitem') toast(digToggleLock(uid) ? '保護したわ。自動分解でも一括分解でも守られるの' : '保護を外したわ', 'ntDigOp');
     else if(act === 'rerollopen'){ digRerollUid = (digRerollUid === uid) ? null : uid; if(digRerollUid && !digLocks[uid]) digLocks[uid] = []; }
     else if(act === 'lock'){ var idx = Number(b.getAttribute('data-digidx')) || 0; var arr = digLocks[uid] || (digLocks[uid] = []); arr[idx] = !arr[idx]; }
     else if(act === 'reroll'){
@@ -1167,8 +1167,8 @@
         var lk = digLocks[uid] || [], locked = [];
         it.props.forEach(function(p, i){ if(lk[i]) locked.push(i); });
         var c = digReroll(uid, locked);
-        if(c !== false) toast('リロールしたわ（' + c + ' pt）');
-        else toast('ポイントが足りないか、全部固定されているわ');
+        if(c !== false) toast('リロールしたわ（' + c + ' pt）', 'ntDigOp');
+        else toast('ポイントが足りないか、全部固定されているわ', 'ntDigOp');
       }
     }
     else if(act === 'cell'){
@@ -1185,7 +1185,7 @@
     else if(act === 'filter'){ digOpenFilter(b.getAttribute('data-digtarget') || 'view'); }
     else if(act === 'selmode'){ digSelectMode = true; digSelection = {}; }
     else if(act === 'selexit'){ digSelectMode = false; digSelection = {}; }
-    else if(act === 'selall'){ var added = digBulkSelectByFilter(); toast(added ? '<b>' + added + ' 件</b> をまとめて選んだわ' : 'フィルターに合う未選択の物はないわ'); }
+    else if(act === 'selall'){ var added = digBulkSelectByFilter(); toast(added ? '<b>' + added + ' 件</b> をまとめて選んだわ' : 'フィルターに合う未選択の物はないわ', 'ntDigOp'); }
     else if(act === 'selclear'){ digSelection = {}; }
     else if(act === 'selgo'){
       var info = digBulkInfo();
@@ -1302,7 +1302,7 @@
     if(bexec) bexec.addEventListener('click', function(){
       var r = digBulkExecute();
       closeModal('digBulkModal');
-      toast('<b>' + r.n + ' 件</b> を分解して <b>' + r.pts + ' pt</b> を得たわ');
+      toast('<b>' + r.n + ' 件</b> を分解して <b>' + r.pts + ' pt</b> を得たわ', 'ntDigOp');
       digSig = '';
       renderDig(true);
     });
@@ -1322,7 +1322,7 @@
       else if(act === 'fcheck') vine2FrameSetChecked(b.getAttribute('data-v2fam'), !!b.checked);
       else if(act === 'falloc') vine2FrameAlloc(b.getAttribute('data-v2fam'), Number(b.getAttribute('data-v2d')) || 0);
       else if(act === 'ftier') vine2FrameSetTier(b.getAttribute('data-v2fam'), Number(b.getAttribute('data-v2tier')) || 1);
-      else if(act === 'skill'){ if(vine2ChooseSkill(id)){ var sd = VINE_SKILL_BY_ID[id]; if(sd) toast('スキル取得 <b>' + sd.name + '</b>（' + sd.desc + '）'); } }
+      else if(act === 'skill'){ if(vine2ChooseSkill(id)){ var sd = VINE_SKILL_BY_ID[id]; if(sd) toast('スキル取得 <b>' + sd.name + '</b>（' + sd.desc + '）', 'ntSkill'); } }
       else if(act === 'collapse'){ vine2ToggleCollapsed(b.getAttribute('data-v2key')); }
       vine2Sig = '';
       /* beta.25: a control inside the vine card was just used —
