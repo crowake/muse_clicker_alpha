@@ -21,7 +21,35 @@
   var saveRev = 0;      /* revision this page loaded / last wrote */
   var saveStamp = 0;    /* savedAt of that same write */
   var saveStale = false;
-  var saveFailTold = false;
+
+  /* ---- save health (beta.64: A〜E) ------------------------------
+     A: a save failure is a STANDING state, not a one-shot toast.
+     While saveFailing holds, the #saveWarn banner stays on screen
+     and the settings save line keeps the failure wording; it only
+     clears when a save actually succeeds. (The old one-toast
+     latch let a quota failure run silently for a whole session:
+     the player saw a message, but never grasped that NOTHING was
+     being saved — ツグミ's report, 2026-12-01.)
+     B: SAVE_SIZE_WARN_BYTES is the size warning line, measured on
+     the ORIGIN TOTAL (every key this origin holds in
+     localStorage), not the main key alone. A healthy save tops
+     out around 0.1 MB (measured 2026-12-01: fixed floor ≈27 KB +
+     at most 500 dig items ≈54 KB), so 1 MiB is ten times that
+     ceiling — a real save can never trip it by accident, while a
+     legacy save bloated with pre-cap dig items trips it early.
+     C: the previous generation lives under PREV_SAVE_KEY (see
+     01-prelude.js); D: an unreadable main save's raw text is
+     evacuated to RAW_SAVE_KEY before anything overwrites it. */
+  var SAVE_SIZE_WARN_BYTES = 1024 * 1024;
+  var saveFailing = false;   /* A: a save failure is in effect */
+  var saveFailKind = '';     /* A: 'quota' | 'verify' | 'error' */
+  var saveFailErrorName = '';/* A: the exception's name (diagnostics) */
+  var saveSizeOver = false;  /* B: origin total over the line */
+  var saveSizeTold = false;  /* B: size toast latch (per crossing) */
+  var saveEstimate = null;   /* B: last storage.estimate() reading */
+  var saveQuotaPressure = false; /* B: estimate usage ≥ 90% of quota */
+  var saveRecoveredFromPrev = false; /* C: boot used the prev gen */
+  var saveRawEvacuated = false;      /* D: boot evacuated a raw save */
   function peekStoredSave(){
     try{
       var raw = localStorage.getItem(SAVE_KEY);
@@ -36,33 +64,199 @@
     toast('<b>保存を止めたわ</b> 別の画面の方が新しい森みたい。この画面は古い状態だから、再読み込みして最新で遊んでね。');
     say('{PlayerName}、別の画面で森が新しく育ってるみたい。この画面は古い状態だから、保存は止めておいたわ。再読み込みすると最新の森に戻れるわ。');
   }
-  function noteSaveFailed(){
-    setSaveMsg('保存に失敗しちゃった……書き出しテキストで控えておいてね。');
-    if(!saveFailTold){
-      saveFailTold = true;
-      toast('<b>保存に失敗したわ</b> 端末に書き込めなかったみたい。設定の書き出しテキストで控えを取っておいてね。');
-    }
+  /* A: the failure wording, shared by the banner and the settings
+     save line. It says the quiet part out loud — nothing is being
+     saved, and closing the page loses the run — because the old
+     wording ("保存に失敗しちゃった") was seen repeatedly by a
+     player who never understood it meant exactly that. When the
+     cause is identifiable it is named, with the remedy attached. */
+  function saveFailText(){
+    var t = '保存できていません。このまま閉じると、今の進行は消えます。';
+    if(saveFailKind === 'quota') t += '保存容量がいっぱいで、書き込めていないみたい。';
+    else if(saveFailKind === 'verify') t += '書き込んだ内容を確かめられなかったみたい。';
+    /* a non-quota failure with a small save is not a capacity
+       problem at all — the likelier story is that storage itself
+       is blocked (an in-app browser, a private/incognito
+       context, a browser setting), which is exactly what a
+       player with a 35 KB save reported while saves kept
+       failing (2026-12-01). Say that instead of blaming size. */
+    else t += '保存がブロックされている可能性があるわ（アプリ内ブラウザやシークレットモードでは、保存できないことがあるの）。いつものブラウザで開き直すと直るかもしれないわ。';
+    var n = digItemCount();
+    if(n > 500) t += '装備が ' + n + ' 件たまっているのが主な原因みたい。土壌の一括分解で整理すると保存できるようになるかも。';
+    t += '設定の「書き出す」で控えを取っておいてね。';
+    return t;
   }
+  /* B: the size warning wording — same cause-and-remedy shape,
+     shown while the origin total is over the warning line even
+     if saves still succeed (a 10 MB-quota browser keeps saving
+     a save that a 5 MB-quota browser would already refuse). */
+  function saveSizeText(){
+    /* quota pressure (the browser's own estimate for the whole
+       origin — shared with every other page on it) is a
+       different story from this game's own bloat, and the
+       wording keeps them apart: the remedy differs. */
+    if(saveQuotaPressure){
+      return '端末の保存領域が残り少なくなっています（このゲーム以外の保存分も含んだ全体の数字よ）。このままでは保存できなくなる恐れがあるわ。書き出しで控えを取っておいてね。';
+    }
+    var t = '保存データが大きくなっています。このまま増えると、保存できなくなる恐れがあるわ。書き出しで控えを取っておいてね。';
+    var n = digItemCount();
+    if(n > 500) t += '装備が ' + n + ' 件たまっているのが主な原因みたい。土壌の一括分解で整理すると小さくなるわ。';
+    return t;
+  }
+  function digItemCount(){
+    return (state && state.dig && Array.isArray(state.dig.items)) ? state.dig.items.length : 0;
+  }
+  function storageTotalBytes(){
+    var total = 0;
+    try{
+      for(var i = 0; i < localStorage.length; i++){
+        var k = localStorage.key(i);
+        if(!k) continue;
+        var v = localStorage.getItem(k);
+        total += k.length + (v ? v.length : 0);
+      }
+    }catch(e){}
+    return total;
+  }
+  /* The standing warning banner: two independent rows (failure /
+     size) inside one bar with NO dismiss control — a row clears
+     only when its condition clears. */
+  function renderSaveWarn(){
+    var bar = $('saveWarn');
+    if(!bar) return;
+    var failEl = $('saveWarnFail'), sizeEl = $('saveWarnSize');
+    if(failEl){
+      if(saveFailing){ failEl.textContent = named(saveFailText()); failEl.style.display = ''; }
+      else failEl.style.display = 'none';
+    }
+    if(sizeEl){
+      if(saveSizeOver || saveQuotaPressure){ sizeEl.textContent = named(saveSizeText()); sizeEl.style.display = ''; }
+      else sizeEl.style.display = 'none';
+    }
+    bar.style.display = (saveFailing || saveSizeOver || saveQuotaPressure) ? '' : 'none';
+  }
+  function fmtBytes(n){
+    if(typeof n !== 'number' || !isFinite(n) || n < 0) return '—';
+    if(n < 1024) return String(Math.round(n)) + ' B';
+    if(n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
+    return (n / (1024 * 1024)).toFixed(2) + ' MB';
+  }
+  /* The diagnostics line in the settings save card. Its job is
+     to make the NEXT failure report decidable: the browser's own
+     estimate (origin-wide usage vs quota — shared with every
+     page on the origin, so it separates "this origin is full"
+     from "this game is bloated"), this game's own key total,
+     and the last save exception's name (quota-class or not).
+     A failure with a small own total, a roomy estimate and a
+     non-quota error name points at the browsing context
+     (in-app browser / private mode), not at capacity. */
+  function renderSaveDiag(){
+    var el = $('saveDiag');
+    if(!el) return;
+    var parts = [];
+    if(saveEstimate) parts.push('保存領域：約 ' + fmtBytes(saveEstimate.usage) + ' / 上限 約 ' + fmtBytes(saveEstimate.quota) + (saveEstimate.quota > 0 ? '（' + (Math.round(saveEstimate.usage / saveEstimate.quota * 1000) / 10) + '%）' : ''));
+    else parts.push('保存領域の情報はこの環境では取得できないわ');
+    parts.push('このゲームの保存データ：約 ' + fmtBytes(storageTotalBytes()));
+    if(saveFailErrorName) parts.push('前回の保存エラー：' + saveFailErrorName);
+    el.textContent = parts.join(' ／ ');
+  }
+  /* B, the estimate half: navigator.storage.estimate() reports
+     the ORIGIN's usage and quota (localStorage + IndexedDB +
+     caches, shared with every page on the origin — on a shared
+     Pages origin that includes sibling games/tools). Refreshed
+     fire-and-forget at boot and after saves; when usage reaches
+     90% of quota the size warning stands on this ground too,
+     aligned with the key-sum line in checkSaveSize. */
+  function refreshStorageEstimate(){
+    var done = function(){ renderSaveWarn(); renderSaveDiag(); };
+    try{
+      if(!navigator.storage || typeof navigator.storage.estimate !== 'function'){ done(); return; }
+      var p = navigator.storage.estimate();
+      if(p && typeof p.then === 'function'){
+        p.then(function(est){
+          if(est && typeof est.usage === 'number' && typeof est.quota === 'number'){
+            saveEstimate = { usage: est.usage, quota: est.quota };
+            saveQuotaPressure = est.quota > 0 && est.usage >= est.quota * 0.9;
+          }
+          done();
+        }, done);
+      }else done();
+    }catch(e){ done(); }
+  }
+  /* B: re-measure the origin total and refresh the size warning.
+     Called after every successful save (the total just changed)
+     and once at boot. The toast fires once per upward crossing;
+     the banner and the save line stay for as long as it is over.
+     While a failure is standing, the failure wording owns the
+     save line, so the size check does not overwrite it. */
+  function checkSaveSize(){
+    var over = storageTotalBytes() > SAVE_SIZE_WARN_BYTES;
+    if(over && !saveSizeTold){
+      saveSizeTold = true;
+      toast('<b>保存データが大きくなってるわ</b> このまま増えると保存できなくなる恐れがあるの。書き出しで控えを取っておいてね。');
+    }
+    if(!over) saveSizeTold = false;
+    saveSizeOver = over;
+    if(over && !saveFailing) setSaveMsg(saveSizeText());
+    renderSaveWarn();
+    renderSaveDiag();
+  }
+  function noteSaveFailed(kind, err){
+    var wasFailing = saveFailing;
+    saveFailing = true;
+    saveFailKind = kind || 'error';
+    /* the exception's identity is kept for the diagnostics line
+       (and the console), so a failure report can be classified
+       after the fact instead of guessed at */
+    if(err) saveFailErrorName = String(err.name || 'Error') + (err.code !== undefined && err.code !== null ? ' (code ' + err.code + ')' : '');
+    try{ console.warn('[save] saveGame failed:', saveFailKind, saveFailErrorName); }catch(e){}
+    setSaveMsg(saveFailText());
+    renderSaveWarn();
+    renderSaveDiag();
+    /* the toast marks the TRANSITION into the failing state (and
+       repeats on manual attempts, which route through here with a
+       fresh call) — the standing banner is what carries the
+       warning between attempts, not a toast every 10 seconds */
+    if(!wasFailing) toast('<b>保存できていません</b> このまま閉じると進行が消えます。画面上の警告を見てね。');
+  }
+  function saveFailKindOf(e){
+    if(e && e.message === 'verify') return 'verify';
+    var s = String((e && e.name) || '') + ' ' + String((e && e.message) || '');
+    if((e && (e.name === 'QuotaExceededError' || e.code === 22)) || /quota/i.test(s)) return 'quota';
+    return 'error';
+  }
+  /* Returns true when the main save was written and verified.
+     Callers that report to the player (restoreFromText above
+     all) must branch on this: a failed save must never be
+     painted over with a success message. */
   function saveGame(silent){
     /* Cost-measurement probe instances and offline dry runs never
        write: the probe is a throwaway copy of the forest, and the
        dry run settles a clone (see the cost API). */
-    if(PROBE_MODE || COST_DRYRUN) return;
+    if(PROBE_MODE || COST_DRYRUN) return false;
     if(saveStale){
       if(!silent) setSaveMsg('この画面は古い状態だから、保存は止めたままよ。最新の森で遊ぶなら再読み込みしてね。');
-      return;
+      return false;
     }
     var stored = peekStoredSave();
     if(stored && (stored.rev > saveRev || stored.savedAt > saveStamp)){
       saveStale = true;
       noteSaveStale();
-      return;
+      return false;
     }
+    /* C: the stored main save as it stands BEFORE this write is
+       the previous generation — held onto so it can be copied
+       aside once the new write verifies (the main save is always
+       written FIRST: a failed new write leaves the old forest
+       exactly where it was). */
+    var prevRaw = null;
+    try{ prevRaw = localStorage.getItem(SAVE_KEY); }catch(e0){}
     try{
       state.rev = saveRev + 1;
       state.savedAt = Date.now();
       if(state.bee) syncBeeAlloc();
-      localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+      var json = JSON.stringify(state);
+      localStorage.setItem(SAVE_KEY, json);
       /* read-back verification: what is stored must be the save
          just written — a silent short write must never pass for
          a successful save */
@@ -70,7 +264,9 @@
       if(!back || back.rev !== state.rev || back.savedAt !== state.savedAt) throw new Error('verify');
       saveRev = state.rev;
       saveStamp = state.savedAt;
-      saveFailTold = false;
+      var wasFailing = saveFailing;
+      saveFailing = false;
+      saveFailKind = '';
       /* the bee garden's dedicated backup copy, kept in step with
          every save so loadGame can reconcile a lost garden */
       try{
@@ -141,8 +337,38 @@
         }
         localStorage.setItem(BIRD_SAVE_KEY, JSON.stringify({ bphase: bpToSave, savedAt: state.savedAt }));
       }catch(e5){}
-      if(!silent) setSaveMsg('保存したわ。' + new Date().toLocaleTimeString('ja-JP') + ' 時点の森よ。');
-    }catch(e){ noteSaveFailed(); }
+      /* C: the previous generation, copied aside only now that
+         the new main save is verified. Its own try/catch, exactly
+         like the garden backups above: a failure here must never
+         turn a good main save into a reported failure. The size
+         guard is the other half of the design — while either
+         generation is over the warning line, NO previous
+         generation is kept (any stale one is dropped): doubling
+         a multi-MB save would itself exhaust the quota and kill
+         the very saves this copy exists to protect. */
+      try{
+        if(prevRaw && prevRaw.length <= SAVE_SIZE_WARN_BYTES && json.length <= SAVE_SIZE_WARN_BYTES){
+          localStorage.setItem(PREV_SAVE_KEY, prevRaw);
+        }else{
+          localStorage.removeItem(PREV_SAVE_KEY);
+        }
+      }catch(e6){}
+      if(!silent || wasFailing) setSaveMsg('保存したわ。' + new Date().toLocaleTimeString('ja-JP') + ' 時点の森よ。');
+      renderSaveWarn();
+      /* B: the write changed the origin total — re-measure it.
+         While over the line this replaces the save line with
+         the size warning (the more important message). */
+      checkSaveSize();
+      refreshStorageEstimate();
+      return true;
+    }catch(e){
+      noteSaveFailed(saveFailKindOf(e), e);
+      /* a quota failure usually means the size warning applies
+         too — refresh it so both banner rows tell the truth */
+      checkSaveSize();
+      refreshStorageEstimate();
+      return false;
+    }
   }
   /* Old saves hold plain doubles for the economy fields; convert them
      to BigNumber at equal value (achievements, stats, tree purchases
@@ -215,19 +441,79 @@
     d.offlineReport = sanitizeOfflineReport(data.offlineReport);
     return normalizeSave(d);
   }
-  function loadGame(){
+  function tryParseSave(raw){
+    if(!raw) return null;
     try{
-      var raw = localStorage.getItem(SAVE_KEY);
-      if(!raw) return null;
       var data = JSON.parse(raw);
       if(!data || typeof data !== 'object') return null;
-      var d = normalizeLoadedData(data, true);
-      /* the save guard's baseline: this page now owns the revision
-         it just loaded, and may only overwrite saves up to it */
-      saveRev = (typeof d.rev === 'number' && isFinite(d.rev)) ? d.rev : 0;
-      saveStamp = (typeof d.savedAt === 'number' && isFinite(d.savedAt)) ? d.savedAt : 0;
-      return d;
+      return data;
     }catch(e){ return null; }
+  }
+  function saveRevOf(data){
+    return (data && typeof data.rev === 'number' && isFinite(data.rev)) ? data.rev : -1;
+  }
+  function saveStampOf(data){
+    return (data && typeof data.savedAt === 'number' && isFinite(data.savedAt)) ? data.savedAt : 0;
+  }
+  /* D: an unreadable main save's raw text is evacuated BEFORE
+     the fresh forest's first autosave can overwrite the main
+     key and cement the loss. Best-effort: if the evacuation
+     itself does not fit, the load still proceeds. */
+  function evacuateRawSave(raw){
+    try{ localStorage.setItem(RAW_SAVE_KEY, raw); saveRawEvacuated = true; }catch(e){}
+  }
+  function loadGame(){
+    var raw = null;
+    try{ raw = localStorage.getItem(SAVE_KEY); }catch(e){}
+    var prevRaw = null;
+    try{ prevRaw = localStorage.getItem(PREV_SAVE_KEY); }catch(e){}
+    var prevData = tryParseSave(prevRaw);
+    try{
+      var data = tryParseSave(raw);
+      if(data){
+        /* C, the anomaly half: by construction the previous
+           generation is exactly one write behind the main save,
+           so a stored prev NEWER than the main save (by revision)
+           means the main key was overwritten by something that
+           is not its successor — the reported chain, where a
+           failed load started fresh and the fresh autosave
+           cemented the loss over the real forest. The complete
+           older generation wins over the newer-but-not-a-
+           successor main. The baseline takes the main key's
+           savedAt into account (max), because this page HAS seen
+           that write and judged its content the lesser one — the
+           stale guard must not then stop the recovery's saves. */
+        if(prevData && saveRevOf(prevData) > saveRevOf(data)){
+          var pd = normalizeLoadedData(prevData, true);
+          saveRev = saveRevOf(prevData);
+          saveStamp = Math.max(saveStampOf(prevData), saveStampOf(data));
+          saveRecoveredFromPrev = true;
+          return pd;
+        }
+        var d = normalizeLoadedData(data, true);
+        /* the save guard's baseline: this page now owns the revision
+           it just loaded, and may only overwrite saves up to it */
+        saveRev = (typeof d.rev === 'number' && isFinite(d.rev)) ? d.rev : 0;
+        saveStamp = (typeof d.savedAt === 'number' && isFinite(d.savedAt)) ? d.savedAt : 0;
+        return d;
+      }
+    }catch(e){ /* the main path failed — evacuate and fall back */ }
+    /* D: whatever the main key held is preserved before the
+       fresh start below can overwrite it. */
+    if(raw) evacuateRawSave(raw);
+    /* C, the fallback half: the main save is missing or
+       unreadable, but a complete previous generation survives —
+       an older complete forest beats a newer empty/broken one. */
+    if(prevData){
+      try{
+        var fd = normalizeLoadedData(prevData, true);
+        saveRev = Math.max(0, saveRevOf(prevData));
+        saveStamp = saveStampOf(prevData);
+        saveRecoveredFromPrev = true;
+        return fd;
+      }catch(e){}
+    }
+    return null;
   }
   /* If the main save's bee garden came back pristine while the
      dedicated bee backup still holds a garden in progress, the main
@@ -379,4 +665,24 @@
     return normalizeLoadedData(data, false);
   }
   function setSaveMsg(t){ var el = $('saveMsg'); if(el) el.textContent = named(t); }
+  /* β verification hook (same pattern as window.__VINE2__):
+     lets the headless harness drive the save paths and read the
+     beta.64 save-health state. */
+  window.__SAVE__ = {
+    saveGame: saveGame,
+    loadGame: loadGame,
+    checkSaveSize: checkSaveSize,
+    refreshEstimate: refreshStorageEstimate,
+    totalBytes: storageTotalBytes,
+    health: function(){
+      return {
+        failing: saveFailing, kind: saveFailKind, errorName: saveFailErrorName,
+        sizeOver: saveSizeOver, warnBytes: SAVE_SIZE_WARN_BYTES,
+        quotaPressure: saveQuotaPressure, estimate: saveEstimate,
+        recoveredFromPrev: saveRecoveredFromPrev,
+        rawEvacuated: saveRawEvacuated,
+        rev: saveRev, stamp: saveStamp, stale: saveStale
+      };
+    }
+  };
 

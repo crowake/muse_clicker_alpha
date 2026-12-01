@@ -45,6 +45,15 @@
     <button type="button" class="alpha-warning-close" id="alphaWarningClose" aria-label="警告を閉じる">×</button>
   </div>
 <!-- ALPHA-WARNING:END -->
+  <!-- beta.64: standing save warning (shared by all lines — NOT
+       part of the alpha-only zones). Shown by renderSaveWarn()
+       while a save failure stands and/or the stored data is over
+       the size warning line; there is deliberately no dismiss
+       control, a row clears only when its condition clears. -->
+  <div class="save-warning" id="saveWarn" role="alert" style="display:none;">
+    <span class="save-warning-text" id="saveWarnFail" style="display:none;"></span>
+    <span class="save-warning-text" id="saveWarnSize" style="display:none;"></span>
+  </div>
   <div class="drawer-backdrop" id="panelBackdrop" aria-hidden="true"></div>
   <aside class="panel-drawer" id="panelDrawer" aria-label="操作パネル" aria-hidden="true">
     <div class="drawer-head">
@@ -978,7 +987,7 @@
             <div class="help-word">
               <button type="button" class="help-word-head" aria-expanded="false">セーブと復元</button>
               <div class="help-word-body">
-                <p class="note">進行はこの端末に自動で保存されるわ（10秒ごと＋閉じるとき）。セーブテキストを書き出して控えておけば、別の端末でも続きから育てられるの。復元は、テキストを貼って「読み込んで復元」よ。「ファイルで保存（.txt）」なら日時入りのファイル名でそのままダウンロードできて、復元も「ファイルから復元」でファイルを選ぶだけでいいわ。</p>
+                <p class="note">進行はこの端末に自動で保存されるわ（10秒ごと＋閉じるとき）。セーブテキストを書き出して控えておけば、別の端末でも続きから育てられるの。復元は、テキストを貼って「読み込んで復元」よ。「ファイルで保存（.txt）」なら日時入りのファイル名でそのままダウンロードできて、復元も「ファイルから復元」でファイルを選ぶだけでいいわ。保存がうまくいっていないときは、画面の上に警告が出続けるわ。そのときは閉じる前に必ず書き出しで控えを取ってね。最新の保存が読み込めなかったときは、ひとつ前の保存から自動で戻す仕組みもあるの。</p>
               </div>
             </div>
             <div class="help-word">
@@ -1097,6 +1106,7 @@
             <input type="file" id="saveFileInput" accept=".txt,text/plain" style="display:none;">
           </div>
           <p class="note" id="saveMsg" style="margin-top:10px;"></p>
+          <p class="note" id="saveDiag" style="margin-top:4px;opacity:.75;"></p>
           <div class="btnrow" style="margin-top:14px;">
             <button class="btn danger" id="hardResetBtn" type="button">ハードリセット（実績・核も消去）</button>
           </div>
@@ -1173,7 +1183,7 @@
         </div>
 <!-- ALPHA-CHEAT:END -->
 <!-- LINE-BUILDVER:BEGIN -->
-                <p class="build-ver" id="buildVer">森のミューズ クリッカー α v3.6.6-beta.63</p>
+                <p class="build-ver" id="buildVer">森のミューズ クリッカー α v3.6.6-beta.64</p>
 <!-- LINE-BUILDVER:END -->
       </div>
     </section>

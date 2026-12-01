@@ -1,5 +1,15 @@
 "use strict";
   /* ================= init ================= */
+  /* beta.64 (E): ask the browser to keep this origin's storage
+     persistent, so the save is not swept away by best-effort
+     eviction on a tight device. Fire-and-forget: the answer is
+     the browser's to give, and play must not wait on it. */
+  try{
+    if(navigator.storage && typeof navigator.storage.persist === 'function'){
+      var persistReq = navigator.storage.persist();
+      if(persistReq && typeof persistReq.catch === 'function') persistReq.catch(function(){});
+    }
+  }catch(e){}
   publishDefsSnapshot();
   /* the α-only cheat extra wires itself at the end of its own file;
      it does not exist on the beta / production lines */
@@ -75,6 +85,25 @@
     toast('留守の間に株が実りを終えてた <b>' + bootPlantReturn.plants + ' 株</b>（種 +' + bootPlantReturn.seeds + ' 戻ってきたわ）');
   }
   if(loadedSave) say('おかえりなさい。森は' + playerName() + 'の帰りを待ってたわ。');
+  /* beta.64 (C/D): a boot that recovered the forest from the
+     previous generation — or had to evacuate an unreadable save
+     and start fresh — says so out loud. A silent recovery would
+     be its own kind of surprise, and a silent fresh start after
+     a loss is exactly the failure this flight exists to end. */
+  if(saveRecoveredFromPrev){
+    toast('<b>前の保存から復旧したわ</b> 最新の保存が読み込めなかったみたいだから、ひとつ前の保存で森を戻したの。');
+    say('最新の保存が読み込めなかったみたい。ひとつ前の保存から森を戻したわ。');
+  }else if(saveRawEvacuated){
+    toast('<b>前の保存が読み込めなかったわ</b> 読み込めなかったデータは控えてあるの。新しい森から始めるわ。');
+    say('前の保存データが読み込めなかったわ……。読み込めなかったデータは控えてあるから、新しい森から始めましょ。');
+    setSaveMsg('前の保存データが読み込めなかったから、新しい森から始めたわ。読み込めなかったデータは端末に控えてあるの。');
+  }
+  /* beta.64 (B): the size warning is measured once at boot too,
+     so a bloated save is flagged before the first autosave. The
+     storage estimate half lands asynchronously and re-renders
+     the warning + the settings diagnostics line when it does. */
+  checkSaveSize();
+  refreshStorageEstimate();
   checkAchievements();
   /* initialisation (incl. the offline simulation above) is done:
      sounds from here on are live play, so the boot mute lifts.

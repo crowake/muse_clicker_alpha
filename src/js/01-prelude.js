@@ -19,6 +19,24 @@
      its state (above all the jobs), written on every save and
      reconciled in loadGame — see reconcileBPhaseBackup. */
   var BIRD_SAVE_KEY = "muse-clicker-beta-bird-v1";
+  /* beta.64 (C): the main save's previous generation, kept under
+     its own key outside the save JSON. saveGame copies the stored
+     main save here AFTER the new main write verifies, and loadGame
+     falls back to it when the main save is unreadable — or when
+     its revision is somehow older than this copy's, which means
+     the main key was overwritten by something that is not its
+     successor (the reported chain: a failed load started fresh
+     and its autosave cemented the loss). Only one generation is
+     kept, and only while both generations fit the size warning
+     line: a copy of a multi-MB save would itself guarantee the
+     quota failure it is meant to guard against. */
+  var PREV_SAVE_KEY = "muse-clicker-beta-save-prev-v1";
+  /* beta.64 (D): when the main save exists but cannot be read,
+     its raw text is evacuated here BEFORE the fresh forest's
+     autosave can overwrite the main key, so the original wording
+     survives as evidence and a recovery path even when no
+     previous generation exists. Written best-effort only. */
+  var RAW_SAVE_KEY = "muse-clicker-beta-save-raw-v1";
   var $ = function(id){ return document.getElementById(id); };
   var frame = $('frame'), svg = $('vineSvg'), particles = $('particles');
   var lineEl = $('museLine');

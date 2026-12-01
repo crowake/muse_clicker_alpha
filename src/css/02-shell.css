@@ -107,3 +107,20 @@
   .upg{display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--card-line);border-radius:14px;padding:12px 14px;}
   .upg .ic{flex:0 0 44px;width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:var(--bg);overflow:hidden;}
   .upg .ic svg{width:26px;height:26px;}
+
+  /* beta.64: the standing save warning bar (A/B). Sits at the
+     top of the wrap like the alpha warning, but in alarm colours
+     and with no dismiss control — renderSaveWarn() shows/hides
+     the two rows (failure / size) purely from the save-health
+     state, and a row stays until its condition clears. */
+  .save-warning{
+    display:flex;flex-direction:column;gap:4px;
+    margin:0 0 14px;padding:10px 14px;
+    background:#fdecec;border:1.5px solid #d64545;border-radius:12px;
+    color:#7a1f1f;font-size:13.5px;line-height:1.6;font-weight:700;
+    box-shadow:0 6px 18px rgba(190,40,40,.18);
+  }
+  @media (prefers-color-scheme: dark){
+    .save-warning{background:#3d1414;color:#ffb4b4;box-shadow:0 6px 18px rgba(0,0,0,.4);}
+  }
+  .save-warning-text{text-align:left;}

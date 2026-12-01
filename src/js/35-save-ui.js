@@ -55,15 +55,28 @@
       tendrils = []; sinceFlower = 0; lastStageIdx = 0;
       svg.innerHTML = '';
       frame.classList.remove('grown');
-      saveGame(true);
+      /* beta.64 (A): the restore's own save result decides the
+         message. The old flow overwrote saveGame's failure
+         wording with the success line unconditionally, so a
+         restore onto a full storage reported 「復元できたわ」
+         while nothing had actually been saved — the exact
+         chain behind the reported save loss. While the save is
+         failing, the failure wording (already in the save area
+         and the standing banner) is never painted over. */
+      var savedOk = saveGame(true);
       applyPlayerName();
       renderSettings();
       renderAchievements();
       renderStageList();
       checkStage();
       refresh();
-      setSaveMsg('復元できたわ。おかえりなさい、' + playerName() + '。');
-      say('おかえりなさい。森は' + playerName() + 'の帰りを待ってたわ。');
+      if(savedOk){
+        if(saveSizeOver) setSaveMsg('復元できたわ。おかえりなさい、' + playerName() + '。ただ、保存データが大きくなっているから、書き出しで控えを取っておいてね。');
+        else setSaveMsg('復元できたわ。おかえりなさい、' + playerName() + '。');
+        say('おかえりなさい。森は' + playerName() + 'の帰りを待ってたわ。');
+      }else{
+        say('復元はできたけど、保存できていないわ。画面上の警告を見てね。');
+      }
     }catch(e){
       setSaveMsg('読み込めなかったわ……テキストが壊れていないか確かめてね。');
     }
@@ -97,7 +110,11 @@
     state = defaultState();
     state.settings = keepSettings;
     saveRev = 0; saveStamp = 0; saveStale = false;
-    try{ localStorage.removeItem(SAVE_KEY); localStorage.removeItem(BEE_SAVE_KEY); localStorage.removeItem(FRUIT_SAVE_KEY); localStorage.removeItem(BIRD_SAVE_KEY); }catch(e){}
+    saveFailing = false; saveFailKind = '';
+    /* beta.64: the previous generation and the evacuated raw
+       text go with the main save — a hard reset must never let
+       the load fallback resurrect the forest it just erased */
+    try{ localStorage.removeItem(SAVE_KEY); localStorage.removeItem(BEE_SAVE_KEY); localStorage.removeItem(FRUIT_SAVE_KEY); localStorage.removeItem(BIRD_SAVE_KEY); localStorage.removeItem(PREV_SAVE_KEY); localStorage.removeItem(RAW_SAVE_KEY); }catch(e){}
     tendrils = []; sinceFlower = 0; lastStageIdx = 0;
     svg.innerHTML = '';
     frame.classList.remove('grown');
