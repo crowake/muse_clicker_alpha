@@ -442,6 +442,38 @@
     if(!isFinite(n) || !(n >= 1)) return fb;
     return Math.min(1000000, Math.floor(n));
   }
+  /* beta.63: the depth input's parser — the beta.55 robust
+     style (full-width folding; uninterpretable input — symbols,
+     emoji, blanks, negatives — NOT adopted, the fallback is
+     the depth already in effect), tightened to integers only:
+     a depth is a whole step, so a value that does not denote
+     an integer exactly (2.5, 1e-1) falls back instead of being
+     floored. Exponent notation that DOES denote an integer
+     (1e2 = 100) is adopted, as in the filter parser. The
+     result is deliberately not clamped to the current depth
+     here: digSetTier applies [1, digTierMax()] on every path,
+     so an over-deep entry clamps there, and NaN / Infinity can
+     never reach the logic or a save. */
+  function digParseTierInput(str, fallback){
+    var fb = Math.floor(Number(fallback));
+    if(!isFinite(fb) || fb < 1) fb = 1;
+    if(typeof str !== 'string' && typeof str !== 'number') return fb;
+    var s = String(str).trim()
+      .replace(/[０-９]/g, function(c){ return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); })
+      .replace(/．/g, '.').replace(/，/g, '')
+      .replace(/[Ｅｅ]/g, 'e').replace(/＋/g, '+').replace(/[－]/g, '-')
+      .replace(/[\s　]/g, '');
+    if(!s) return fb;
+    if(!/^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(s)) return fb;
+    var n = Number(s);
+    if(!isFinite(n) || !(n >= 1) || Math.floor(n) !== n) return fb;
+    return n;
+  }
+  function digCommitTierInput(str){
+    var cur = Math.min(digTierMax(), Math.max(1, Math.floor(Number(dig().tier) || 1)));
+    digTierDraft = null;
+    digSetTier(digParseTierInput(str, cur));
+  }
   /* How many categories of a filter actually participate: On
      flag set AND carrying a selection. A filter with zero
      participating categories matches NOTHING (the bulk-select
@@ -508,6 +540,20 @@
   var digSelection = {};
   var digDetailUid = null;
   var digFilterStage = null;
+  /* beta.63: the depth stepper input's draft — the text being
+     typed into #digTierInput, held across skeleton rebuilds so
+     a mid-typing rebuild (a find landing, say) loses neither
+     the text nor the focus. Session-only; the committed depth
+     itself lives in state.dig.tier exactly as before.
+     digTierRebuilding marks the dig body's own innerHTML swap:
+     removing the focused input makes the browser fire
+     change / focusout for it DURING the swap, and those events
+     do reach the delegated commit handlers (measured in the
+     beta.63 harness probes) — without the guard, a rebuild
+     would silently commit a half-typed draft as the new depth
+     and drop the focus. */
+  var digTierDraft = null;
+  var digTierRebuilding = false;
   function digViewMode(){ return (state.settings && state.settings.digView === 'list') ? 'list' : 'grid'; }
   function digSelectable(it){
     if(!it) return false;
@@ -861,34 +907,30 @@
        directly under its heading */
     h += '<p class="note" style="margin-bottom:8px;">根が土を調べはじめた。調査が満ちるたび、種や、装備になる化石・琥珀を掘り出すわ。</p>';
     h += '<p class="note" style="margin-bottom:8px;">根が土の中を静かに調べているわ。深い層ほど、高いレベルの装備が眠っているの。詳しくはヘルプへ。</p>';
-    /* beta.61: the tier row lives in a height-capped, internally
-       scrolling box. Depth is uncapped (beta.51), so one button
-       per depth otherwise stretches the soil tab further with
-       every roots1 completion (Tsugumi, 2026-12-01: the depth
-       list makes the tab "much longer"). The buttons themselves,
-       their order and the tap behaviour are unchanged — only the
-       overflow is contained. */
-    h += '<div id="digTierRow" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;max-height:150px;overflow-y:auto;">';
-    /* beta.52 (audit B3): display-only cap on the tier-button
-       row. Depth itself is uncapped and the sanitize corruption
-       guard allows up to 100000, but rendering one button per
-       tier would mean up to 100k DOM nodes for a tampered save.
-       Real play gains +1 depth per roots1 completion priced from
-       1.35e9 work, so 1000 buttons sit far beyond any plausible
-       depth; the saved depth, the selected tier and all digging
-       logic are untouched — only the button row stops there,
-       with the currently selected tier's button still shown
-       (appended after the row) if it lies past the cap. */
-    var tierBtnMax = Math.min(digTierMax(), 1000);
-    for(var t = 1; t <= tierBtnMax; t++){
-      var band = digBandFor(t);
-      h += '<button type="button" data-digact="tier" data-digtier="' + t + '" style="' + (t === tier ? DIG_BTN_ON : DIG_BTN) + '">深さ' + t + '（調査 ' + digReqFor(t) + 'pt・Lv' + band[0] + '〜' + band[1] + '）</button>';
-    }
-    if(tier > tierBtnMax){
-      var bandNow = digBandFor(tier);
-      h += '<button type="button" data-digact="tier" data-digtier="' + tier + '" style="' + DIG_BTN_ON + '">深さ' + tier + '（調査 ' + digReqFor(tier) + 'pt・Lv' + bandNow[0] + '〜' + bandNow[1] + '）</button>';
-    }
-    h += '</div>';
+    /* beta.63 (Ake, 2026-12-01): the depth picker is a stepper
+       plus a numeric input — one row, however deep the roots
+       have gone. It replaces the per-depth button list (beta.51)
+       wholesale, capped scroll box and all (beta.61): depth is
+       uncapped, so the list grew a button per roots1 completion
+       and stretched the soil tab without limit (Tsugumi,
+       2026-12-01). The selected depth's survey cost and level
+       band — the information each button carried — stay on the
+       row and switch with the selection, and the row also names
+       the deepest open depth. Steppers stop at both ends
+       (digSetTier clamps, and the buttons render disabled
+       there); the input commits through digCommitTierInput
+       (robust parsing) and, while it is being edited, shows
+       the session draft (digTierDraft), restored after any
+       rebuild so typing survives finds landing. */
+    var tierMaxNow = digTierMax();
+    var bandSel = digBandFor(tier);
+    h += '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">'
+      + '<span style="font-weight:700;font-size:13px;color:var(--ink-soft);">深さ</span>'
+      + '<button type="button" data-digact="tierprev" style="' + DIG_BTN + '"' + (tier <= 1 ? ' disabled' : '') + '>−</button>'
+      + '<input id="digTierInput" type="text" inputmode="numeric" autocomplete="off" value="' + tier + '" aria-label="掘る深さ" style="font-family:inherit;font-weight:700;border:1px solid var(--card-line);background:var(--bg);color:var(--ink);border-radius:8px;padding:6px 8px;font-size:12.5px;width:64px;text-align:center;">'
+      + '<button type="button" data-digact="tiernext" style="' + DIG_BTN + '"' + (tier >= tierMaxNow ? ' disabled' : '') + '>＋</button>'
+      + '<span class="note" style="margin:0;">（調査 ' + req + 'pt・Lv' + bandSel[0] + '〜' + bandSel[1] + '）／ 深さ ' + tierMaxNow + ' まで</span>'
+      + '</div>';
     var pct = Math.max(0, Math.min(100, (d.prog || 0) / req * 100));
     /* beta.60: the survey readouts carry stable ids and are
        refreshed by digVolatileSync on every pass — the values
@@ -897,18 +939,31 @@
     h += '<div class="bee-bar" aria-hidden="true"><div id="digSurveyFill" style="width:' + pct.toFixed(1) + '%;background:#6b8f4e;"></div></div>';
     h += '<p class="note" style="margin:6px 0 0;">調査回数 <b id="digDugTxt">' + (d.totalDug || 0) + '</b>・発掘数 <b id="digFoundTxt">' + (d.totalFound || 0) + '</b>（琥珀と化石の合計）</p>';
     h += '<div id="digRecentBox">' + digRecentHtml() + '</div>';
+    /* beta.63: harvest the depth input's live text BEFORE the
+       rebuild destroys it, and guard the swap itself: the
+       focusin/input listeners keep digTierDraft current while
+       typing, but the draft is re-read from the element at the
+       last possible moment so no event-delivery assumption
+       remains, and digTierRebuilding keeps the removal's own
+       blur/change (which fire during the swap and DO reach the
+       delegated handlers) from committing the half-typed text. */
+    var oldTin = document.getElementById('digTierInput');
+    if(oldTin && document.activeElement === oldTin) digTierDraft = oldTin.value;
     var db = $('digBody');
+    digTierRebuilding = true;
     if(db) db.innerHTML = h;
-    /* beta.61: a rebuild re-creates the tier row from scratch, so
-       bring the selected tier back into the capped row's view —
-       otherwise selecting a deep tier (or any rebuild while the
-       row is scrolled) leaves the current depth out of sight. */
-    var trow = document.getElementById('digTierRow');
-    if(trow){
-      var onBtn = trow.querySelector('button[data-digtier="' + tier + '"]');
-      if(onBtn){
-        var rr = trow.getBoundingClientRect(), br = onBtn.getBoundingClientRect();
-        if(br.top < rr.top || br.bottom > rr.bottom) trow.scrollTop += (br.top - rr.top) - 6;
+    digTierRebuilding = false;
+    /* beta.63: a rebuild re-creates the depth input from
+       scratch; if the player is mid-edit, hand the new input
+       the draft text and the focus back (caret at the end), so
+       the rebuild is invisible to the typing. */
+    if(digTierDraft != null){
+      var tin = document.getElementById('digTierInput');
+      if(tin){
+        if(tin.value !== digTierDraft) tin.value = digTierDraft;
+        tin.focus();
+        var tlen = tin.value.length;
+        try{ tin.setSelectionRange(tlen, tlen); }catch(_){ }
       }
     }
     var e = '';
@@ -1030,6 +1085,8 @@
        robust number parser, protection, selection mode and
        bulk dismantle, for the harness */
     parseFilterNum: digParseFilterNum,
+    /* beta.63: the depth stepper input's parser, for the harness */
+    parseTierInput: digParseTierInput,
     filterMatch: function(f, uid){ var it = digItemByUid(uid); return it ? digFilterMatch(sanitizeDigFilter(f), it) : null; },
     filterActiveCount: function(f){ return digFilterActiveCount(sanitizeDigFilter(f)); },
     emptyFilter: function(){ return defaultDigFilter(); },
@@ -1088,7 +1145,12 @@
      the soil pane and the detail modal (beta.55) */
   function digDispatchAct(b){
     var act = b.getAttribute('data-digact'), uid = b.getAttribute('data-diguid');
-    if(act === 'tier') digSetTier(Number(b.getAttribute('data-digtier')) || 1);
+    if(act === 'tierprev' || act === 'tiernext'){
+      /* beta.63: the depth steppers. digSetTier clamps to
+         [1, digTierMax()], so both ends simply stop. */
+      var tcur = Math.min(digTierMax(), Math.max(1, Math.floor(Number(dig().tier) || 1)));
+      digSetTier(tcur + (act === 'tiernext' ? 1 : -1));
+    }
     else if(act === 'equip'){ if(!digEquip(uid)) toast('装備枠がいっぱいよ'); }
     else if(act === 'unequip') digUnequip(uid);
     else if(act === 'dismantle'){
@@ -1144,6 +1206,47 @@
       digSig = '';
       renderDig(true);
     });
+    /* beta.63: the depth input's editing lifecycle, delegated
+       from the soil card like the click dispatch. Typing only
+       updates the session draft; the depth commits through the
+       robust parser on change / focusout (whichever the browser
+       fires first — the commit is idempotent) or on Enter.
+       The blur-path commits deliberately do NOT rebuild here:
+       focusout fires mid-gesture when the player taps a stepper
+       straight after typing, and rebuilding then would detach
+       that button before its click lands, swallowing the step.
+       digSetTier has already cleared the signature, so the
+       soil pane's next render pass (or the click dispatch's
+       own renderDig) rebuilds with the committed depth. */
+    if(sc){
+      sc.addEventListener('focusin', function(ev){
+        if(ev.target && ev.target.id === 'digTierInput') digTierDraft = ev.target.value;
+      });
+      sc.addEventListener('input', function(ev){
+        if(ev.target && ev.target.id === 'digTierInput') digTierDraft = ev.target.value;
+      });
+      sc.addEventListener('keydown', function(ev){
+        if(ev.target && ev.target.id === 'digTierInput' && (ev.key === 'Enter' || ev.keyCode === 13)){
+          ev.preventDefault();
+          digCommitTierInput(ev.target.value);
+          /* blur BEFORE the rebuild: the commit has settled the
+             depth, and the rebuild's draft harvest must not
+             resurrect the just-committed raw text (a full-width
+             ７, a clamped 1e2, a rejected @) over the stored
+             value the skeleton is about to paint. The blur's
+             own focusout commit is a no-op — the draft is
+             already cleared. */
+          ev.target.blur();
+          renderDig(true);
+        }
+      });
+      var digTierBlurCommit = function(ev){
+        if(digTierRebuilding) return; /* the rebuild's own removal blur, not the player's */
+        if(ev.target && ev.target.id === 'digTierInput' && digTierDraft != null) digCommitTierInput(ev.target.value);
+      };
+      sc.addEventListener('change', digTierBlurCommit);
+      sc.addEventListener('focusout', digTierBlurCommit);
+    }
     /* beta.55: the dig modals live outside the soil card, so
        they carry their own listeners */
     var dm = $('digDetailModal');
