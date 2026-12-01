@@ -525,14 +525,28 @@
      session-only with the other two systems, and a filter that
      carries no mode (every save written before beta.62)
      sanitises to 'and' — the pre-beta.62 behaviour, exactly.
-     Polarity is
-     positive in every system — what you select is what is
-     picked. sanitizeDigFilter is the load-side half of the
+     beta.66: the shape also carries a polarity — 'match' (the
+     default; the system's action lands on the items that match,
+     which is the pre-beta.66 behaviour in all three systems) or
+     'except' (the action lands on everything that does NOT
+     match). The editor names the two sides per system, in each
+     system's own reading: for display and bulk-select the match
+     side is the whitelist and the except side the blacklist;
+     for auto-dismantle the match side is the blacklist (the
+     dismantle list) and the except side the whitelist (the
+     keep list — matches stay, everything else converts). A
+     filter with no active condition is inactive in BOTH
+     polarities (digFilterPicks in 29-dig enforces it), so an
+     empty keep list can never dismantle the whole intake and
+     an empty blacklist can never select everything. A filter
+     carrying no polarity (every save written before beta.66)
+     sanitises to 'match' — the old behaviour, exactly.
+     sanitizeDigFilter is the load-side half of the
      numeric-input robustness rule: anything uninterpretable is
      dropped, every number is finite and range-clamped, so no
      NaN / Infinity can ever ride into logic or a save through
      a filter. */
-  function defaultDigFilter(){ return { rarityOn:false, rarities:[], levelOn:false, levelDir:'le', levelVal:10, catsOn:false, cats:[], propsOn:false, props:{}, propsMode:'and' }; }
+  function defaultDigFilter(){ return { rarityOn:false, rarities:[], levelOn:false, levelDir:'le', levelVal:10, catsOn:false, cats:[], propsOn:false, props:{}, propsMode:'and', polarity:'match' }; }
   function sanitizeDigFilter(src){
     var f = defaultDigFilter();
     if(!src || typeof src !== 'object') return f;
@@ -565,6 +579,10 @@
     /* beta.62: anything but the literal 'or' reads as 'and',
        so mode-less legacy filters keep the old join exactly */
     f.propsMode = (src.propsMode === 'or') ? 'or' : 'and';
+    /* beta.66: anything but the literal 'except' reads as
+       'match', so polarity-less legacy filters keep the old
+       action-on-matches behaviour exactly */
+    f.polarity = (src.polarity === 'except') ? 'except' : 'match';
     return f;
   }
   function sanitizeDig(src, host){

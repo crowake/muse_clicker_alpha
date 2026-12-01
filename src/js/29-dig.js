@@ -294,9 +294,13 @@
        hold structurally. The auto rule is checked first; the
        cap catches what the rule lets through when the inventory
        is full, and either way the find becomes points on the
-       spot instead of entering the list. */
+       spot instead of entering the list. beta.66: the rule is
+       read through digFilterPicks, so its polarity decides
+       whether the matches convert (the dismantle list) or
+       everything but the matches converts (the keep list);
+       with no active condition it claims nothing either way. */
     var autoWhy = '';
-    if(digFilterMatch(d.autoFilter, it)) autoWhy = '自動分解';
+    if(digFilterPicks(d.autoFilter, it)) autoWhy = '自動分解';
     else if((d.items || []).length >= DIG_ITEM_CAP) autoWhy = '所持上限のため自動分解';
     if(autoWhy){
       var ay = digDismantleYield(it);
@@ -531,6 +535,29 @@
     }
     return any;
   }
+  /* beta.66: polarity — whether a filter system's action
+     claims this item. 'match' (the default, and the only
+     reading of a polarity-less filter) claims the matches,
+     exactly as every system behaved before beta.66; 'except'
+     claims everything the matcher does NOT pick. The safety
+     catch comes first: a filter with NO active condition is
+     inactive in both polarities and claims nothing — without
+     it, a whitelist auto-dismantle rule with an empty keep
+     list would convert every new find, and a blacklist
+     bulk-select with no conditions would select everything.
+     (digFilterMatch alone already returns false when nothing
+     is active, so the 'match' side inherits the catch; the
+     'except' side needs it stated.) The equipped / protected
+     exemptions are NOT here: they live at the call sites, as
+     before (auto-dismantle judges a fresh item, which is
+     never equipped or locked; bulk-select filters through
+     digSelectable; the display filter only narrows a list). */
+  function digFilterPicks(f, it){
+    if(!f || !it) return false;
+    if(digFilterActiveCount(f) <= 0) return false;
+    var m = digFilterMatch(f, it);
+    return (f.polarity === 'except') ? !m : m;
+  }
   /* session-only UI state (never saved): the display and
      bulk-select filter states, selection mode and its picks,
      the open detail item, and the staged filter edit */
@@ -583,7 +610,7 @@
     var added = 0;
     (dig().items || []).forEach(function(it){
       if(!digSelectable(it) || digSelection[it.uid]) return;
-      if(digFilterMatch(digSelFilter, it)){ digSelection[it.uid] = true; added++; }
+      if(digFilterPicks(digSelFilter, it)){ digSelection[it.uid] = true; added++; }
     });
     digSig = '';
     return added;
@@ -787,12 +814,35 @@
     var f = digFilterStage.f;
     var h = '';
     if(digFilterStage.target === 'auto'){
-      h += '<p class="note" style="margin:0 0 4px;">掘れた瞬間に、条件に合う物をその場で分解ポイントに変えるわ。判定は新規入手の時だけ。残したい物には先に<b>保護</b>を付けておいて——保護中と装備中は、ここに合っても分解されないの。条件を何も有効にしなければ、自動分解は働かないわ。</p>';
+      h += '<p class="note" style="margin:0 0 4px;">掘れた瞬間に、条件に合う物をその場で分解ポイントに変えるわ。判定は新規入手の時だけ。残したい物には先に<b>保護</b>を付けておいて——保護中と装備中は、ここに合っても分解されないの。条件を何も有効にしなければ、自動分解は働かないわ。極性で「一致だけ残す」を選んだ時は、条件に合わない新着が全部その場で分解されるの。残したいレア度や効果は、条件に入れ忘れないでね。</p>';
     } else if(digFilterStage.target === 'select'){
-      h += '<p class="note" style="margin:0 0 4px;">条件を決めるだけでは選択は変わらないわ。「該当を全選択」を押した時に、この条件に合う物がまとめて選択されるの。</p>';
+      h += '<p class="note" style="margin:0 0 4px;">条件を決めるだけでは選択は変わらないわ。「該当を全選択」を押した時に、極性で決めた対象——条件に合う物、または合わない物——がまとめて選択されるの。</p>';
     } else {
       h += '<p class="note" style="margin:0 0 4px;">所持品の表示を絞り込むわ。条件は他のフィルターとは別々に覚えるの。</p>';
     }
+    /* beta.66: polarity — whether this system's action lands
+       on the matches or on everything else. The list names
+       follow each system's own reading: for display and
+       bulk-select the match side is the whitelist; for
+       auto-dismantle the match side is the dismantle list
+       (blacklist) and the other side the keep list
+       (whitelist). With no condition active the filter does
+       nothing in either polarity (see digFilterPicks). */
+    var polMatchLabel, polExceptLabel;
+    if(digFilterStage.target === 'auto'){
+      polMatchLabel = 'ブラックリスト（一致を分解）';
+      polExceptLabel = 'ホワイトリスト（一致だけ残す）';
+    } else if(digFilterStage.target === 'select'){
+      polMatchLabel = 'ホワイトリスト（一致を全選択）';
+      polExceptLabel = 'ブラックリスト（一致以外を全選択）';
+    } else {
+      polMatchLabel = 'ホワイトリスト（一致だけ表示）';
+      polExceptLabel = 'ブラックリスト（一致を隠す）';
+    }
+    h += '<div style="margin-top:12px;"><div style="font-weight:700;font-size:13.5px;">極性（リストの読み方）</div>'
+      + '<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:4px;font-size:13px;">'
+      + '<label><input type="radio" name="digFPolarity" data-fpol="match"' + (f.polarity === 'except' ? '' : ' checked') + '> ' + polMatchLabel + '</label>'
+      + '<label><input type="radio" name="digFPolarity" data-fpol="except"' + (f.polarity === 'except' ? ' checked' : '') + '> ' + polExceptLabel + '</label></div></div>';
     /* rarity: multi-select, OR within the category */
     h += digFilterSectionHead('rarity', 'レア度（複数選んだら、そのどれか）', f.rarityOn);
     h += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;">';
@@ -1012,7 +1062,7 @@
     }
     var invAll = (d.items || []).filter(function(it){ return d.equipped.indexOf(it.uid) < 0; });
     var inv = invAll;
-    if(digFilterActiveCount(digViewFilter) > 0) inv = invAll.filter(function(it){ return digFilterMatch(digViewFilter, it); });
+    if(digFilterActiveCount(digViewFilter) > 0) inv = invAll.filter(function(it){ return digFilterPicks(digViewFilter, it); });
     if(invAll.length){
       /* beta.60: one rebuild paints at most digShowLimit cells
          (see the constant's comment). The heading always tells
@@ -1088,6 +1138,8 @@
     /* beta.63: the depth stepper input's parser, for the harness */
     parseTierInput: digParseTierInput,
     filterMatch: function(f, uid){ var it = digItemByUid(uid); return it ? digFilterMatch(sanitizeDigFilter(f), it) : null; },
+    /* beta.66: the polarity-aware claim, for the harness */
+    filterPicks: function(f, uid){ var it = digItemByUid(uid); return it ? digFilterPicks(sanitizeDigFilter(f), it) : null; },
     filterActiveCount: function(f){ return digFilterActiveCount(sanitizeDigFilter(f)); },
     emptyFilter: function(){ return defaultDigFilter(); },
     sanitizeFilter: function(f){ return sanitizeDigFilter(f); },
@@ -1283,6 +1335,8 @@
           f.cats = Array.prototype.map.call(fbody.querySelectorAll('input[data-fcat]:checked'), function(x){ return x.getAttribute('data-fcat'); });
         }else if(t.hasAttribute && t.hasAttribute('data-fpmode')){
           f.propsMode = (t.getAttribute('data-fpmode') === 'or') ? 'or' : 'and';
+        }else if(t.hasAttribute && t.hasAttribute('data-fpol')){
+          f.polarity = (t.getAttribute('data-fpol') === 'except') ? 'except' : 'match';
         }else if(t.id === 'digFLevelDir'){
           f.levelDir = (t.value === 'ge') ? 'ge' : 'le';
         }
