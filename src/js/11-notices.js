@@ -167,6 +167,7 @@
     { p: 'bulk', shop: true, seed: function(){ return bulkUnlocked() ? ['bulk'] : []; } },
     { p: 'oncebulk', shop: true, seed: function(){ return state.ach.asc_t5 ? ['oncebulk'] : []; } },
     { p: 'hivebulk', shop: true, seed: function(){ return state.ach.hive_t1000 ? ['hivebulk'] : []; } },
+    { p: 'digfollow', shop: true, seed: function(){ return state.ach.dig_t100 ? ['digfollow'] : []; } },
     { p: 'capbreak:', shop: true, seed: function(){ var ks = []; if(state.ach.reach_t17) ks.push('capbreak:1'); if(state.ach.reach_t50) ks.push('capbreak:2'); if(state.ach.reach_t125) ks.push('capbreak:3'); return ks; } },
     { p: 'bee', shop: true, clear: ['panel:bee', 'card:bee'], seed: function(){ var ks = []; if(state.bee && state.bee.fields) BEE_FIELDS.forEach(function(f){ if(state.bee.fields[f.id]) ks.push('bee:' + f.id); }); return ks; } },
     { p: 'soil', shop: true, clear: ['panel:soil', 'card:soil'], seed: function(){ return soilUnlocked() ? ['soil'] : []; } },

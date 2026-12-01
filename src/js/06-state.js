@@ -504,7 +504,7 @@
      value is computed from the item's level (see digPropValue), so
      rarity can never affect a value. Equipment, inventory and
      points are permanent: ascension never touches state.dig. */
-  function defaultDig(){ return { v:1, tier:1, depth:1, prog:0, items:[], equipped:[], points:0, slotsBonus:0, totalFound:0, totalDug:0, autoFilter: defaultDigFilter() }; }
+  function defaultDig(){ return { v:1, tier:1, depth:1, prog:0, items:[], equipped:[], points:0, slotsBonus:0, totalFound:0, totalDug:0, tierFollow:false, autoFilter: defaultDigFilter() }; }
   /* beta.55: the equipment filter shape, shared by the three
      filter systems (display / bulk-select / auto-dismantle).
      Only the auto-dismantle rule is stored (on state.dig, via
@@ -609,6 +609,12 @@
     var tierMax = d.depth;
     var t = Math.floor(Number(src.tier) || 0);
     d.tier = Math.min(Math.max(1, t || 1), tierMax);
+    /* beta.72: the deepest-follow preference. Only the literal
+       true survives; the flag alone never activates the follow —
+       digFollowUnlocked (the dig_t100 achievement) gates every
+       application, so an imported flag without the achievement
+       behind it is inert. */
+    if(src.tierFollow === true) d.tierFollow = true;
     var pg = Number(src.prog); if(isFinite(pg) && pg > 0) d.prog = pg;
     ['points','slotsBonus','totalFound','totalDug'].forEach(function(k){ var v = Math.floor(Number(src[k]) || 0); if(v > 0) d[k] = v; });
     if(Array.isArray(src.items)){
@@ -1161,7 +1167,7 @@
       newsSeen: {},
       newsLog: [],
       run: { dew: { m:0, e:0 }, flowers: 0, capGranted: false },
-      stats: { totalClicks:0, totalDew:{ m:0, e:0 }, totalFlowers:0, ascensions:0, totalCores:0, playSeconds:0, upgradesBought:0, maxOnceOwned:0, onceBought:0, caps:0, primalDiscovered:false, mysteryTotal:0, eventsSeen:0, alrauneSeen:0, maxRunLog:0, fruits:0 },
+      stats: { totalClicks:0, totalDew:{ m:0, e:0 }, totalFlowers:0, ascensions:0, totalCores:0, playSeconds:0, upgradesBought:0, maxOnceOwned:0, onceBought:0, caps:0, primalDiscovered:false, mysteryTotal:0, eventsSeen:0, alrauneSeen:0, maxRunLog:0, fruits:0, digMaxTier:0 },
       settings: defaultSettings(),
       offlineReport: null,
       rev: 0,

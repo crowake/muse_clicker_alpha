@@ -13,6 +13,7 @@
   function achLayerLocked(catId){
     if(catId === 'bee' || catId === 'hive') return !beeUnlocked();
     if(catId === 'soil') return !soilUnlocked();
+    if(catId === 'dig') return !digUnlocked();
     if(catId === 'fruit') return !fruitUnlocked();
     if(catId === 'bird') return !birdUnlocked();
     if(catId === 'vine') return !vineUnlocked();
@@ -63,6 +64,9 @@
       }else if(a.id === 'hive_t1000'){
         sayPriority('千匹の羽音……森が蜂で満ちてきたわ。巣箱は、これからは買えるだけまとめて増やせるわよ。');
         notifyNew('hivebulk', '巣箱のまとめ買い');
+      }else if(a.id === 'dig_t100'){
+        sayPriority('{PlayerName}、根が百段の深さまで届いたわね。その深さを覚えた根は、もう迷わないわ——発掘の深さに「最深部への自動追従」が付いたの。深さが増えたら、掘る段も一番深いところへ付いていくわよ。');
+        notifyNew('digfollow', '最深部への自動追従');
       }else if(a.id === 'replant_t4500'){
         sayPriority('{PlayerName}、巡る蔦がずいぶん遠くまで伸びたわね。その巡りの記憶で、植え継ぎの技を覚えたわ——これからは転輪しても、育てている株はそのまま園に残るの。それに転輪のときに植わっていた構成は森が覚えていてくれるから、果樹園に「前回の構成で植える」ボタンも現れたはずよ。');
       }

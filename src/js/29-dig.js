@@ -131,11 +131,27 @@
     return v >= 1 ? v : 1;
   }
   function digTierMax(){ return digDepth(); }
+  /* beta.72: the deepest-follow unlock, in the asc_t5 /
+     hive_t1000 mould — the feature reads the achievement, and
+     the achievement (dig_t100) reads stats.digMaxTier. Both
+     halves are required here: the saved tierFollow flag alone
+     never activates anything (an imported flag without the dig
+     record behind it stays inert), and the metric alone does
+     not switch the preference on. */
+  function digFollowUnlocked(){
+    return !!(state.ach && state.ach.dig_t100)
+        && (state.stats ? (state.stats.digMaxTier || 0) : 0) >= 100;
+  }
   function digGrantDepth(n){
     var add = Math.floor(Number(n) || 0);
     if(!(add > 0)) return digDepth();
     var d = dig();
     d.depth = digDepth() + add;
+    /* beta.72: every depth increase funnels through here
+       (roots1 / oq15 / oq16 rewards), so the follow hooks in at
+       this one point: while the preference is on AND the unlock
+       holds, the digging tier rides to the new deepest tier. */
+    if(d.tierFollow && digFollowUnlocked()) d.tier = digDepth();
     digSig = '';
     return d.depth;
   }
@@ -335,6 +351,14 @@
       if(!(d.prog >= req)) break;
       d.prog -= req;
       d.totalDug = (d.totalDug || 0) + 1;
+      /* beta.72: record the deepest tier actually dug at —
+         the dig achievements' metric (stats.digMaxTier). It is
+         written here, in the one loop that turns survey
+         progress into finds, so it counts real digs only:
+         never the reached depth on its own, and never the
+         debug hook's forceFind. */
+      var dugTier = digTierN(d.tier);
+      if(state.stats && dugTier > (state.stats.digMaxTier || 0)) state.stats.digMaxTier = dugTier;
       digGrantFind(d.tier);
       guard++;
     }
@@ -353,6 +377,13 @@
   function digSetTier(t){
     var d = dig();
     d.tier = Math.min(digTierMax(), Math.max(1, Math.floor(Number(t) || 1)));
+    /* beta.72: every manual tier path funnels through here
+       (steppers, the numeric input, the deepest button).
+       Setting a tier BELOW the deepest switches the follow
+       off — the player's explicit choice wins — while landing
+       exactly on the deepest (the 最深部 button included)
+       leaves the preference untouched. */
+    if(d.tierFollow && d.tier < digTierMax()) d.tierFollow = false;
     digSig = '';
   }
   /* ---- equip / dismantle / reroll ---- */
@@ -965,7 +996,14 @@
       digViewMode(), JSON.stringify(digViewFilter), digSelectMode ? 'sel' : '',
       Object.keys(digSelection).filter(function(u){ return digSelection[u]; }).sort().join(','),
       JSON.stringify(d.autoFilter || null),
-      digShowLimit];
+      digShowLimit,
+      /* beta.72: the follow row is skeleton content — the
+         preference, the unlock, and (while locked) the dug-max
+         progress it shows all belong to the signature, so the
+         row can never render stale. digMaxTier moves only when
+         a new deepest tier is dug, so this costs no churn. */
+      d.tierFollow ? 'fol' : '', digFollowUnlocked() ? 'folok' : '',
+      (state.stats && state.stats.digMaxTier) || 0];
     var sig = sigParts.join('|');
     if(sig === digSig || !renderStdGate('dig', force)){
       /* no rebuild this pass: either nothing the skeleton
@@ -1004,8 +1042,26 @@
       + '<button type="button" data-digact="tierprev" style="' + DIG_BTN + '"' + (tier <= 1 ? ' disabled' : '') + '>−</button>'
       + '<input id="digTierInput" type="text" inputmode="numeric" autocomplete="off" value="' + tier + '" aria-label="掘る深さ" style="font-family:inherit;font-weight:700;border:1px solid var(--card-line);background:var(--bg);color:var(--ink);border-radius:8px;padding:6px 8px;font-size:12.5px;width:64px;text-align:center;">'
       + '<button type="button" data-digact="tiernext" style="' + DIG_BTN + '"' + (tier >= tierMaxNow ? ' disabled' : '') + '>＋</button>'
+      /* beta.72 (Ake, 2026-12-02): the deepest button — one tap
+         to the frontier, available from the moment excavation
+         opens (no unlock, no new state: it is digSetTier to
+         the max, nothing more). */
+      + '<button type="button" data-digact="tiermax" style="' + DIG_BTN + '"' + (tier >= tierMaxNow ? ' disabled' : '') + '>最深部</button>'
       + '<span class="note" style="margin:0;">（調査 ' + req + 'pt・Lv' + bandSel[0] + '〜' + bandSel[1] + '）／ 深さ ' + tierMaxNow + ' まで</span>'
       + '</div>';
+    /* beta.72: the deepest-follow row, directly under the
+       picker. Unlocked, it is a plain toggle button in the
+       pane's own button style; locked, the row is a hint that
+       names the unlocking achievement and shows the dug-max
+       progress toward it. */
+    if(digFollowUnlocked()){
+      h += '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">'
+        + '<button type="button" data-digact="tierfollow" style="' + (d.tierFollow ? DIG_BTN_ON : DIG_BTN) + '">最深部への自動追従：' + (d.tierFollow ? 'ON' : 'OFF') + '</button>'
+        + '<span class="note" style="margin:0;">ONの間は深さが増えるたび、掘る段も最深部に付いていくわ。段を手動で下げるとOFFに戻るの</span>'
+        + '</div>';
+    }else{
+      h += '<p class="note" style="margin-bottom:8px;">最深部への自動追従は実績「百段の到達者」で解放されるわ（実際に掘った深さ ' + ((state.stats && state.stats.digMaxTier) || 0) + ' / 100 段）</p>';
+    }
     var pct = Math.max(0, Math.min(100, (d.prog || 0) / req * 100));
     /* beta.60: the survey readouts carry stable ids and are
        refreshed by digVolatileSync on every pass — the values
@@ -1130,6 +1186,8 @@
        formulas and the new-marker state, for the harness */
     depth: digDepth,
     grantDepth: digGrantDepth,
+    /* beta.72: the deepest-follow unlock, for the harness */
+    followUnlocked: digFollowUnlocked,
     reqFor: digReqFor,
     bandFor: digBandFor,
     findWFor: digFindWFor,
@@ -1227,6 +1285,24 @@
          [1, digTierMax()], so both ends simply stop. */
       var tcur = Math.min(digTierMax(), Math.max(1, Math.floor(Number(dig().tier) || 1)));
       digSetTier(tcur + (act === 'tiernext' ? 1 : -1));
+    }
+    else if(act === 'tiermax'){
+      /* beta.72: the deepest button — digSetTier to the max.
+         Landing on the max never disturbs the follow
+         preference (digSetTier only drops it below the max). */
+      digSetTier(digTierMax());
+    }
+    else if(act === 'tierfollow'){
+      /* beta.72: the follow toggle. The unlock is re-checked
+         here, not just at render: a locked player can never
+         switch the preference on. Switching ON snaps the tier
+         to the deepest at once — following means being there. */
+      if(digFollowUnlocked()){
+        var dfol = dig();
+        dfol.tierFollow = !dfol.tierFollow;
+        if(dfol.tierFollow) digSetTier(digTierMax());
+        digSig = '';
+      }
     }
     else if(act === 'equip'){ if(!digEquip(uid)) toast('装備枠がいっぱいよ', 'ntDigOp'); }
     else if(act === 'unequip') digUnequip(uid);

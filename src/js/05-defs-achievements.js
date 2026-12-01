@@ -103,6 +103,22 @@
       steps:[1,3,5,8,12,16,20,25,30,35,40,45,50,55,65,75],
       names:['最初の土','三段の土','五段の深さ','八段の土壌','土の恵み','深まる大地','二十段の沃土','土壌の極み','三十段の深淵','大地の底','四十段の沃土','四十五段の深淵','五十段の大地','五十五段の底','六十五段の森羅','七十五段の極み'],
       bonus:{type:'all', pct:2}, unit:'段（土壌の深さ）' },
+    /* 発掘 (beta.72): the metric is the deepest tier a find was
+       actually dug at (stats.digMaxTier, recorded in
+       digProcessFinds) — NOT the reached depth counter, which
+       roots1 raises without a single dig. Existing saves start
+       at 0: no retroactive credit, and one dig at the frontier
+       records the tier immediately, so the ladder catches up
+       with deep saves on their next dig. The 100 step carries
+       the deepest-follow unlock in the asc_t5 / hive_t1000
+       mould (the reward text names it, the +2% still applies);
+       the tail runs to 1000 because depth is uncapped and the
+       deepest saves already dig past tier 1000. */
+    { id:'dig', label:'発掘', medal:'⛏️', metric:function(s){ return s.stats.digMaxTier || 0; },
+      steps:[1,3,5,10,20,35,50,75,100,150,250,400,700,1000],
+      names:['最初の一掘り','根の届く深さ','五段の闇','十段の深み','二十段の底','深まる根路','五十段の深淵','七十五段の闇底','百段の到達者','百五十段の底','二百五十段の深淵','四百段の底知れず','七百段の闇','千段の深淵'],
+      rewards:[null,null,null,null,null,null,null,null,'報酬：発掘の深さの「最深部への自動追従」が解放（全生産 +2%）',null,null,null,null,null],
+      bonus:{type:'all', pct:2}, unit:'段（実際に掘った最も深い階層）' },
     { id:'bird', label:'鳥', medal:'🐦', metric:function(s){ return Math.floor((s.bird && s.bird.carried) || 0); },
       steps:[1,3,5,10,20,40,80,150,300],
       names:['最初の一粒','三粒の旅','五粒の便り','十粒の広がり','種の小径','種の大河','種の星屑','種の森羅','三百粒の世界'],
