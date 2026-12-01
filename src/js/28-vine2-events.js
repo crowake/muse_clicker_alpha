@@ -201,7 +201,9 @@
         if(vine2Total() >= vine2ReqOf(q)) vine2CompleteQuest(q);
       }else{
         var effStrands = vine2QuestStrands(q.id);
-        if(effStrands > 0) s.prog = (s.prog || 0) + effStrands * dt * qm;
+        /* beta.58: main quests convert received strands into
+           progress at VINE2_MAIN_PROG_MULT (see 27-vine2.js) */
+        if(effStrands > 0) s.prog = (s.prog || 0) + effStrands * dt * qm * (q.kind === 'main' ? VINE2_MAIN_PROG_MULT : 1);
         if(s.prog >= vine2ReqOf(q)){
           /* At most ONE completion per quest per tick, for every
              quest kind. Any overflow past the requirement is

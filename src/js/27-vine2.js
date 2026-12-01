@@ -20,6 +20,26 @@
      inside this system. vine2 is a permanent layer: ascension
      (natural or forced) never resets it. */
   var VINE2_BASE_RATE = 0.05; /* m per second, provisional */
+  /* beta.58 (balance decision A — compress the spine only):
+     a main quest converts the strands it receives into progress
+     at this multiple of the usual rate. Timer-side compression,
+     main quests only: no requirement or reward of any other
+     quest changes, the strand apportionment itself is untouched
+     (the panel's strand counts stay the true shares), and the
+     main economy never reads this value. Why a conversion
+     multiple and not requirements alone: measured on the
+     beta.57 build with the test-play yardstick (medians of 9
+     focused runs), cutting every MQ requirement to x0.67 moved
+     completion only ~5% and even x0.3 only ~15% — the phase
+     clock is the shared work capacity of the one-time ladder
+     (its requirements sum higher than the spine's), so the
+     spine mostly waits for capacity and its own requirements
+     are not the binding constraint. The requirements are still
+     cut (x0.67, see the definitions); this multiple supplies
+     the rest of the compression. Combined landing, same
+     yardstick: focused MQ completion median 18060 s (~5 h),
+     against 25200 s before. */
+  var VINE2_MAIN_PROG_MULT = 4;
   /* Repeat cooldown: REMOVED in beta.11 (user decision
      2026-11-29). Repeatables no longer rest after a completion;
      the one-completion-per-tick cap with overflow discarded is
@@ -44,7 +64,12 @@
   var VINE_SKILL_BY_ID = {};
   VINE_SKILLS.forEach(function(s){ VINE_SKILL_BY_ID[s.id] = s; });
   /* Quest definitions (all numbers provisional, STAGE 1;
-     MQ13-MQ15 and the cycle capstone added in STAGE 4):
+     MQ13-MQ15 and the cycle capstone added in STAGE 4.
+     beta.58: the main quests' work requirements were rescaled
+     to x0.67 of their previous values (balance decision A —
+     compress the spine only; see VINE2_MAIN_PROG_MULT above
+     for the timer-side half of the same change). No other
+     quest's requirement or reward was touched.):
      reqType 'work' advances by the strands a quest's ratio share
      apportions to it; 'grow' completes
      when the total vine length reaches req. reward fields:
@@ -63,27 +88,27 @@
   var VINE_QUESTS = [
     { id:'mq1', kind:'main', reqType:'grow', name:'最初の蔓', req:20, reward:{ growth:90 },
       desc:'蔦は、放っておいても少しずつ伸びていく。まずは総延長が 20m に届くのを見届けて。' },
-    { id:'mq2', kind:'main', reqType:'work', name:'手を伸ばす', req:35000, reward:{ growth:180 }, prev:'mq1',
+    { id:'mq2', kind:'main', reqType:'work', name:'手を伸ばす', req:23500, reward:{ growth:180 }, prev:'mq1',
       desc:'伸びた蔦は「本数」として数えられる。本数は進行中の仕事へ「重み」で配られるの。重みを大きくした仕事ほど受け取る本数が増えて、その分だけ速く進むわ。' },
-    { id:'mq3', kind:'main', reqType:'work', name:'巡りの仕事', req:130000, reward:{ growth:300 }, prev:'mq2',
+    { id:'mq3', kind:'main', reqType:'work', name:'巡りの仕事', req:87000, reward:{ growth:300 }, prev:'mq2',
       desc:'本数が増えれば、仕事はもっと速く回る。巡りの感触を掴んで。' },
-    { id:'mq4', kind:'main', reqType:'work', name:'実りの兆し', req:300000, reward:{ growth:500 }, prev:'mq3',
+    { id:'mq4', kind:'main', reqType:'work', name:'実りの兆し', req:201000, reward:{ growth:500 }, prev:'mq3',
       desc:'蔦が育つ節目ごとに、新しい力を選べるようになる。大きな実りを運んできて。' },
-    { id:'mq5', kind:'main', reqType:'work', name:'チュートリアル卒業', req:600000, reward:{ growth:800, parallel:2 }, prev:'mq4',
+    { id:'mq5', kind:'main', reqType:'work', name:'チュートリアル卒業', req:402000, reward:{ growth:800, parallel:2 }, prev:'mq4',
       desc:'一人前の巡らせ手になるための、最後の仕上げ。新しい依頼も開くわ。' },
-    { id:'mq6', kind:'main', reqType:'work', name:'気配の輪郭', req:4500000, reward:{ growth:1200, parallel:2, envLog:1 }, prev:'mq5',
+    { id:'mq6', kind:'main', reqType:'work', name:'気配の輪郭', req:3000000, reward:{ growth:1200, parallel:2, envLog:1 }, prev:'mq5',
       desc:'最初から感じていた気配は、蔦が伸びる先で少しだけ輪郭を持ち始めた。静かに、確かに、そこにある。' },
-    { id:'mq7', kind:'main', reqType:'work', name:'静かな異常', req:10000000, reward:{ growth:1800 }, prev:'mq6',
+    { id:'mq7', kind:'main', reqType:'work', name:'静かな異常', req:6700000, reward:{ growth:1800 }, prev:'mq6',
       desc:'蔦の巡る先々で、ほんの少しだけ森の様子が違う。騒ぎ立てるようなものじゃない。でも、確かに違う。' },
-    { id:'mq8', kind:'main', reqType:'work', name:'辿る手', req:20000000, reward:{ growth:2600, parallel:2, equipSlot:1 }, prev:'mq7',
+    { id:'mq8', kind:'main', reqType:'work', name:'辿る手', req:13400000, reward:{ growth:2600, parallel:2, equipSlot:1 }, prev:'mq7',
       desc:'気配は逃げない。近づいても遠ざからない。ただ、蔦の届く先でずっと待っているみたい。' },
-    { id:'mq9', kind:'main', reqType:'work', name:'深い巡り', req:700000000, reward:{ growth:2000, envLog:2 }, prev:'mq8',
+    { id:'mq9', kind:'main', reqType:'work', name:'深い巡り', req:469000000, reward:{ growth:2000, envLog:2 }, prev:'mq8',
       desc:'深く巡るほど、気配は濃くなる。森の全部が、同じ方向を向いて静まり返っている気がする。' },
-    { id:'mq10', kind:'main', reqType:'work', name:'近づく影', req:1100000000, reward:{ growth:3000, parallel:2 }, prev:'mq9',
+    { id:'mq10', kind:'main', reqType:'work', name:'近づく影', req:737000000, reward:{ growth:3000, parallel:2 }, prev:'mq9',
       desc:'もう遠くない。蔦の先端が震えるのは、怖いからじゃない。何かに、触れかけているから。' },
-    { id:'mq11', kind:'main', reqType:'work', name:'あと一歩の静けさ', req:1400000000, reward:{ growth:4500, envLog:3, equipSlot:1 }, prev:'mq10',
+    { id:'mq11', kind:'main', reqType:'work', name:'あと一歩の静けさ', req:938000000, reward:{ growth:4500, envLog:3, equipSlot:1 }, prev:'mq10',
       desc:'森が息を潜めている。最初から感じていた気配は、今はもうすぐそこにある。' },
-    { id:'mq12', kind:'main', reqType:'work', name:'巡りの果て', req:1800000000, reward:{ growth:7000, parallel:1, envLog:4 }, prev:'mq11',
+    { id:'mq12', kind:'main', reqType:'work', name:'巡りの果て', req:1206000000, reward:{ growth:7000, parallel:1, envLog:4 }, prev:'mq11',
       desc:'蔦はまだ伸びる。この先で待つものに届くまで、あと少し——巡りは続いていく。' },
     /* ---- STAGE 4: the deepest reach (MQ13-MQ15) ----
        The spine follows the presence the vines have felt since
@@ -94,11 +119,11 @@
        repeatable below. The story stops at approach — the
        presence is close now, beyond doubt — and nothing here
        anticipates the discovery itself. */
-    { id:'mq13', kind:'main', reqType:'work', name:'間近な気配', req:2500000000, reward:{ growth:12000, envLog:5 }, prev:'mq12',
+    { id:'mq13', kind:'main', reqType:'work', name:'間近な気配', req:1675000000, reward:{ growth:12000, envLog:5 }, prev:'mq12',
       desc:'蔦と根が広がるにつれて、最初から感じていた気配のありかは、もう曖昧なものじゃなくなってきた。逃げも隠れもしない。ただ、ずっとそこに在り続けている。' },
-    { id:'mq14', kind:'main', reqType:'work', name:'根の到達', req:3500000000, reward:{ growth:16000, envLog:6, equipSlot:1 }, prev:'mq13',
+    { id:'mq14', kind:'main', reqType:'work', name:'根の到達', req:2345000000, reward:{ growth:16000, envLog:6, equipSlot:1 }, prev:'mq13',
       desc:'根が、気配のすぐ近くまで届いた。土の下で何かが静かに息づいていて、根の先がかすかに震える。もう、触れようと思えば触れられる距離よ。' },
-    { id:'mq15', kind:'main', reqType:'work', name:'輪が閉じる', req:5000000000, reward:{ growth:24000, cycleLog:10, cycleTurn:1 }, prev:'mq14',
+    { id:'mq15', kind:'main', reqType:'work', name:'輪が閉じる', req:3350000000, reward:{ growth:24000, cycleLog:10, cycleTurn:1 }, prev:'mq14',
       desc:'根が森のいちばん深いところまで届いて、落ちたものが還る道がつながった。葉が落ち、実が落ち、それが土に還って次の命を養う——森がひとつの輪になる。……そして気配はもう間近で、疑いようがない。' },
     /* ---- STAGE 4: the capstone repeatable ----
        Unlocked only once MQ15 has closed the wheel (gateQuest).
