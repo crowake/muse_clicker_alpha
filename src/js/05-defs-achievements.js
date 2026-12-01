@@ -56,10 +56,32 @@
       names:['上限を押し上げた者','上限の彼方に立つ者','果実園に届く者','区画を拓く者','鳥の帯に届く者','畑を押し広げる者','蔦の帯に届く者','畑を完成させる者','臨界に立つ者','旧き天井に届く者'],
       rewards:['報酬：上限突破（上限拡張＋全生産 ×5）','報酬：上限突破・弐（上限拡張＋全生産 ×25）','到達の証','報酬：上限突破・参（上限拡張＋全生産 ×125）・果実園の区画 +1','到達の証','報酬：果実園の区画 +1','到達の証','報酬：果実園の区画 +1','到達の証','到達の証'],
       bonus:{type:'all', pct:0}, unit:'しずく（周回の最高生産）' },
-    { id:'cap', label:'天井', medal:'🌋', metric:function(s){ return s.stats.caps || 0; },
-      steps:[1,3,10,20,30,50,75,100],
-      names:['初めての崩壊','三度の呑まれ','天井の常連','天井の住人','天井の番人','天井の主','天井の語り部','百度の崩壊'],
-      bonus:{type:'all', pct:2}, unit:'回カンスト' },
+    /* 原初の核の累計 (beta.70): this category used to count
+       ceiling hits (stats.caps) on the ladder [1,3,10,20,30,50,
+       75,100]. A run can only ever add +1 to caps, though, so on
+       the designed path the count stalls near 11 (ten caps buy
+       原初の芽, the eleventh triggers 原初回帰) and the upper
+       steps were a post-break repetition grind unrelated to
+       their names. The metric is now the lifetime 原初の核
+       total (stats.mysteryTotal — the same figure the primal
+       category below reads for its first ten): fine steps up
+       to 10, then digit jumps, with a single bridge at 50.
+       The bridge is load-bearing for migration: before the
+       break, caps and mysteryTotal grow in lockstep (every cap
+       pays exactly 1), so a pre-break holder of the old 75
+       step holds exactly 7 tiers there — and the new ladder
+       also reaches 7 tiers at 50, while the old 100 holder
+       reaches 8 at 100. No existing holder's tier count (and
+       therefore all-production bonus) ever drops. Old steps
+       1 / 3 / 10 keep their IDs (cap_t1 etc.), so those
+       unlocks carry over untouched; the dropped thresholds
+       (20 / 30 / 75) simply stop existing, and their holders
+       are re-granted along the new ladder at the next check —
+       the usual retroactive behaviour of this system. */
+    { id:'cap', label:'核の累積', medal:'🌀', metric:function(s){ return s.stats.mysteryTotal || 0; },
+      steps:[1,2,3,5,7,10,50,100,1000,10000],
+      names:['こぼれ落ちた核','重なる原初の核','核の集積','原初の核の束','原初の鉱脈','十の原初の核','原初の山脈','百の原初の核','千の原初の核','万核の主'],
+      bonus:{type:'all', pct:2}, unit:'個（原初の核・累計獲得）' },
     { id:'break', label:'原初回帰', medal:'🌌', metric:function(s){ return s.limitBroken ? 1 : 0; },
       steps:[1],
       names:['限界を超えた者'],
