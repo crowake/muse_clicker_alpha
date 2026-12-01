@@ -1,6 +1,45 @@
 "use strict";
   /* ================= vines & flowers ================= */
   var tendrils = [];
+  /* beta.73 (perf audit rank 1): growStep's DOM writes are no
+     longer immediate. New nodes queue in pendingVineNodes and
+     grown paths are only marked dirty; flushVineVisuals (called
+     from the main tick, 250ms) lands everything in one batch —
+     at most ~4 visual updates a second, inside the ~10/s budget.
+     On a deep save the old code repainted this SVG ~50 times a
+     second (measured FPS 57 -> 10); the growth LOGIC — segment
+     and flower counts, bloom timing, dew — is untouched, only
+     the painting is batched. Every producer is rate-bounded
+     (tick probability, bees <=6 steps, taps, offline <=60
+     steps), so the queue stays tiny between flushes; the cap
+     below is pure paranoia, and what it drops from the front is
+     exactly what trimSvg would have eaten first anyway. */
+  var pendingVineNodes = [];
+  var vineDirtyTendrils = [];
+  function queueVineNode(node){
+    pendingVineNodes.push(node);
+    while(pendingVineNodes.length > 600) pendingVineNodes.shift();
+  }
+  function flushVineVisuals(){
+    var i, t;
+    if(pendingVineNodes.length){
+      /* one fragment append per flush: the whole batch lands
+         as a single childList mutation, in creation order */
+      var frag = document.createDocumentFragment();
+      for(i = 0; i < pendingVineNodes.length; i++) frag.appendChild(pendingVineNodes[i]);
+      svg.appendChild(frag);
+      pendingVineNodes.length = 0;
+    }
+    if(vineDirtyTendrils.length){
+      for(i = 0; i < vineDirtyTendrils.length; i++){
+        t = vineDirtyTendrils[i];
+        t._vd = false;
+        t.path.setAttribute('d', smoothPath(t.pts));
+      }
+      vineDirtyTendrils.length = 0;
+    }
+    trimSvg();
+  }
   function newTendril(){
     var x = 30 + Math.random() * (W - 60);
     var t = { pts: [{x:x, y:H + 6}], path: document.createElementNS(SVGNS,'path') };
@@ -8,7 +47,7 @@
     t.path.setAttribute('stroke', Math.random() < 0.5 ? '#2e7d4f' : '#3f9e5f');
     t.path.setAttribute('stroke-width', (2.6 + Math.random()*1.4).toFixed(1));
     t.path.setAttribute('stroke-linecap','round');
-    svg.appendChild(t.path);
+    queueVineNode(t.path);
     tendrils.push(t);
     return t;
   }
@@ -38,7 +77,7 @@
     var p = document.createElementNS(SVGNS,'path');
     p.setAttribute('d','M0 0 Q 7 -9 16 -3 Q 7 5 0 0 Z');
     p.setAttribute('fill', Math.random() < 0.5 ? '#57b87e' : '#74cc96');
-    g.appendChild(p); svg.appendChild(g); trimSvg();
+    g.appendChild(p); queueVineNode(g);
   }
   function addFlower(x, y, big){
     var pal = flowerPalette[Math.floor(Math.random()*flowerPalette.length)];
@@ -61,7 +100,7 @@
     var c = document.createElementNS(SVGNS,'circle');
     c.setAttribute('r', (r*0.34).toFixed(1));
     c.setAttribute('fill','#e9b949');
-    g.appendChild(c); svg.appendChild(g); trimSvg();
+    g.appendChild(c); queueVineNode(g);
   }
   var sinceFlower = 0;
   /* Ceiling hold: until the primal discovery is made （原初の恵み
@@ -136,7 +175,9 @@
     var nx = Math.max(8, Math.min(W-8, tip.x + (Math.random()*36 - 18)));
     var ny = tip.y - (13 + Math.random()*15);
     t.pts.push({x:nx, y:ny});
-    t.path.setAttribute('d', smoothPath(t.pts));
+    /* beta.73: the path rewrite is deferred to flushVineVisuals
+       (the pts array is the source of truth until then) */
+    if(!t._vd){ t._vd = true; vineDirtyTendrils.push(t); }
     state.segments++;
     if(Math.random() < 0.3) addLeaf(nx, ny);
     sinceFlower++;

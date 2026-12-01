@@ -10,9 +10,15 @@
   .tree-world svg.tlinks line.on{stroke:var(--gold-bright);stroke-width:6;opacity:1;}
   /* Links on the selected node's prerequisite chain blink with
      the nodes: the whole road a bulk unlock would walk pulses
-     together (same 1.1s rhythm as .tnode.preblink). */
+     together (same 1.1s rhythm as .tnode.preblink).
+     beta.73 (perf audit rank 2): the pulse is opacity ONLY.
+     The old keyframes also animated stroke-width (4 -> 7.5),
+     a geometry property that forced every blinking line to
+     re-rasterise on every frame (measured +0.24 Task-s/s on
+     the tree screen); opacity composites. The line keeps the
+     width its state class gives it (4, or 6 when owned). */
   .tree-world svg.tlinks line.preblink{stroke:var(--emerald);animation:lineBlink 1.1s ease-in-out infinite;}
-  @keyframes lineBlink{0%,100%{opacity:.5;stroke-width:4;}50%{opacity:1;stroke-width:7.5;}}
+  @keyframes lineBlink{0%,100%{opacity:.5;}50%{opacity:1;}}
   .tree-screen .tree-detail{margin:0;border:none;border-top:1px solid var(--card-line);border-radius:0;background:var(--card);max-height:40vh;max-height:40dvh;overflow-y:auto;padding:12px 16px calc(12px + env(safe-area-inset-bottom));}
   .tree-hint{font-size:11.5px;color:var(--ink-soft);padding:6px 14px;background:var(--card);border-bottom:1px solid var(--card-line);line-height:1.6;}
   .tnode{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:none;padding:2px;cursor:pointer;font-family:inherit;z-index:2;}
@@ -36,8 +42,17 @@
   /* While a node is selected, its prerequisites blink along with
      it — the whole road back toward the root pulses, so the chain
      a bulk unlock would walk is visible at a glance. */
-  .tnode.preblink .tglyph{animation:preBlink 1.1s ease-in-out infinite;}
-  @keyframes preBlink{0%,100%{box-shadow:0 0 0 0 rgba(46,125,79,0);}50%{box-shadow:0 0 0 5px rgba(46,125,79,.5);}}
+  /* beta.73 (perf audit rank 2): the halo is no longer an
+     animated box-shadow (a repaint-per-frame property). The
+     old shadow was blur-free (0 0 0 5px = a solid ring), so a
+     border ring on ::before pulsing its OPACITY is a close
+     equivalent that composites instead: a 3px ring in the
+     2-5px band outside the glyph, fading 0 <-> 1 on the same
+     1.1s rhythm. ::before, not ::after — ::after is the
+     keystone ring (.tnode.key), and a keystone on the chain
+     now wears both rings. */
+  .tnode.preblink .tglyph::before{content:'';position:absolute;inset:-5px;border-radius:50%;border:3px solid rgba(46,125,79,.55);opacity:0;animation:preBlink 1.1s ease-in-out infinite;pointer-events:none;}
+  @keyframes preBlink{0%,100%{opacity:0;}50%{opacity:1;}}
   /* ---- Tree node icons: each glyph disc carries a simple pictogram
      for the node's effect category, tinted with its branch colour
      (--bc), so a node reads at a glance. Keystone nodes (the root

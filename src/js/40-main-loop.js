@@ -99,10 +99,30 @@
       drainSpPassiveTickGain();
       renderFruit();
     }
+    /* beta.73: land the vine frame's queued visuals in one
+       batch (see flushVineVisuals in 12-classic-layer.js) */
+    flushVineVisuals();
     refresh();
     if(Math.floor(state.stats.playSeconds) % 30 === 0) checkAchievements();
   }, 250);
-  setInterval(function(){ saveGame(true); }, 10000);
+  /* beta.73: the autosave runs on a shifted phase — first run
+     5.125s after boot, then every 10s — so its stringify lands
+     between tick boundaries instead of stacking onto the same
+     timer phase as the tick grid's one-second block (fruit
+     settles + renders) and the ~30s achievement check. While a
+     save failure stands, attempts also honour the 60s backoff
+     (saveBackoffUntil in 07-save-load.js) instead of paying a
+     full stringify + verify parse every 10 seconds for a save
+     that cannot land. Manual saves, beforeunload and
+     visibilitychange saves are gated by neither mechanism:
+     they call saveGame directly, exactly as before. */
+  setTimeout(function(){
+    saveGame(true);
+    setInterval(function(){
+      if(Date.now() < saveBackoffUntil) return;
+      saveGame(true);
+    }, 10000);
+  }, 5125);
   window.addEventListener('beforeunload', function(){ saveGame(true); });
   document.addEventListener('visibilitychange', function(){ if(document.hidden) saveGame(true); });
   /* if another screen writes a newer save while this one is open,

@@ -43,6 +43,15 @@
   var SAVE_SIZE_WARN_BYTES = 1024 * 1024;
   var saveFailing = false;   /* A: a save failure is in effect */
   var saveFailKind = '';     /* A: 'quota' | 'verify' | 'error' */
+  /* beta.73 (perf audit rank 3): while a failure stands, the
+     periodic autosave waits until this time (last failure +
+     60s) before trying again — a multi-MB save otherwise pays
+     a full stringify + verify parse every 10 seconds for a
+     write that cannot land (measured ~200ms per attempt on a
+     5.8MB save). The standing banner keeps the warning visible
+     between attempts, unchanged. Manual saves are never gated
+     by this; a success anywhere clears it. */
+  var saveBackoffUntil = 0;
   var saveFailErrorName = '';/* A: the exception's name (diagnostics) */
   var saveSizeOver = false;  /* B: origin total over the line */
   var saveSizeTold = false;  /* B: size toast latch (per crossing) */
@@ -205,6 +214,7 @@
     var wasFailing = saveFailing;
     saveFailing = true;
     saveFailKind = kind || 'error';
+    saveBackoffUntil = Date.now() + 60000; /* beta.73: see above */
     /* the exception's identity is kept for the diagnostics line
        (and the console), so a failure report can be classified
        after the fact instead of guessed at */
@@ -267,6 +277,7 @@
       var wasFailing = saveFailing;
       saveFailing = false;
       saveFailKind = '';
+      saveBackoffUntil = 0; /* beta.73: success ends the backoff */
       /* the bee garden's dedicated backup copy, kept in step with
          every save so loadGame can reconcile a lost garden */
       try{
@@ -691,6 +702,7 @@
     health: function(){
       return {
         failing: saveFailing, kind: saveFailKind, errorName: saveFailErrorName,
+        backoffMs: Math.max(0, saveBackoffUntil - Date.now()),
         sizeOver: saveSizeOver, warnBytes: SAVE_SIZE_WARN_BYTES,
         quotaPressure: saveQuotaPressure, estimate: saveEstimate,
         recoveredFromPrev: saveRecoveredFromPrev,

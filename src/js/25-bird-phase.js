@@ -589,9 +589,26 @@
   }
   /* ---- variety improvement panel ---------------------------- */
   var lastBreedSig = null;
-  function renderBreedList(){
+  var lastBreedBuiltAt = 0;
+  function renderBreedList(vis){
     var box = $('breedList');
     if(!box) return;
+    /* beta.73 (render standard rules 1+2, perf audit rank 4):
+       the periodic caller (renderBird) passes the bird pane's
+       visibility — while the pane is closed the list is culled
+       entirely (the pay row lives in the same pane, so it is
+       culled with it; the audit found this list rebuilding
+       every tick even while another pane was on screen).
+       Signature-driven rebuilds are capped at one per second:
+       the sig's time term (spSeedCountOf) is evaluated on a
+       one-second bucket (below), and drift alone never rebuilds
+       faster than the cap. An explicit invalidation
+       (lastBreedSig = null, set by directImprove and by the
+       pay-row buttons) rebuilds at once, so a tap on 改良する
+       never waits on the cap. Callers that pass no visibility
+       (the pay-row buttons) act inside the open pane and
+       render as before. */
+    if(vis === false) return;
     bphase();
     var unlocked = varietyUnlocked();
     var payRow = $('breedPayRow');
@@ -606,11 +623,18 @@
        bucketed to the DISPLAY unit — fmtPt shows 0.1pt — instead
        of the old 0.001pt grain, so the sig only moves when the
        displayed progress actually changes. */
+    /* beta.73: the time term joins the same discipline — the
+       specialized-plant count is evaluated at a one-second
+       bucket (breedNow, also used for the rows built below),
+       and the rebuild itself is capped at one per second. */
+    var breedNow = Math.floor(Date.now() / 1000) * 1000;
     var sig = (state.settings.breedPay === 'sp' ? 'S' : state.settings.breedPay === 'mix' ? 'M' : 'B') + '|' + (unlocked ? 'U' : 'L' + Math.floor((state.stats && state.stats.maxRunLog) || 0)) + '|' + SEED_TYPE_IDS.map(function(id){
-      return varietyLevel(id) + ':' + Math.floor((Number(state.bphase.vprog[id]) || 0) * 10) + ':' + seedStockCount(id) + ':' + spStockCount(id) + ':' + spSeedCountOf(id, Date.now()) + ':' + (seedTypeVisible(seedDef(id)) ? 1 : 0);
+      return varietyLevel(id) + ':' + Math.floor((Number(state.bphase.vprog[id]) || 0) * 10) + ':' + seedStockCount(id) + ':' + spStockCount(id) + ':' + spSeedCountOf(id, breedNow) + ':' + (seedTypeVisible(seedDef(id)) ? 1 : 0);
     }).join(',');
     if(sig === lastBreedSig && box.children.length) return;
+    if(lastBreedSig !== null && Date.now() - lastBreedBuiltAt < 1000) return;
     lastBreedSig = sig;
+    lastBreedBuiltAt = Date.now();
     box.innerHTML = '';
     if(!unlocked){
       var lock = document.createElement('div');
@@ -643,7 +667,7 @@
           '・特化株は指数の源泉（Δe 植株分 +' + spDeltaEPlants().toFixed(4) + '）';
       }else{
         effTxt = '実効ボーナス +' + effBonusOf(def.id).toFixed(2) + '／株（基本 +' + def.bonus.toFixed(2) + ' ＋ 改良 +' + varietyBonusAdd(def.id).toFixed(2) + '）・今の倍率 ×' + seedMult(def.id).toFixed(2) +
-          (spSeedCountOf(def.id, Date.now()) > 0 ? '・特化株 ' + spSeedCountOf(def.id, Date.now()) + ' 株（特化ボーナス +' + spBonusOf(def.id).toFixed(2) + '／株）' : '');
+          (spSeedCountOf(def.id, breedNow) > 0 ? '・特化株 ' + spSeedCountOf(def.id, breedNow) + ' 株（特化ボーナス +' + spBonusOf(def.id).toFixed(2) + '／株）' : '');
       }
       var discount = breedPointDiscount(def.id, cost);
       var seedCost = cost - discount;

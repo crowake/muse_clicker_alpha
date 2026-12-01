@@ -157,6 +157,6 @@
       }
     }
     renderBirdList(Date.now(), birdPaneVis);
-    renderBreedList();
+    renderBreedList(birdPaneVis);
   }
 
