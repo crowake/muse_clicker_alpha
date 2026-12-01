@@ -241,23 +241,26 @@
     capInProgress = true;
     /* Grant-once (beta.6, same shape as the main build's fix):
        the cap count and the mystery currency are granted HERE, on
-       entry, but the cores and the run reset only happen when the
-       story modal is closed (doAscend(true) in the callback
-       below). capInProgress alone cannot guard a reload: it lives
+       entry. capInProgress alone cannot guard a reload: it lives
        only in memory, so a page reloaded with the modal still
        open re-entered doCap on its first tick and granted again —
        once per reload. The grant therefore rides on a PERSISTED
        per-run flag: state.run.capGranted is set in the same
        breath as the grant and saved immediately, so the grant,
-       the mark and the save are one indivisible step. Re-entry
-       with the flag standing still re-shows the story modal
-       (run.dew is still at the ceiling), and closing it runs the
-       forced ascension exactly once; the run reset in doAscend
-       then clears the flag with the rest of the run. `gain` is
-       still computed unconditionally so the modal copy reads the
-       same on a re-show as it did on the first pass. A save
-       written before the flag existed simply has it unset —
-       treated as not yet granted, no migration. */
+       the mark and the save are one indivisible step.
+       beta.69: the cores and the run reset no longer wait for
+       the modal to close — doAscend(true) settles them in this
+       same synchronous pass, right after the presentation opens
+       (below). The flag still earns its keep for the one gap
+       that remains: a page that dies between this grant-save
+       and the settle re-enters doCap on its first tick with the
+       run still at the ceiling, skips the grant (flag standing)
+       and settles exactly once; the run reset in doAscend then
+       clears the flag with the rest of the run. `gain` is still
+       computed unconditionally so the modal copy reads the same
+       on a re-show as it did on the first pass. A save written
+       before the flag existed simply has it unset — treated as
+       not yet granted, no migration. */
     var gain = mysteryGainOnCap();
     if(!state.run.capGranted){
       state.stats.caps = (state.stats.caps || 0) + 1;
@@ -266,8 +269,8 @@
       state.run.capGranted = true;
       saveGame(true);
     }
-    checkAchievements();
     if(state.mtree && state.mtree.m_seed){
+      checkAchievements();
       /* limit break — the second ascension */
       state.limitBroken = true;
       critCharge = 0;
@@ -285,11 +288,118 @@
       return;
     }
     var pend = pendingCores(true);
-    showStory('無秩序の自然',
-      '生産が旧き天井（約1.8e308）に達した。森は制御を失って荒ぶり、蔦と花と光が渦になって——{PlayerName}とミューを、呑み込んだ。<br><br>この周回はここで終わり、<b>強制自然転輪</b>になる。森の核は通常の計算で <b>+' + fmt(pend) + '</b> 得られるわ。<br>そして、呑まれた森の奥から、正体不明の通貨が <b>' + gain + ' 個</b> こぼれ落ちてきた……。',
-      function(){ capInProgress = false; doAscend(true); });
-    refresh();
+    /* beta.69: 演出開始 → 転輪 → 時間停止. The settled record
+       rides in the save (state.capStory) BEFORE the settle, so a
+       page that goes away mid-presentation re-opens this same
+       moment on the next boot (resumeCapStoryOnBoot) without
+       settling twice — the run is already reset by then, so
+       doCap can never fire for it again. The story copy states
+       the amounts as paid: pend was computed from this state in
+       this same synchronous pass, and doAscend(true) below pays
+       exactly it, because nothing runs between the two. The
+       achievement pass for the cap grant itself also runs
+       inside the presentation (after beginCapPresentation), so
+       its unlock toasts queue behind the silence like
+       everything else this moment produces. */
+    state.capStory = { pend: pend, gain: gain };
+    beginCapPresentation();
+    checkAchievements();
+    doAscend(true);
     saveGame(true);
+  }
+  /* ---- beta.69: the forced-ascension presentation ----
+     Ake's sequence: 演出開始 → 転輪 → 時間停止 → 演出終了 → 時間再開.
+     The moment the ceiling is reached, the story modal opens over
+     a darkened, silent forest AND the forced ascension settles at
+     once (doCap calls doAscend(true) immediately after opening
+     the presentation). While the presentation is up, game time
+     is stopped: the main loop's tick is a no-op that only keeps
+     its dt anchor fresh (40-main-loop.js), so no production, no
+     passive settlement, no timer advances — and the autosave
+     keeps savedAt fresh, so the stopped span cannot accrue as
+     an offline absence either. On close, every absolute-time
+     anchor is shifted forward by the stopped span
+     (capShiftAnchors), so the stopped minutes never return as
+     ripening, buff time or job progress.
+     暗転 is the #capDark overlay (07-primal.css): the world
+     falls to near-black on a slow fade, under the still-lit
+     story modal. 沈黙 is the gate in 11-notices.js: while the
+     presentation is open, Muse's lines are dropped and her
+     result line / toasts are queued, landing only when the
+     moment ends. The limit-break story beside this one stays
+     light and unstopped, by design: no run ends there. */
+  var capFrozen = false;
+  var capFreezeStart = 0;
+  function capStoryHTML(pend, gain){
+    return '生産が旧き天井（約1.8e308）に達した。森は制御を失って荒ぶり、蔦と花と光が渦になって——{PlayerName}とミューを、呑み込んだ。<br><br>この周回はここで終わり、<b>強制自然転輪</b>になった。森の核は通常の計算で <b>+' + fmt(pend) + '</b> 得られたわ。<br>そして、呑まれた森の奥から、正体不明の通貨が <b>' + gain + ' 個</b> こぼれ落ちてきた……。';
+  }
+  function beginCapPresentation(){
+    var cs = state.capStory;
+    if(!cs) return;
+    capInProgress = true;
+    capFrozen = true;
+    capFreezeStart = Date.now();
+    capSilenceBegin();
+    document.body.classList.add('cap-dark');
+    showStory('無秩序の自然', capStoryHTML(cs.pend, cs.gain), function(){ endCapPresentation(); });
+  }
+  function endCapPresentation(){
+    var span = capFreezeStart > 0 ? Date.now() - capFreezeStart : 0;
+    if(span > 0) capShiftAnchors(span);
+    capFrozen = false;
+    capFreezeStart = 0;
+    document.body.classList.remove('cap-dark');
+    delete state.capStory;
+    capInProgress = false;
+    capSilenceEnd();
+    saveGame(true);
+  }
+  /* Every absolute-time anchor the live loop and the boot settle
+     read, shifted forward by the stopped span — betaAdvanceAnchors'
+     anchor set with freezeOffline's sign. Anchors move only while
+     they read as live bookkeeping (> 0), the house convention.
+     Deliberately NOT shifted: savedAt (the autosave kept it fresh
+     through the freeze, so no absence accrues) and the UI / input
+     cadences, which measure the player's real actions, not the
+     forest's clock. */
+  function capShiftAnchors(spanMs){
+    if(state.soil && state.soil.lastAt > 0) state.soil.lastAt += spanMs;
+    if(state.fruit){
+      if(state.fruit.nextAt > 0) state.fruit.nextAt += spanMs;
+      if(state.fruit.plants) state.fruit.plants.forEach(function(p){
+        if(p.m > 0) p.m += spanMs;
+        if(p.u > 0) p.u += spanMs;
+        if(p.r > 0) p.r += spanMs;
+      });
+    }
+    if(state.bird && state.bird.groves) state.bird.groves.forEach(function(g){ if(g.u > 0) g.u += spanMs; });
+    if(state.bphase && Array.isArray(state.bphase.jobs)) state.bphase.jobs.forEach(function(j){ if(j && j.start > 0) j.start += spanMs; });
+    for(var ci = 0; ci < activeBuffs.length; ci++) activeBuffs[ci].until += spanMs;
+    if(nextEventAt > 0) nextEventAt += spanMs;
+    if(pendingOrb) orbExpiresAt += spanMs;
+    lastEventSpawnAt += spanMs;
+    if(state.lastAscAt > 0) state.lastAscAt += spanMs;
+  }
+  function sanitizeCapStory(src){
+    if(!src || typeof src !== 'object') return null;
+    var pend = Number(src.pend), gain = Number(src.gain);
+    if(!isFinite(pend) || pend < 0 || !isFinite(gain) || gain < 0) return null;
+    return { pend: pend, gain: gain };
+  }
+  /* Boot: a presentation left open when the page went away is
+     re-opened — the ascension already settled before that save
+     was written, so this only re-stages the dark, silent moment
+     (frozen again until closed) and never settles a second time. */
+  function resumeCapStoryOnBoot(){
+    var cs = sanitizeCapStory(state.capStory);
+    if(!cs){
+      /* no pending presentation: leave the state keyless, so
+         saves that never met the ceiling carry no trace of it */
+      if('capStory' in state) delete state.capStory;
+      return;
+    }
+    state.capStory = cs;
+    beginCapPresentation();
   }
   $('ascendBtn').addEventListener('click', function(){
     if(!canAscend()) return;

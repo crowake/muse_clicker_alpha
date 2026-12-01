@@ -4,6 +4,17 @@
   var lastCritLineAt = 0, lastSecondAt = 0;
   setInterval(function(){
     var now = Date.now();
+    /* beta.69: while the forced-ascension presentation is on
+       screen, game time is stopped — the tick keeps only its dt
+       anchor fresh and does nothing else: no production, no
+       playSeconds, no passive settlement, no timers, no renders.
+       The stopped span is handed to the absolute-time anchors
+       when the presentation closes (capShiftAnchors in
+       17-ceiling.js), so it never comes back as a dt jump, and
+       the autosave (its own interval, below) keeps savedAt
+       fresh through the freeze, so it never becomes an offline
+       absence either. */
+    if(capFrozen){ lastTick = now; return; }
     var dt = (now - lastTick) / 1000;
     lastTick = now;
     if(dt > 5) dt = 5; /* tab was asleep: offline handler covers long gaps on reload */

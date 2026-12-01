@@ -439,6 +439,20 @@
     migratePrimalDiscovery(d);
     sanitizeCapGranted(d);
     d.offlineReport = sanitizeOfflineReport(data.offlineReport);
+    /* beta.69: a pending forced-ascension presentation survives
+       the load (see resumeCapStoryOnBoot in 17-ceiling.js). It is
+       NOT a defaultState field: the record exists only between
+       the ceiling and the closing of its story, so the key is
+       carried only while a real record is there — saves that
+       never met the ceiling stay keyless. Only this device's own
+       save carries it (reconcileBackups): the ascension already
+       settled in the exporting session, so an imported save
+       keeps the settled state and simply never re-stages the
+       moment. */
+    if(reconcileBackups){
+      var capStoryIn = sanitizeCapStory(data.capStory);
+      if(capStoryIn) d.capStory = capStoryIn;
+    }
     return normalizeSave(d);
   }
   function tryParseSave(raw){

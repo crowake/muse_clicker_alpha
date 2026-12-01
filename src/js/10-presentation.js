@@ -193,6 +193,10 @@
      dozen simultaneous fanfares are exactly the load-time blast
      this guards against. */
   function fanfare(){
+    /* beta.69: the cap presentation is silent — a fanfare raised
+       while its silence stands is deferred to the flush in
+       capSilenceEnd (11-notices.js), not played into the dark */
+    if(typeof capSilenceOn !== 'undefined' && capSilenceOn){ capFanfareQueued = true; return; }
     var nowMs = Date.now();
     if(nowMs - lastFanfareAt < 2000) return;
     if(!ambientReady(nowMs)) return;

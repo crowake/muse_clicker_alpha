@@ -60,6 +60,13 @@
   .modal p b{color:var(--emerald-deep);}
   .modal img{width:120px;height:90px;object-fit:cover;border-radius:12px;margin-bottom:10px;}
   #offlineModal{z-index:130;}
+  /* beta.69: 暗転 for the forced-ascension presentation. While
+     body.cap-dark stands, the forest falls to near-black on a
+     slow fade. The overlay sits below the modal wrap (z 120),
+     so the story narration itself stays lit — only the world
+     behind it goes dark. Pointer events stay with the modal. */
+  #capDark{position:fixed;inset:0;background:#010403;opacity:0;pointer-events:none;transition:opacity 1.4s ease;z-index:115;}
+  body.cap-dark #capDark{opacity:.96;}
   /* beta.65: the notification settings modal reuses the settings
      rows (.setrow / .seg) under family headings; the rows read
      left-aligned like the settings tab, and the shared .modal

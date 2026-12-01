@@ -105,6 +105,12 @@
   checkSaveSize();
   refreshStorageEstimate();
   checkAchievements();
+  /* beta.69: re-open a forced-ascension presentation that was
+     left open when the page went away. The ascension itself
+     settled before that save was written, so this only
+     re-stages the dark, silent moment — it never settles twice
+     (see resumeCapStoryOnBoot in 17-ceiling.js). */
+  resumeCapStoryOnBoot();
   /* initialisation (incl. the offline simulation above) is done:
      sounds from here on are live play, so the boot mute lifts.
      Pre-gesture sounds are still dropped by the unlock gate in

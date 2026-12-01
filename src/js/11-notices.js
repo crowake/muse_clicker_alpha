@@ -45,12 +45,40 @@
     if(typeof state === 'undefined' || !state || !state.settings) return true;
     return state.settings[key] !== false;
   }
+  /* beta.69: the forced-ascension presentation's silence （沈黙）.
+     While the presentation is on screen (capSilenceBegin/End in
+     17-ceiling.js), Muse says nothing and no notification lands:
+     ordinary say() lines are dropped (ambient by nature — nothing
+     is owed), while sayPriority() lines and TYPED toasts are
+     queued and flushed in order when the presentation closes, so
+     the ascension's own result still reaches the player — after
+     the dark moment, not during it. Untyped toasts are the
+     warning channel (save failures, boot recovery) and are never
+     silenced, matching the beta.65 rule that warnings are not
+     notifications. fanfare() reads the same flag in
+     10-presentation.js and defers to the flush. */
+  var capSilenceOn = false;
+  var capSilenceQueue = [];
+  var capFanfareQueued = false;
+  function capSilenceBegin(){ capSilenceOn = true; }
+  function capSilenceEnd(){
+    capSilenceOn = false;
+    var q = capSilenceQueue; capSilenceQueue = [];
+    q.forEach(function(item){
+      if(item.kind === 'say') sayPriority(item.text);
+      else toast(item.html, item.type);
+    });
+    if(capFanfareQueued){ capFanfareQueued = false; fanfare(); }
+  }
   /* A toast dismisses itself after settings.toastMs, or at once
      when tapped (the stack itself stays pointer-events:none, so
      only an actual toast swallows the tap). settings.toastLines
      clamps long texts; settings.toastPos moves the whole stack
      via applyToastPos(). At most three toasts show at once. */
   function toast(html, type){
+    /* beta.69: typed toasts queue behind the cap presentation's
+       silence; untyped (warning) toasts are never held */
+    if(capSilenceOn && type){ capSilenceQueue.push({ kind:'toast', html:html, type:type }); return; }
     if(type && !notifyOn(type)) return;
     var box = $('toasts');
     var t = document.createElement('div');
@@ -268,6 +296,9 @@
   var lineRaw = '水晶玉に触れてごらん。{PlayerName}の指先で、森が目覚めるわ。';
   function renderLine(){ lineEl.textContent = named(lineRaw); }
   function say(text){
+    /* beta.69: ordinary lines are dropped outright while the cap
+       presentation's silence stands (see capSilenceBegin) */
+    if(capSilenceOn) return;
     var now = Date.now();
     if(now < sayLockUntil) return;
     /* While the hidden tap-speed egg is active, every ordinary
@@ -281,6 +312,9 @@
     renderLine();
   }
   function sayPriority(text){
+    /* beta.69: priority lines queue behind the cap presentation's
+       silence and land when it closes (see capSilenceEnd) */
+    if(capSilenceOn){ capSilenceQueue.push({ kind:'say', text:text }); return; }
     var now = Date.now();
     lastSayAt = now;
     sayLockUntil = now + SAY_PRIORITY_HOLD_MS;
