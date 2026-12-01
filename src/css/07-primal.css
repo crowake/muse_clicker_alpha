@@ -42,7 +42,19 @@
 
   .modal-wrap{position:fixed;inset:0;background:rgba(8,25,14,.55);display:none;align-items:center;justify-content:center;z-index:120;padding:18px;}
   .modal-wrap.open{display:flex;}
-  .modal{background:var(--card);border:1px solid var(--card-line);border-radius:18px;padding:24px;max-width:440px;width:100%;box-shadow:var(--shadow);text-align:center;}
+  /* beta.61: EVERY modal caps at the viewport height and scrolls
+     internally. Without this, a modal taller than the screen is
+     centred by the wrap's align-items and BOTH its top and bottom
+     are clipped with no way to reach them — the dig filter editor
+     (long effect stepper rows) hit exactly that on phones
+     (Tsugumi, 2026-12-01). The offline / help modals already
+     carried these declarations on their subclasses; they now live
+     on the shared base so the dig filter / detail / bulk modals,
+     the bird and plant modals and every future modal inherit the
+     cap. Content layout and controls are unchanged — the whole
+     modal body scrolls, so the title and the apply / close row
+     stay reachable. */
+  .modal{background:var(--card);border:1px solid var(--card-line);border-radius:18px;padding:24px;max-width:440px;width:100%;box-shadow:var(--shadow);text-align:center;max-height:calc(100vh - 36px);max-height:calc(100dvh - 36px);overflow-y:auto;}
   .modal h3{font-family:"Kaisei Decol",serif;color:var(--emerald-deep);margin:0 0 10px;font-size:22px;}
   .modal p{font-size:14px;line-height:1.8;color:var(--ink-soft);margin:0 0 14px;}
   .modal p b{color:var(--emerald-deep);}

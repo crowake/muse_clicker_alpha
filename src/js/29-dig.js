@@ -842,7 +842,14 @@
        directly under its heading */
     h += '<p class="note" style="margin-bottom:8px;">根が土を調べはじめた。調査が満ちるたび、種や、装備になる化石・琥珀を掘り出すわ。</p>';
     h += '<p class="note" style="margin-bottom:8px;">根が土の中を静かに調べているわ。深い層ほど、高いレベルの装備が眠っているの。詳しくはヘルプへ。</p>';
-    h += '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">';
+    /* beta.61: the tier row lives in a height-capped, internally
+       scrolling box. Depth is uncapped (beta.51), so one button
+       per depth otherwise stretches the soil tab further with
+       every roots1 completion (Tsugumi, 2026-12-01: the depth
+       list makes the tab "much longer"). The buttons themselves,
+       their order and the tap behaviour are unchanged — only the
+       overflow is contained. */
+    h += '<div id="digTierRow" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;max-height:150px;overflow-y:auto;">';
     /* beta.52 (audit B3): display-only cap on the tier-button
        row. Depth itself is uncapped and the sanitize corruption
        guard allows up to 100000, but rendering one button per
@@ -873,6 +880,18 @@
     h += '<div id="digRecentBox">' + digRecentHtml() + '</div>';
     var db = $('digBody');
     if(db) db.innerHTML = h;
+    /* beta.61: a rebuild re-creates the tier row from scratch, so
+       bring the selected tier back into the capped row's view —
+       otherwise selecting a deep tier (or any rebuild while the
+       row is scrolled) leaves the current depth out of sight. */
+    var trow = document.getElementById('digTierRow');
+    if(trow){
+      var onBtn = trow.querySelector('button[data-digtier="' + tier + '"]');
+      if(onBtn){
+        var rr = trow.getBoundingClientRect(), br = onBtn.getBoundingClientRect();
+        if(br.top < rr.top || br.bottom > rr.bottom) trow.scrollTop += (br.top - rr.top) - 6;
+      }
+    }
     var e = '';
     e += '<p class="note" style="margin-bottom:8px;">分解ポイント <b id="digPtsTxt">' + (d.points || 0) + ' pt</b> ・ 装備枠 <b>' + (d.equipped || []).length + ' / ' + equipSlotMax() + '</b> ・ 今のレアリティ上限は <b>' + DIG_RARITY_NAMES[digRarityCap()] + '</b> まで ・ 所持 <b>' + (d.items || []).length + ' 件</b></p>';
     var mode = digViewMode();
