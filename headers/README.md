@@ -11,6 +11,7 @@
 | 区間マーカー | 中身 | 部品ファイル |
 |---|---|---|
 | `LINE-TITLE` | `<title>` 行（ライン印つき） | `title.txt` |
+| `PWA-TAGS` | PWA 参照タグ一式（本番のみ。α／βは空） | `pwa.html` |
 | `ALPHA-WARNING` | 警告帯（αのみ。βは空） | `warning.html` |
 | `LINE-BANNER` | 注意書きボックス（αのみ。βは無し） | `banner.html` |
 | `LINE-H1` | `<h1>` 行（ライン印つき） | `h1.txt` |
@@ -69,6 +70,18 @@
   - `buildver.txt` の版数部分（v3.10.0）は部品作成時点のβの現行値。
     βブランチを作る便では、その便の GAME_VERSION に合わせて
     区間ごと作り直すこと（版数はラインではなく便に属する）。
+- **prod**: 本番（GitHub Pages）の看板。ブランディングは beta と同じ
+  無印（title／h1／line.js は beta と同一バイト、警告帯・注意書き・
+  チートカードは空）で、違いは `PWA-TAGS` 区間だけ：マニフェスト参照・
+  theme-color・apple-touch-icon・web-app-capable・Service Worker
+  登録スニペットが入る。静的ファイル本体（manifest.webmanifest／
+  sw.js／icons）はリポジトリ直下の `pwa/` に正を置き、本番リポジトリ
+  へコピーして置く（α／βスペースは単一ファイル配信で静的ファイルを
+  置けないため、両ラインの `pwa.html` は空）。
+  - 本番リリースは、次回から beta ラインではなく prod ラインで
+    ビルドする（`set-line.py prod` → 版数の3点同期 → `export.py
+    --prod`）。`buildver.txt` の版数部分は部品作成時点の本番現行値
+    （v3.11.2）で、リリース便がその便の版数に合わせて作り直す。
 
 ## 切り替え手順
 
