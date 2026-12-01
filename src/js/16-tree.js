@@ -99,6 +99,7 @@
   var lastPtreeSig = '';
   function renderPtree(){
     if(!ptreeDiscovered()) return;
+    rfBuildFog(); /* beta.74: animated tile fog, built once (12a-render-framework.js) */
     var vis = ptreeVisibleSet();
     var sigParts = [String(state.mystery || 0), String((state.stats && state.stats.mysteryTotal) || 0), String(selectedPtree || ''), ptreeEntryOwned() ? 'B' : 'H'];
     PTREE.forEach(function(n){ sigParts.push(n.id + (ptreeOwned(n.id) ? ':1' : ':0') + (vis[n.id] ? 'v' : '')); });

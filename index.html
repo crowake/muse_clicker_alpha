@@ -111,7 +111,8 @@
           <div id="imgLoadingText" role="status">森を読み込んでいます…</div>
           <button class="retry-btn" id="imgRetry" type="button">もう一度読み込む</button>
         </div>
-        <svg class="vines" id="vineSvg" viewBox="0 0 400 520" preserveAspectRatio="none" aria-hidden="true"></svg>
+        <canvas class="vines" id="vineCanvas" width="800" height="1040" aria-hidden="true"></canvas>
+        <div class="sprites" id="spriteLayer" aria-hidden="true"></div>
         <div id="particles"></div>
         <button type="button" class="fruit-orb" id="fruitOrb" style="display:none;" aria-label="実った果実を収穫する"></button>
         <div class="spirit-badge" id="spiritBadge"><img src="Resource/spirit.gif" alt="踊る森の精霊"></div>
@@ -1184,7 +1185,7 @@
         </div>
 <!-- ALPHA-CHEAT:END -->
 <!-- LINE-BUILDVER:BEGIN -->
-                <p class="build-ver" id="buildVer">森のミューズ クリッカー α v3.6.6-beta.73</p>
+                <p class="build-ver" id="buildVer">森のミューズ クリッカー α v3.6.6-beta.74</p>
 <!-- LINE-BUILDVER:END -->
       </div>
     </section>
@@ -1408,6 +1409,7 @@
 <script src="src/js/09-production.js"></script>
 <script src="src/js/10-presentation.js"></script>
 <script src="src/js/11-notices.js"></script>
+<script src="src/js/12a-render-framework.js"></script>
 <script src="src/js/12-classic-layer.js"></script>
 <script src="src/js/13-achievements.js"></script>
 <script src="src/js/14-shop.js"></script>

@@ -5,16 +5,26 @@
      Nodes render above it (z-index 2), so the single visible node
      floats in the mist while everything else stays drowned. */
   .ptree-world{width:1200px;height:1200px;}
-  .ptree-fog{position:absolute;inset:0;z-index:1;pointer-events:none;background:
-    radial-gradient(520px 380px at 28% 24%, color-mix(in srgb, var(--bg) 68%, transparent) 0%, transparent 70%),
-    radial-gradient(640px 460px at 74% 62%, color-mix(in srgb, var(--bg) 72%, transparent) 0%, transparent 72%),
-    radial-gradient(460px 340px at 55% 88%, color-mix(in srgb, var(--bg) 66%, transparent) 0%, transparent 70%),
+  /* beta.74 (render framework, type B): the fog is now an animated
+     tile layer (built by rfBuildFog in 12a-render-framework.js)
+     over a flat theme veil. What the old 4-gradient stack did with
+     colour alone, the replacement splits in two: the VEIL keeps
+     the theme-linked tint (color-mix of --bg, so light/dark still
+     follows the theme) and the TILES carry the mist texture
+     itself — grayscale, drifting by transform on per-tile phases.
+     The fine radial falloff of the gradient era is the known
+     trade-off; density is still the same two states, driven by
+     the same .dense toggle in renderPtree. */
+  .ptree-fog{position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden;background:
     linear-gradient(color-mix(in srgb, var(--bg) 30%, transparent), color-mix(in srgb, var(--bg) 30%, transparent));}
   .ptree-fog.dense{background:
-    radial-gradient(700px 520px at 30% 30%, color-mix(in srgb, var(--bg) 88%, transparent) 0%, transparent 75%),
-    radial-gradient(760px 560px at 72% 66%, color-mix(in srgb, var(--bg) 90%, transparent) 0%, transparent 76%),
-    radial-gradient(560px 420px at 52% 90%, color-mix(in srgb, var(--bg) 86%, transparent) 0%, transparent 72%),
-    linear-gradient(color-mix(in srgb, var(--bg) 62%, transparent), color-mix(in srgb, var(--bg) 62%, transparent));}
+    linear-gradient(color-mix(in srgb, var(--bg) 68%, transparent), color-mix(in srgb, var(--bg) 68%, transparent));}
+  .fog-grid{position:absolute;inset:0;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);}
+  .fog-cell{position:relative;overflow:hidden;}
+  .fog-tile{position:absolute;inset:-22%;background-size:300% 300%;background-repeat:no-repeat;opacity:.8;animation:fogDrift 34s ease-in-out infinite alternate;will-change:transform;}
+  .fog-tile.rev{animation-direction:alternate-reverse;}
+  .ptree-fog.dense .fog-tile{opacity:1;}
+  @keyframes fogDrift{from{transform:translate(-4.5%,-3%) rotate(-1.2deg) scale(1.02);}to{transform:translate(4.5%,3.4%) rotate(1.2deg) scale(1.1);}}
   .tnode.fogged .tglyph{border-style:dashed;background:var(--bg);filter:blur(1.2px) grayscale(1);opacity:.55;}
 
   .stat-table{width:100%;border-collapse:collapse;font-size:14px;}

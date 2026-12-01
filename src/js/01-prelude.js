@@ -38,7 +38,7 @@
      previous generation exists. Written best-effort only. */
   var RAW_SAVE_KEY = "muse-clicker-beta-save-raw-v1";
   var $ = function(id){ return document.getElementById(id); };
-  var frame = $('frame'), svg = $('vineSvg'), particles = $('particles');
+  var frame = $('frame'), vineCanvas = $('vineCanvas'), spriteLayer = $('spriteLayer'), particles = $('particles');
   var lineEl = $('museLine');
   /* The stage title used to sit in the header pill row; the header
      counters (stage title, core count, achievement progress) were

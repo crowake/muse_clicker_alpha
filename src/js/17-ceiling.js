@@ -146,7 +146,7 @@
     activeBuffs = [];
     showAlraunePortrait(false); /* buffs cleared: the portrait state flips back here */
     tendrils = []; sinceFlower = 0; lastStageIdx = 0;
-    svg.innerHTML = '';
+    resetVineVisuals(); /* beta.74: canvas + sprite wipe (was svg.innerHTML) */
     frame.classList.remove('grown');
     frame.classList.remove('critical'); frame.classList.remove('crit-warm'); frame.classList.remove('crit-hot');
     document.body.classList.remove('critical-mode'); document.body.classList.remove('crit-warm-mode'); document.body.classList.remove('crit-hot-mode');
