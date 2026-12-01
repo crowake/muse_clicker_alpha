@@ -627,8 +627,13 @@
         var cat = (typeof it.cat === 'string' && DIG_CAT_DEFS[mat] && DIG_CAT_DEFS[mat][it.cat]) ? it.cat : null;
         if(!cat) return;
         var level = Math.floor(Number(it.level) || 0);
-        if(!(level >= 1)) level = 1;
-        if(level > 999) level = 999;
+        if(!(level >= 1) || !isFinite(level)) level = 1;
+        /* beta.68: no upper clamp on level. Depth has been
+           unbounded since beta.51, so Lv1000+ items are
+           legitimate; the old 999 ceiling was a fixed-tier-era
+           corruption guard that had started silently rewriting
+           real items on every load. Validity only: a level that
+           is not a positive finite integer still falls to 1. */
         var rarity = Math.floor(Number(it.rarity) || 0);
         if(rarity < 0) rarity = 0;
         if(rarity > 4) rarity = 4;
