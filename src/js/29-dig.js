@@ -304,7 +304,14 @@
       d.totalFound = (d.totalFound || 0) + 1;
       digNoteFind(digItemName(it) + '（' + DIG_RARITY_NAMES[it.rarity] + '・Lv' + it.level + '）→ ' + autoWhy + ' +' + ay + 'pt');
       v2FindNotify('発掘 <b>' + digItemName(it) + '</b>（' + DIG_RARITY_NAMES[it.rarity] + '・Lv' + it.level + '）は' + autoWhy + 'で <b>' + ay + ' pt</b> に変えたわ');
-      digSig = '';
+      /* beta.60: deliberately NO digSig invalidation here.
+         The item never entered the inventory, so the skeleton
+         cannot change; what moved — points, totalFound and the
+         recent-finds feed — is refreshed by digVolatileSync.
+         Clearing digSig here (as this branch did before) made
+         an at-cap player's pane rebuild once a second for as
+         long as finds kept converting, which was half of the
+         beta.60 freeze. */
       return { kind: kind, item: it, auto: autoWhy, yield: ay };
     }
     d.items.push(it);
@@ -548,6 +555,71 @@
   }
   /* ---- soil-pane rendering (excavation + equipment) ---- */
   var digSig = '';
+  /* beta.60: how much of the inventory list one rebuild paints.
+     The first paint covers the whole designed inventory cap
+     (DIG_ITEM_CAP = 500), so any save inside the cap renders
+     exactly as before; only over-cap legacy holdings (tens of
+     thousands of items, possible from before the cap existed)
+     page the rest in through the もっと見る button below the
+     list, and the display filter narrows the same list from
+     the data side. Session-only, like the other inventory UI
+     state (filters, selection). */
+  var DIG_SHOW_FIRST = 500;
+  var DIG_SHOW_STEP = 500;
+  var digShowLimit = DIG_SHOW_FIRST;
+  /* beta.60: the inventory fingerprint (uid/level/rarity/props/
+     lock per item — the pre-beta.60 signature's item part) is
+     CACHED. Building it costs a full pass over the items
+     (~30ms per pass at 53k items on a desktop CPU, measured),
+     so running it on every 250ms render pass was itself a
+     load. It is recomputed only when the items may actually
+     have changed: a fresh items array (load / import builds a
+     new one), a length change, or an explicit invalidation —
+     every content mutator in this file already clears digSig
+     (digReroll and digToggleLock change neither length nor
+     identity, and both clear it), so digSig === '' at entry is
+     the recompute cue. In steady state the per-pass signature
+     check is O(1) in the item count. */
+  var digItemsPrint = null, digItemsPrintFor = null, digItemsPrintLen = -1;
+  function digItemsFingerprint(d){
+    var items = d.items || [];
+    if(digItemsPrint !== null && digItemsPrintFor === items && digItemsPrintLen === items.length && digSig !== '') return digItemsPrint;
+    var parts = [];
+    for(var i = 0; i < items.length; i++){
+      var it = items[i];
+      parts.push(it.uid + ':' + it.level + ':' + it.rarity + ':' + it.props.join('.') + (it.lock ? ':L' : ''));
+    }
+    digItemsPrint = parts.join('|');
+    digItemsPrintFor = items;
+    digItemsPrintLen = items.length;
+    return digItemsPrint;
+  }
+  function digRecentHtml(){
+    if(!digRecentFinds.length) return '';
+    return '<div style="font-weight:700;font-size:13px;color:var(--ink-soft);margin:10px 0 4px;">最近の発掘</div>'
+      + '<p class="note" style="margin:0;">' + digRecentFinds.join('<br>') + '</p>';
+  }
+  var digRecentShown = null;
+  /* beta.60: the volatile readouts — survey progress and rate,
+     the progress bar, dig counts, dismantle points and the
+     recent-finds feed — refreshed on every render pass by
+     text-diff on the stable ids the skeleton carries. They
+     are deliberately outside the rebuild signature (see
+     renderDig), so an open pane stays live without ever
+     rebuilding for them. */
+  function digVolatileSync(d, tier, req){
+    var el;
+    el = $('digProgTxt'); if(el) setTxtIf(el, Math.floor(d.prog || 0) + ' / ' + req + ' pt');
+    el = $('digRateTxt'); if(el) setTxtIf(el, (Math.round(vine2Strands() * DIG_RATE * 100) / 100) + ' pt/秒');
+    el = $('digStrandTxt'); if(el) setTxtIf(el, String(vine2Strands()));
+    el = $('digSurveyFill');
+    if(el){ var w = Math.max(0, Math.min(100, (d.prog || 0) / req * 100)).toFixed(1) + '%'; if(el.style.width !== w) el.style.width = w; }
+    el = $('digDugTxt'); if(el) setTxtIf(el, String(d.totalDug || 0));
+    el = $('digFoundTxt'); if(el) setTxtIf(el, String(d.totalFound || 0));
+    el = $('digPtsTxt'); if(el) setTxtIf(el, (d.points || 0) + ' pt');
+    el = $('digRecentBox');
+    if(el){ var rh = digRecentHtml(); if(rh !== digRecentShown){ digRecentShown = rh; el.innerHTML = rh; } }
+  }
   var digRerollUid = null;
   var digLocks = {};
   var DIG_BTN = 'font-family:inherit;font-weight:700;border:1px solid var(--card-line);background:var(--bg);color:var(--ink);border-radius:8px;padding:6px 10px;cursor:pointer;font-size:12.5px;';
@@ -731,20 +803,39 @@
     var d = dig();
     var tier = Math.min(digTierMax(), Math.max(1, Math.floor(Number(d.tier) || 1)));
     var req = digReqFor(tier);
-    var sigParts = [tier, Math.floor(d.prog || 0), d.totalDug || 0, d.totalFound || 0, d.points || 0,
-      equipSlotMax(), digTierMax(), digRarityCap(), vine2Strands(),
+    /* beta.60: the signature covers ONLY what the rebuilt
+       skeleton displays — the selected tier, the derived caps,
+       the equipped list, the (cached) inventory fingerprint
+       and the inventory UI state (beta.55: view density, the
+       display filter, selection mode and its picks, the
+       standing auto-dismantle rule's shape; beta.60: the show
+       limit). Survey progress, dig counts, dismantle points,
+       the strand count and the recent-finds feed are volatile
+       readouts and are NOT here any more: digVolatileSync
+       refreshes them by text-diff on stable ids, so an open
+       pane no longer rebuilds once a second just because the
+       survey moved (the render standard's rule 2 — signatures
+       from display units only — which the old sig violated by
+       flooring prog, totalDug / totalFound and points into
+       itself over an unbounded item list). */
+    var sigParts = [tier,
+      equipSlotMax(), digTierMax(), digRarityCap(),
       (d.equipped || []).join(','),
-      /* beta.55: the inventory UI state — view density, the
-         display filter, selection mode and its picks, and the
-         standing auto-dismantle rule's shape */
+      digItemsFingerprint(d),
       digViewMode(), JSON.stringify(digViewFilter), digSelectMode ? 'sel' : '',
       Object.keys(digSelection).filter(function(u){ return digSelection[u]; }).sort().join(','),
       JSON.stringify(d.autoFilter || null),
-      digRecentFinds.join('~')];
-    (d.items || []).forEach(function(it){ sigParts.push(it.uid + ':' + it.level + ':' + it.rarity + ':' + it.props.join('.') + (it.lock ? ':L' : '')); });
+      digShowLimit];
     var sig = sigParts.join('|');
-    if(sig === digSig) return;
-    if(!renderStdGate('dig', force)) return;
+    if(sig === digSig || !renderStdGate('dig', force)){
+      /* no rebuild this pass: either nothing the skeleton
+         shows has changed, or the once-a-second gate holds
+         the rebuild for a later pass (digSig stays stale on
+         purpose — the render standard's pattern). The
+         volatile readouts still track the live values. */
+      digVolatileSync(d, tier, req);
+      return;
+    }
     digSig = sig;
     var h = '';
     /* beta.51 (spec §7): the dig section's own introduction line,
@@ -773,17 +864,17 @@
     }
     h += '</div>';
     var pct = Math.max(0, Math.min(100, (d.prog || 0) / req * 100));
-    h += '<p class="note" style="margin-bottom:4px;">調査の進み <b>' + Math.floor(d.prog || 0) + ' / ' + req + ' pt</b>（深さ' + tier + '）・調査速度 <b>' + (Math.round(vine2Strands() * DIG_RATE * 100) / 100) + ' pt/秒</b>（蔦 ' + vine2Strands() + ' 本 × ' + DIG_RATE + '）</p>';
-    h += '<div class="bee-bar" aria-hidden="true"><div style="width:' + pct.toFixed(1) + '%;background:#6b8f4e;"></div></div>';
-    h += '<p class="note" style="margin:6px 0 0;">調査回数 <b>' + (d.totalDug || 0) + '</b>・発掘数 <b>' + (d.totalFound || 0) + '</b>（琥珀と化石の合計）</p>';
-    if(digRecentFinds.length){
-      h += '<div style="font-weight:700;font-size:13px;color:var(--ink-soft);margin:10px 0 4px;">最近の発掘</div>'
-        + '<p class="note" style="margin:0;">' + digRecentFinds.join('<br>') + '</p>';
-    }
+    /* beta.60: the survey readouts carry stable ids and are
+       refreshed by digVolatileSync on every pass — the values
+       written here are only the first paint */
+    h += '<p class="note" style="margin-bottom:4px;">調査の進み <b id="digProgTxt">' + Math.floor(d.prog || 0) + ' / ' + req + ' pt</b>（深さ' + tier + '）・調査速度 <b id="digRateTxt">' + (Math.round(vine2Strands() * DIG_RATE * 100) / 100) + ' pt/秒</b>（蔦 <span id="digStrandTxt">' + vine2Strands() + '</span> 本 × ' + DIG_RATE + '）</p>';
+    h += '<div class="bee-bar" aria-hidden="true"><div id="digSurveyFill" style="width:' + pct.toFixed(1) + '%;background:#6b8f4e;"></div></div>';
+    h += '<p class="note" style="margin:6px 0 0;">調査回数 <b id="digDugTxt">' + (d.totalDug || 0) + '</b>・発掘数 <b id="digFoundTxt">' + (d.totalFound || 0) + '</b>（琥珀と化石の合計）</p>';
+    h += '<div id="digRecentBox">' + digRecentHtml() + '</div>';
     var db = $('digBody');
     if(db) db.innerHTML = h;
     var e = '';
-    e += '<p class="note" style="margin-bottom:8px;">分解ポイント <b>' + (d.points || 0) + ' pt</b> ・ 装備枠 <b>' + (d.equipped || []).length + ' / ' + equipSlotMax() + '</b> ・ 今のレアリティ上限は <b>' + DIG_RARITY_NAMES[digRarityCap()] + '</b> まで ・ 所持 <b>' + (d.items || []).length + ' 件</b></p>';
+    e += '<p class="note" style="margin-bottom:8px;">分解ポイント <b id="digPtsTxt">' + (d.points || 0) + ' pt</b> ・ 装備枠 <b>' + (d.equipped || []).length + ' / ' + equipSlotMax() + '</b> ・ 今のレアリティ上限は <b>' + DIG_RARITY_NAMES[digRarityCap()] + '</b> まで ・ 所持 <b>' + (d.items || []).length + ' 件</b></p>';
     var mode = digViewMode();
     /* selection hygiene: picks that stopped being selectable
        (equipped since, protected since, dismantled) fall away */
@@ -830,12 +921,25 @@
     var inv = invAll;
     if(digFilterActiveCount(digViewFilter) > 0) inv = invAll.filter(function(it){ return digFilterMatch(digViewFilter, it); });
     if(invAll.length){
+      /* beta.60: one rebuild paints at most digShowLimit cells
+         (see the constant's comment). The heading always tells
+         the true counts; the もっと見る button below pages the
+         rest in, and the bulk-select filter works on the data,
+         so reducing a huge inventory never needed the cells. */
+      var shownN = Math.min(inv.length, digShowLimit);
       e += '<div style="font-weight:700;font-size:13px;color:var(--ink-soft);margin:12px 0 6px;">所持品'
-        + (inv.length !== invAll.length ? '（' + invAll.length + ' 件中 ' + inv.length + ' 件を表示）' : '（' + invAll.length + ' 件）') + '</div>';
+        + (inv.length !== invAll.length
+          ? '（' + invAll.length + ' 件中 ' + inv.length + ' 件を表示' + (shownN < inv.length ? '・先頭 ' + shownN + ' 件まで' : '') + '）'
+          : '（' + invAll.length + ' 件' + (shownN < inv.length ? '・先頭 ' + shownN + ' 件を表示' : '') + '）') + '</div>';
       if(inv.length){
         e += (mode === 'grid' ? '<div class="dig-grid">' : '<div class="dig-rows">');
-        inv.forEach(function(it){ e += digItemCellHtml(it, mode); });
+        for(var invI = 0; invI < shownN; invI++) e += digItemCellHtml(inv[invI], mode);
         e += '</div>';
+        if(inv.length > shownN){
+          e += '<div style="text-align:center;margin:10px 0 2px;">'
+            + '<p class="note" style="margin:0 0 6px;">表示は先頭 ' + shownN + ' 件まで（残り ' + (inv.length - shownN) + ' 件）。表示フィルターで絞り込むと、残りの中も見えるわ。一括分解の「該当を全選択」は、表示されていない分も選べるの。</p>'
+            + '<button type="button" data-digact="more" style="' + DIG_BTN + '">もっと見る（次の ' + Math.min(DIG_SHOW_STEP, inv.length - shownN) + ' 件）</button></div>';
+        }
       }else{
         e += '<p class="note">表示フィルターに合う物がないわ。絞り込みをクリアすると全部見えるわよ。</p>';
       }
@@ -844,6 +948,8 @@
     }
     var eb = $('equipBody');
     if(eb) eb.innerHTML = e;
+    digRecentShown = digRecentHtml();
+    digVolatileSync(d, tier, req);
   }
   /* β verification hook (same pattern as window.__VINE2__):
      lets the headless harness drive and read the dig system. */
@@ -912,7 +1018,9 @@
     filterStage: function(){ return digFilterStage; },
     applyFilter: digApplyFilter,
     /* beta.56: auto-dismantle / cap surface for the harness */
-    itemCap: function(){ return DIG_ITEM_CAP; }
+    itemCap: function(){ return DIG_ITEM_CAP; },
+    /* beta.60: the inventory paint limit, for the harness */
+    showLimit: function(){ return digShowLimit; }
   };
 
   function renderVine(forceV2){
@@ -973,6 +1081,7 @@
     else if(act === 'detail') digOpenDetail(uid);
     else if(act === 'view'){ var v = b.getAttribute('data-digview'); if(v === 'grid' || v === 'list'){ setSetting('digView', v); saveGame(true); } }
     else if(act === 'viewclear'){ digViewFilter = defaultDigFilter(); }
+    else if(act === 'more'){ digShowLimit += DIG_SHOW_STEP; }
     else if(act === 'filter'){ digOpenFilter(b.getAttribute('data-digtarget') || 'view'); }
     else if(act === 'selmode'){ digSelectMode = true; digSelection = {}; }
     else if(act === 'selexit'){ digSelectMode = false; digSelection = {}; }
