@@ -213,6 +213,21 @@
     if(!f.m) return 0;
     return f.m * Math.pow(10, f.e);
   }
+  /* alpha.82 (numeric-core Phase 2, vine2 flight): the UNfloored
+     sibling of bnFloorNumCapped — read a BN back as a plain double
+     for bounded consumers that need the fractional value (display
+     strings, progress bars), saturating at the caller's cap
+     instead of overflowing. Below the cap the readback is the
+     BN's own value at double precision, so finite-range consumers
+     see the same number the old double stock held (within bn()'s
+     mantissa-rounding contract). */
+  function bnNumCapped(b, cap){
+    if(COST_ON) COST.bnOps++;
+    if(bnCmp(b, bnFromNumber(cap)) >= 0) return cap;
+    b = toBN(b);
+    if(!b.m) return 0;
+    return b.m * Math.pow(10, b.e);
+  }
   /* The old double ceiling, kept as a named place in the world: while
      the forest is uncontrolled, a run whose production reaches this
      value is swallowed by disordered nature (forced ascension). */

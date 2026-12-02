@@ -201,7 +201,7 @@
       var v2btn = $("cheatVine2Btn");
       if(v2btn) v2btn.addEventListener("click", function(){
         var v2 = vine2();
-        v2.growth = (v2.growth || 0) + 1000;
+        v2.growth = bnAdd(v2.growth || BN_ZERO, bnFromNumber(1000));
         vine2CheckMilestones();
         vine2Sig = '';
         refresh(); saveGame(true); render();

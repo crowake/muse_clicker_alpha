@@ -261,12 +261,22 @@
       { id:'time',    kind:'mult',  name:'成長速度・成熟時間' }
     ]
   };
-  function defaultVine2(){ return { v:3, growth:0, quests:{}, frames:{}, skills:{}, pendingSkill:null, bonusSkill:null, milestonesHit:0, envLog:0, layerLog:{ flower:0, bee:0, bird:0, seed:0, soil:0 }, chan:{ flower:{ bloom:0 }, bee:{ grow:0, poll:0, honey:0, hbuff:0 }, bird:{ work:0, breed:0, craft:0, improve:0 }, seed:{ gain:0, passive:0 }, soil:{ steps:0, time:0 } }, collapsed:{}, selfPow:0, questPow:0, retPow:0, rewardPow:0, eventPower:0, evtBoost:{ dew:0, bloom:0, song:0, sign:0 }, oqFlags:{}, parallelBonus:0, tapBank:0, lastSeg:0, evtBuff:null, evtTimer:0, evtNext:0, evtHistory:[], cycleLog:0, cycleTurns:0 }; }
+  /* alpha.82 (numeric-core Phase 2, vine2 flight): growth is a
+     BigNumber { m, e } now, not a plain double. The log shelves
+     (cycleLog / layerLog / envLog) and tapBank keep their shapes —
+     they are Phase 3 / out-of-scope respectively. */
+  function defaultVine2(){ return { v:3, growth:{ m:0, e:0 }, quests:{}, frames:{}, skills:{}, pendingSkill:null, bonusSkill:null, milestonesHit:0, envLog:0, layerLog:{ flower:0, bee:0, bird:0, seed:0, soil:0 }, chan:{ flower:{ bloom:0 }, bee:{ grow:0, poll:0, honey:0, hbuff:0 }, bird:{ work:0, breed:0, craft:0, improve:0 }, seed:{ gain:0, passive:0 }, soil:{ steps:0, time:0 } }, collapsed:{}, selfPow:0, questPow:0, retPow:0, rewardPow:0, eventPower:0, evtBoost:{ dew:0, bloom:0, song:0, sign:0 }, oqFlags:{}, parallelBonus:0, tapBank:0, lastSeg:0, evtBuff:null, evtTimer:0, evtNext:0, evtHistory:[], cycleLog:0, cycleTurns:0 }; }
   function sanitizeVine2(src, segNow){
     var v2 = defaultVine2();
     var segN = Number(segNow) || 0;
     if(!src || typeof src !== 'object'){ v2.tapBank = segN * 0.03; v2.lastSeg = segN; return v2; }
-    ['growth','envLog','selfPow','questPow','retPow','rewardPow','cycleLog'].forEach(function(k){ var v = Number(src[k]); if(isFinite(v) && v > 0) v2[k] = v; });
+    ['envLog','selfPow','questPow','retPow','rewardPow','cycleLog'].forEach(function(k){ var v = Number(src[k]); if(isFinite(v) && v > 0) v2[k] = v; });
+    /* alpha.82: growth rides the one-way BN conversion
+       (vine2StockBN) instead of the numeric coercion above — old
+       double saves and new { m, e } saves both land on the same
+       BN value, and a null / broken growth (the Tsugumi extreme
+       save exports it as null) lands on BN zero. */
+    v2.growth = vine2StockBN(src.growth);
     /* beta.19: rewardPow (the repeat-quest reward multiplier's
        raw stack, banked by 陽だまりへ伸びる) rides the same
        never-throw positive read above — a pre-beta.19 save has
@@ -791,6 +801,22 @@
      and null / missing / negative / non-finite lands on BN
      zero (the Tsugumi extreme save exports all three as null). */
   function vineStockBN(v){
+    if(v && typeof v === 'object'){
+      if(typeof v.m === 'number' && isFinite(v.m) && v.m > 0 && isFinite(Number(v.e))) return toBN(v);
+      return { m:0, e:0 };
+    }
+    var n = Number(v);
+    if(isFinite(n) && n > 0) return bnFromNumber(n);
+    return { m:0, e:0 };
+  }
+  /* alpha.82 (numeric-core Phase 2, vine2 flight): the one-way
+     BN conversion for vine2.growth, the same shape as
+     beeStockBN / birdStockBN / vineStockBN — a { m, e } object
+     (new format) is normalised through toBN, a plain number (old
+     format, production v3.11.2 included) converts through
+     bnFromNumber, and null / missing / negative / non-finite
+     lands on BN zero. */
+  function vine2StockBN(v){
     if(v && typeof v === 'object'){
       if(typeof v.m === 'number' && isFinite(v.m) && v.m > 0 && isFinite(Number(v.e))) return toBN(v);
       return { m:0, e:0 };

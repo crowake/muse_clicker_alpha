@@ -155,7 +155,7 @@
        doAscend) — the reward text and the grant announcement
        below say both halves. Condition, pct:0 and the total
        achievement count are unchanged. */
-    { id:'replant', label:'植え継ぎ', medal:'🌼', metric:function(s){ var v2 = s.vine2 || {}; return Math.floor((v2.tapBank || 0) + (v2.growth || 0)); },
+    { id:'replant', label:'植え継ぎ', medal:'🌼', metric:function(s){ var v2 = s.vine2 || {}; return bnFloorNumCapped(bnAdd(bnFromNumber(v2.tapBank || 0), v2.growth || BN_ZERO), 1e9); },
       steps:[4500],
       names:['巡りの植え継ぎ'],
       rewards:['報酬：果樹園で「前回の構成で植える」が解放（転輪時の植え付け構成を記憶し、在庫の範囲で一括で植え直せる）。さらに、転輪しても育成中の株がそのまま残る'],
