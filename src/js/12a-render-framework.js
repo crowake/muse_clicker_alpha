@@ -101,14 +101,50 @@
     ctx.clearRect(0, 0, vineCanvas.width, vineCanvas.height);
     ctx.restore();
   }
+  /* beta.76: baked flowers live on their OWN canvas (#flowerCanvas,
+     stacked between the vine canvas and the sprite layer). In the
+     pilot they shared the vine canvas, so the only fade strong
+     enough to thin the blossoms also ate the vines, and the fade
+     the vines could afford (0.09 / 60 bakes) left ~600 flower-
+     equivalents standing — a deep save carpeted the portrait
+     solid (あけ's call, 2026-12-02). Separate bitmaps, separate
+     fade cadences: flowers fade on their own schedule below, and
+     the vine canvas keeps a small compensating fade at the same
+     cadence so vine thinning stays at the beta.74 rate (the old
+     shared fade was, per bake, the vines' main thinner too). */
+  var flowerCtx = null;
+  function rfFlowerCtx(){
+    if(!flowerCtx){
+      flowerCtx = flowerCanvas.getContext('2d');
+      flowerCtx.scale(VINE_SCALE, VINE_SCALE);
+    }
+    return flowerCtx;
+  }
+  function rfFlowerFade(alpha){
+    var ctx = rfFlowerCtx();
+    ctx.save();
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.globalAlpha = alpha;
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  }
+  function rfFlowerClear(){
+    if(!flowerCtx && !document.getElementById('flowerCanvas')) return;
+    var ctx = rfFlowerCtx();
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, flowerCanvas.width, flowerCanvas.height);
+    ctx.restore();
+  }
 
   /* ---------- (b) sprite layer ---------- */
   /* Live sprite nodes are capped (the particle system's MAX 36 is
      the house precedent; flowers need a little more room). Past
-     the cap, the OLDEST SETTLED sprite is baked onto the vine
-     canvas at its place and its node retires — the accumulation
-     lives on the bitmap (P4), and the bake-out is also what the
-     old SVG trim did to flowers, just without deleting pixels. */
+     the cap, the OLDEST SETTLED sprite is baked onto a canvas at
+     its place and its node retires — flowers to the flower canvas,
+     leaves to the vine canvas (beta.76) — the accumulation lives
+     on the bitmap (P4), and the bake-out is also what the old SVG
+     trim did to flowers, just without deleting pixels. */
   var RF_MAX_SPRITES = 48;
   var rfSprites = [];
   var rfPending = []; /* spawns requested before their image loaded */
@@ -137,20 +173,33 @@
     var idx = rfSprites.indexOf(rec);
     if(idx >= 0) rfSprites.splice(idx, 1);
   }
-  /* Baked flowers accumulate on the canvas forever unless the
-     canvas fades; the old SVG cap kept roughly a hundred wire-
-     frame flowers on screen. Solid sprite blossoms read much
-     heavier than those, so every 60 flower bakes the canvas
-     ghost-fades a notch (before the new flower lands, so it
-     stays at full strength) — density equilibrates instead of
-     carpeting. Leaves are small and mostly transparent; they
-     ride the stamp budget's fades instead. */
+  /* Baked flowers accumulate on their canvas forever unless it
+     fades; the old SVG cap kept roughly a hundred wire-frame
+     flowers on screen, and solid sprite blossoms read much
+     heavier than those. beta.76 cadence: every 20 flower bakes
+     the FLOWER canvas ghost-fades 0.15 (before the new flower
+     lands, so it stays at full strength). Per-bake survival is
+     0.85^(1/20) ~= 0.9919, so the standing crop equilibrates at
+     ~120 flower-equivalents; at the beta.76 sprite size (r*1.6,
+     ~63% of the sprite square actually opaque) that is roughly
+     a tenth of the frame covered — accents in the foliage, the
+     portrait readable through them. The same cadence applies a
+     gentle 0.03 fade to the VINE canvas: in the shared-canvas
+     pilot the bake fade was also the vines' main thinner
+     (0.09/60 bakes = 0.03/20), and separating the canvases must
+     not silently let the thicket mat denser than beta.74.
+     Leaves are small and mostly transparent; they bake onto the
+     vine canvas and ride its fades as before. */
   var rfBakedFlowers = 0;
   function rfBakeSprite(rec){
     var img = rec.kind === 'leaf' ? rfImg.leaf : rfImg.full;
-    if(rec.kind === 'flower' && ++rfBakedFlowers >= 60){ rfBakedFlowers = 0; rfVineFade(0.09); }
+    if(rec.kind === 'flower' && ++rfBakedFlowers >= 20){
+      rfBakedFlowers = 0;
+      rfFlowerFade(0.15);
+      rfVineFade(0.03);
+    }
     if(img && (rec.kind === 'leaf' ? rfReady.leaf : rfReady.full)){
-      var ctx = rfVineCtx();
+      var ctx = rec.kind === 'flower' ? rfFlowerCtx() : rfVineCtx();
       ctx.save();
       ctx.translate(rec.x, rec.y);
       if(rec.rot) ctx.rotate(rec.rot);

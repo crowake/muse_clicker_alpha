@@ -45,6 +45,7 @@
      removed, stamp budget reset. */
   function resetVineVisuals(){
     rfVineClear();
+    rfFlowerClear();
     rfResetSprites();
     rfStampBudget = 0;
   }
@@ -61,9 +62,14 @@
        SVG flower picked its colours from flowerPalette per bloom;
        the sprite has one baked colourway — the palette variety
        is the known cost of the pilot (plan §6 item 4, undecided).
-       Size keeps the old formula's r, scaled to the sprite art. */
+       Size keeps the old formula's r, scaled to the sprite art.
+       beta.76: the scale went 3.2 -> 2.2 (beta.74) -> 1.6 — on a
+       deep save the solid blossoms carpeted the portrait (あけ's
+       call, 2026-12-02); at 1.6 a bloom reads as an accent in
+       the foliage instead of a tile in a mat. The density side
+       of the same fix lives in rfBakeSprite (flower canvas). */
     var r = (big ? 13 : 9) + Math.random()*3;
-    rfSpawnFlower(x, y, r * 2.2);
+    rfSpawnFlower(x, y, r * 1.6);
   }
   var sinceFlower = 0;
   /* Ceiling hold: until the primal discovery is made （原初の恵み
