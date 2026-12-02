@@ -90,6 +90,24 @@
      behind it goes dark. Pointer events stay with the modal. */
   #capDark{position:fixed;inset:0;background:#010403;opacity:0;pointer-events:none;transition:opacity 1.4s ease;z-index:115;}
   body.cap-dark #capDark{opacity:.96;}
+  /* alpha.99: the ceiling scene's fog (the pre-break forced
+     ascension only — beginCapPresentation in 17-ceiling.js).
+     A full-screen canvas painted ONCE per presentation with the
+     primal pane's black grain (primalFogGrainPattern), sitting
+     between the flat dark (#capDark, 115) and the story modal
+     (120): the forest is swallowed by grainy black fog while
+     Muse's figure stays hazily visible inside a soft clearing
+     punched over her frame — the same visual language as the
+     primal fog's clearings and auras. The spread is a pure CSS
+     opacity transition (2.6s in, .9s out); nothing is repainted
+     per frame, so the scene costs nothing while it stands.
+     While the fog stands, the flat dark steps back to .55: the
+     fog field itself (near-opaque grain) carries the darkness,
+     and the clearing must not sit on top of a second near-black
+     layer or her figure would drown in it. */
+  #capFog{position:fixed;inset:0;width:100%;height:100%;opacity:0;pointer-events:none;transition:opacity .9s ease;z-index:117;}
+  body.cap-fog #capFog{opacity:1;transition:opacity 2.6s ease;}
+  body.cap-dark.cap-fog #capDark{opacity:.55;}
   /* beta.65: the notification settings modal reuses the settings
      rows (.setrow / .seg) under family headings; the rows read
      left-aligned like the settings tab, and the shared .modal
