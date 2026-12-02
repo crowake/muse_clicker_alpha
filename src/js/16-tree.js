@@ -3,8 +3,9 @@
      The unified second-layer tree (alpha.87): the old list-form
      mystery tree (MTREE) and this map's placeholder skeleton
      (PTREE) were merged into ONE map (PRIMAL) with ONE ownership
-     map (state.primal). The layout is a provisional straight
-     line — the map's real structure is a design-phase question.
+     map (state.primal). The layout is the provisional figure
+     draft (alpha.93, PRIMAL_LAYOUT in 04-defs-trees.js) — the
+     map's real structure is a design-phase question.
      The card appears once the place itself is known: after the
      discovery (stats.primalDiscovered), after the first ceiling
      reach, while holding the mystery currency, or after the
@@ -23,9 +24,12 @@
        path cost (its own cost included) defines the frontier,
        and a node is visible when it lies within graph distance 3
        of a frontier node or an owned node.
-     - A visible node whose prerequisites are not all owned is a
-       silhouette: shape and links only — its name, effect and
-       cost appear NOWHERE in the DOM.
+     - A visible node whose prerequisites are not all owned is
+       not rendered at all (alpha.93): the black fog mask (see
+       rebuildPrimalFog) covers everything outside its clearings,
+       and neither the node layer nor the mask may carry a marker
+       at a hidden node's position — its name, effect, cost and
+       even its location appear NOWHERE in the DOM.
      - A node whose prerequisites are met shows everything and
        can be bought, exactly like the root tree. Repeatable
        (level) nodes follow the same rules; owning one means
@@ -99,6 +103,103 @@
     if(!n.req.every(function(r){ return ptreeOwned(r); })) return 'fogged';
     return (state.mystery || 0) >= n.cost ? 'ready' : 'short';
   }
+  /* ---- Black fog (alpha.93): one mask layer over the tree ----
+     The fog is a single canvas the size of the world, laid OVER
+     the map (nodes included): a near-opaque black grain field
+     with the revealed region punched out of it. The punch is the
+     union of soft circular gradients centred on every node of
+     the visible set (ptreeVisibleSet — the lifetime-total rule
+     above, unchanged); adjacent circles overlap far past their
+     rims, so the union reads as one organic clearing, never as
+     per-node discs. Nodes the fog still hides are not rendered
+     at all (renderPtree skips the 'fogged' state), and the mask
+     itself carries no marker at any hidden node's position —
+     past the clearing's edge there is only grain. (The old
+     per-node silhouette discs were shadows, not fog: they told
+     the player something was there. あけ, 2026-12-02.)
+     The radius (215) reaches about one node spacing past each
+     visible node: the visible SET is what the distance-3 rule
+     decides; the radius only softens its boundary by roughly one
+     step, so the clearing's edge breathes a little beyond the
+     outermost visible node instead of tracing it.
+     Rebuilds happen ONLY when the pane opens and when a node is
+     bought (the call sites in openPtree / buyPtreeNode /
+     buyPrimalRepeat) — never per frame, never on pan / zoom:
+     the canvas rides the world's transform like everything
+     else in it. */
+  var PRIMAL_FOG_R = 215;
+  var primalFogCanvas = null, primalFogGrain = null;
+  function primalFogGrainPattern(ctx){
+    if(!primalFogGrain){
+      primalFogGrain = document.createElement('canvas');
+      primalFogGrain.width = 512; primalFogGrain.height = 512;
+      var g = primalFogGrain.getContext('2d');
+      g.fillStyle = '#060806'; g.fillRect(0, 0, 512, 512);
+      /* soft blotches first, so the field is not flat. Every mark
+         is drawn at all nine wrap offsets, which makes the tile
+         seamless — a repeating pattern whose edges show as a grid
+         is exactly the tile-seam failure this fog replaces. */
+      var seed = 987654321;
+      function rnd(){ seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }
+      var WRAP = [-512, 0, 512];
+      for(var j = 0; j < 110; j++){
+        var bx = rnd() * 512, by = rnd() * 512, br = 30 + rnd() * 110;
+        var bc = rnd() < 0.55 ? 'rgba(0,0,0,0.30)' : 'rgba(158,168,158,0.10)';
+        for(var wx = 0; wx < 3; wx++) for(var wy = 0; wy < 3; wy++){
+          var bg = g.createRadialGradient(bx + WRAP[wx], by + WRAP[wy], 0, bx + WRAP[wx], by + WRAP[wy], br);
+          bg.addColorStop(0, bc);
+          bg.addColorStop(1, 'rgba(0,0,0,0)');
+          g.fillStyle = bg;
+          g.beginPath(); g.arc(bx + WRAP[wx], by + WRAP[wy], br, 0, 6.2832); g.fill();
+        }
+      }
+      /* deterministic speckle (seeded, so the grain is identical
+         on every rebuild — no shimmering between purchases) */
+      for(var i = 0; i < 16000; i++){
+        var v = rnd();
+        g.fillStyle = v < 0.72 ? 'rgba(0,0,0,' + (0.12 + rnd() * 0.25) + ')'
+          : 'rgba(168,178,168,' + (0.04 + rnd() * 0.09) + ')';
+        var sx = Math.floor(rnd() * 512), sy = Math.floor(rnd() * 512), sw = 1 + Math.floor(rnd() * 2);
+        for(var px = 0; px < 3; px++) for(var py = 0; py < 3; py++){
+          g.fillRect(sx + WRAP[px], sy + WRAP[py], sw, sw);
+        }
+      }
+    }
+    return ctx.createPattern(primalFogGrain, 'repeat');
+  }
+  function rebuildPrimalFog(){
+    var fog = $('ptreeFog');
+    if(!fog) return;
+    if(!primalFogCanvas){
+      primalFogCanvas = document.createElement('canvas');
+      primalFogCanvas.className = 'ptree-fog-mask';
+      primalFogCanvas.width = PRIMAL_WORLD.w;
+      primalFogCanvas.height = PRIMAL_WORLD.h;
+      primalFogCanvas.setAttribute('aria-hidden', 'true');
+      fog.appendChild(primalFogCanvas);
+    }
+    var ctx = primalFogCanvas.getContext('2d');
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.clearRect(0, 0, PRIMAL_WORLD.w, PRIMAL_WORLD.h);
+    ctx.fillStyle = 'rgba(4,6,5,0.985)';
+    ctx.fillRect(0, 0, PRIMAL_WORLD.w, PRIMAL_WORLD.h);
+    ctx.fillStyle = primalFogGrainPattern(ctx);
+    ctx.fillRect(0, 0, PRIMAL_WORLD.w, PRIMAL_WORLD.h);
+    ctx.globalCompositeOperation = 'destination-out';
+    var vis = ptreeVisibleSet();
+    PRIMAL.forEach(function(n){
+      if(!vis[n.id]) return;
+      var p = PRIMAL_POS[n.id];
+      if(!p) return;
+      var gr = ctx.createRadialGradient(p.x, p.y, 30, p.x, p.y, PRIMAL_FOG_R);
+      gr.addColorStop(0, 'rgba(0,0,0,1)');
+      gr.addColorStop(0.55, 'rgba(0,0,0,0.97)');
+      gr.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = gr;
+      ctx.beginPath(); ctx.arc(p.x, p.y, PRIMAL_FOG_R, 0, 6.2832); ctx.fill();
+    });
+    ctx.globalCompositeOperation = 'source-over';
+  }
   function renderPtreeCard(){
     var card = $('ptreeCard');
     if(!card) return;
@@ -121,7 +222,10 @@
   var lastPtreeSig = '';
   function renderPtree(){
     if(!primalCardRevealed()) return;
-    rfBuildFog(); /* beta.74: animated tile fog, built once (12a-render-framework.js) */
+    /* alpha.93: the fog mask is NOT rebuilt here — it is rebuilt
+       only when the pane opens and when a node is bought (see
+       rebuildPrimalFog). This render pass touches nodes / links
+       only, and the canvas inside #ptreeFog survives it. */
     if(ptreeWorldEl){
       ptreeWorldEl.style.width = PRIMAL_WORLD.w + 'px';
       ptreeWorldEl.style.height = PRIMAL_WORLD.h + 'px';
@@ -135,7 +239,6 @@
     if(sig === lastPtreeSig && nodesBox.children.length){ updatePtreeDetail(); return; }
     lastPtreeSig = sig;
     renderPtreeCard();
-    $('ptreeFog').classList.toggle('dense', !state.limitBroken);
     if(!selectedPtree || !PRIMAL_BY_ID[selectedPtree] || !vis[selectedPtree]){
       selectedPtree = 'ptree_entry';
       for(var i = 0; i < PRIMAL.length; i++){
@@ -143,12 +246,17 @@
         if(vis[cand.id] && !ptreeOwned(cand.id) && ptreeDispState(cand) !== 'fogged'){ selectedPtree = cand.id; break; }
       }
     }
+    /* A node is RENDERED only when the fog has lifted from it:
+       visible AND (owned or prerequisites met). A link is drawn
+       only between two rendered nodes — a line ending in the fog
+       would point at a hidden node's position. */
+    function ptreeRendered(n){ return !!(vis[n.id] && ptreeDispState(n) !== 'fogged'); }
     var links = $('ptreeLinks');
     links.innerHTML = '';
     PRIMAL.forEach(function(n){
-      if(!vis[n.id]) return;
+      if(!ptreeRendered(n)) return;
       n.req.forEach(function(r){
-        if(!vis[r]) return;
+        if(!ptreeRendered(PRIMAL_BY_ID[r])) return;
         var a = PRIMAL_POS[n.id], b = PRIMAL_POS[r];
         if(!a || !b) return;
         var line = document.createElementNS(SVGNS, 'line');
@@ -161,7 +269,7 @@
     });
     nodesBox.innerHTML = '';
     PRIMAL.forEach(function(n){
-      if(!vis[n.id]) return;
+      if(!ptreeRendered(n)) return;
       var p = PRIMAL_POS[n.id];
       if(!p) return;
       var st = ptreeDispState(n);
@@ -172,21 +280,16 @@
       b.style.top = p.y + 'px';
       var g = document.createElement('span');
       g.className = 'tglyph';
-      if(st === 'fogged'){
-        /* silhouette: shape only — no name, no label, nothing
-           about the node enters the DOM */
-        b.className = 'tnode fogged' + (n.id === selectedPtree ? ' sel' : '');
-        b.setAttribute('aria-label', '靄の向こうの何か');
-        b.appendChild(g);
-      }else{
-        b.className = 'tnode ' + st + (n.id === 'ptree_entry' ? ' key' : '') + (n.id === selectedPtree ? ' sel' : '');
-        b.setAttribute('aria-label', n.name);
-        g.textContent = PRIMAL_GLYPH[n.id] || '✦';
-        var l = document.createElement('span');
-        l.className = 'tlabel';
-        l.textContent = n.name + (n.repeat && primalLevel(n.id) > 0 ? ' Lv.' + primalLevel(n.id) : '');
-        b.appendChild(g); b.appendChild(l);
-      }
+      /* size is presentation only (alpha.93): sz-l / sz-m / sz-s
+         scale the glyph, the hit area and the label in the
+         primal CSS; an unsized node renders as sz-m. */
+      b.className = 'tnode ' + st + ' sz-' + (n.size ? n.size.toLowerCase() : 'm') + (n.id === 'ptree_entry' ? ' key' : '') + (n.id === selectedPtree ? ' sel' : '');
+      b.setAttribute('aria-label', n.name);
+      g.textContent = PRIMAL_GLYPH[n.id] || '✦';
+      var l = document.createElement('span');
+      l.className = 'tlabel';
+      l.textContent = n.name + (n.repeat && primalLevel(n.id) > 0 ? ' Lv.' + primalLevel(n.id) : '');
+      b.appendChild(g); b.appendChild(l);
       (function(id){ b.addEventListener('click', function(){
         if(ptreeSuppressClick){
           ptreeSuppressClick = false;
@@ -297,6 +400,7 @@
     fanfare();
     refresh();
     saveGame(true);
+    rebuildPrimalFog(); /* alpha.93: purchase is one of the two fog rebuild timings */
   }
   /* Repeatable nodes buy ONE level per tap (the standard's rule:
      no bulk levelling). Level 1 is also the ownership grant —
@@ -321,11 +425,11 @@
     }
     refresh();
     saveGame(true);
+    rebuildPrimalFog(); /* alpha.93: purchase is one of the two fog rebuild timings */
   }
   /* ---- ptree screen: pan & zoom, the root tree's wiring in
-     miniature (1200-wide world, height follows the chain — see
-     PRIMAL_WORLD — same drag dead-zone rules so a tap never
-     turns into a pan) ---- */
+     miniature (1200x2920 world — see PRIMAL_WORLD — same drag
+     dead-zone rules so a tap never turns into a pan) ---- */
   var ptreePan = { x:0, y:0, s:0.6 };
   var ptreeSuppressClick = false;
   var ptreeDragEndAt = 0;
@@ -366,6 +470,7 @@
     sc.classList.add('open');
     document.body.style.overflow = 'hidden';
     renderPtree();
+    rebuildPrimalFog(); /* alpha.93: pane-open is one of the two fog rebuild timings */
     ptreePan.s = Math.max(0.4, Math.min(0.75, ptreeViewEl.clientWidth / 800));
     var ep = PRIMAL_POS.ptree_entry;
     centerPtreeOn(ep.x, ep.y);

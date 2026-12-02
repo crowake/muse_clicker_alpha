@@ -302,30 +302,36 @@
   var PRIMAL_SAMPLE_BY_ID = {};
   PRIMAL_SAMPLE.forEach(function(n){ PRIMAL_SAMPLE_BY_ID[n.id] = n; });
 
-  /* ---- Unified primal tree (alpha.87): the mystery tree (MTREE,
-     list form) and the primal mastery skeleton (PTREE, map form)
-     used to live side by side — two ownership maps, two panels,
-     and TWO different roads to the same limit break. They are now
-     ONE tree: a single map, a single ownership map (state.primal),
-     a single entry whose purchase is the limit break.
-     The layout is a PROVISIONAL STRAIGHT LINE (あけ, 2026-12-02):
-     every node in prerequisite order on one vertical chain. The
-     map's real structure (branches / radial design) is undecided
-     and belongs to the primal-mastery design phase; nothing here
-     pre-empts it.
-     The chain order is derived from the two existing routes, not
-     invented: the entry first, then the MTREE segment in its
-     definition order (which was already the list's topological
-     order), then the PTREE segment in its map's prerequisite
-     order (entry -> a1 -> b1 -> a2 -> b2 -> mid -> deep), so no
-     existing node's relative order is disturbed. Each node's req
-     is rewritten to the single previous node on the chain: the
-     original multi-parent gates (ptree_mid, m_prod3) are implied
-     transitively, so the chain is a valid refinement of the old
-     partial order and every old ownership set stays meaningful.
-     Node data (name / cost / desc / log / mult) is inherited from
-     the original definitions untouched — costs and effects do not
-     change by a single digit. ---- */
+  /* ---- Unified primal tree (alpha.87) + figure layout (alpha.93) ----
+     alpha.87 unified the mystery tree (MTREE, list form) and the
+     primal mastery skeleton (PTREE, map form) into ONE tree: a
+     single map, a single ownership map (state.primal), a single
+     entry whose purchase is the limit break. Node content (name /
+     desc / log / mult / repeat) is still inherited from the
+     original MTREE / PTREE / PRIMAL_SAMPLE definitions untouched.
+     alpha.93 replaces alpha.87's provisional straight-line chain
+     with the PROVISIONAL FIGURE LAYOUT (あけ, 2026-12-02): the
+     graph, prices and coordinates now come from PRIMAL_LAYOUT
+     below, whose source of truth is the design draft
+     hidden_files/primal-figure-layout-draft-2026-12-02.json
+     (an inverted-tree scaffold: the entry at the centre, branches
+     radiating from the start, the apex reached only through the
+     instability trunk). Prices follow depth bands (d0:10 / d1:5 /
+     d2:10 / d3:18 / d4:30; the six samples keep their level-1
+     prices as the ladder's exception). The seats behind the
+     draft are an internal scaffold ONLY — their names never
+     appear in the game; nodes keep their game-side names.
+     This is still provisional: the real structure belongs to the
+     primal-mastery design phase.
+     Ownership is keyed by node id (state.primal / primalLv), so
+     existing saves keep everything they own regardless of the new
+     prerequisites; only purchase prices changed.
+     `size` ('L' / 'M' / 'S', alpha.93) is presentation only: it
+     drives the render radius, hit area and label scale of the
+     node (16-tree.js + 07-primal.css) and feeds nothing else —
+     not prices (the depth bands rule those for now), not effects,
+     not visibility. Root-tree nodes carry no size and render
+     exactly as before (the unsized default equals M). */
   var PRIMAL_ORDER = [
     'ptree_entry',
     'm_seed', 'm_bee', 'm_replant', 'm_prod1', 'm_core1', 'm_cd1', 'm_cd2', 'm_cd3',
@@ -333,9 +339,46 @@
     'ptree_a1', 'ptree_b1', 'ptree_a2', 'ptree_b2', 'ptree_mid', 'ptree_deep',
     'r_lin', 'r_geo', 'r_dim', 'r_cap', 'r_soft', 'r_free'
   ];
-  var PRIMAL = PRIMAL_ORDER.map(function(id, i){
+  /* req / cost / position / size per node, transcribed from the
+     draft JSON named above. Size assignment is a provisional
+     first pass (あけ, 2026-12-02): the entry and the great
+     termini are L, the six samples are S, everything else is M. */
+  var PRIMAL_LAYOUT = {
+    ptree_entry:{ req:[], cost:10, x:600, y:1460, size:'L' },
+    m_seed:{ req:['ptree_entry'], cost:5, x:600, y:1330, size:'M' },
+    ptree_mid:{ req:['m_seed'], cost:10, x:600, y:1620, size:'M' },
+    ptree_deep:{ req:['ptree_mid'], cost:18, x:600, y:1800, size:'L' },
+    m_bee:{ req:['ptree_entry'], cost:5, x:430, y:1290, size:'M' },
+    m_replant:{ req:['ptree_entry'], cost:5, x:770, y:1290, size:'M' },
+    ptree_b1:{ req:['ptree_entry'], cost:5, x:770, y:1630, size:'M' },
+    ptree_b2:{ req:['ptree_b1'], cost:10, x:940, y:1800, size:'M' },
+    ptree_a1:{ req:['ptree_entry'], cost:5, x:390, y:1460, size:'M' },
+    ptree_a2:{ req:['ptree_a1'], cost:10, x:200, y:1460, size:'M' },
+    m_core1:{ req:['ptree_entry'], cost:5, x:430, y:1630, size:'M' },
+    m_core2:{ req:['m_core1'], cost:10, x:250, y:1800, size:'M' },
+    m_off1:{ req:['m_core1'], cost:10, x:430, y:1860, size:'M' },
+    m_event1:{ req:['m_off1'], cost:18, x:430, y:2090, size:'M' },
+    m_cd1:{ req:['m_core1'], cost:10, x:560, y:1900, size:'M' },
+    m_cd2:{ req:['m_cd1'], cost:18, x:590, y:2140, size:'M' },
+    m_cd3:{ req:['m_cd2'], cost:30, x:600, y:2380, size:'L' },
+    m_prod1:{ req:['ptree_entry'], cost:5, x:600, y:1180, size:'M' },
+    m_prod2:{ req:['m_prod1'], cost:10, x:600, y:1010, size:'M' },
+    m_exp1:{ req:['m_prod1'], cost:10, x:730, y:1090, size:'M' },
+    m_exp2:{ req:['m_exp1'], cost:18, x:760, y:920, size:'M' },
+    m_exp3:{ req:['m_exp2'], cost:30, x:790, y:750, size:'L' },
+    m_mys:{ req:['m_prod2'], cost:18, x:470, y:1010, size:'M' },
+    m_prod3:{ req:['m_prod2','m_exp2'], cost:30, x:600, y:340, size:'L' },
+    r_lin:{ req:['ptree_entry'], cost:2, x:370, y:1170, size:'S' },
+    r_geo:{ req:['ptree_entry'], cost:3, x:830, y:1170, size:'S' },
+    r_dim:{ req:['ptree_entry'], cost:4, x:215, y:1300, size:'S' },
+    r_cap:{ req:['ptree_entry'], cost:2, x:985, y:1300, size:'S' },
+    r_soft:{ req:['ptree_entry'], cost:3, x:240, y:1980, size:'S' },
+    r_free:{ req:['ptree_entry'], cost:1, x:960, y:1980, size:'S' }
+  };
+  var PRIMAL = PRIMAL_ORDER.map(function(id){
     var src = MTREE_BY_ID[id] || PTREE_BY_ID[id] || PRIMAL_SAMPLE_BY_ID[id];
-    var n = { id: src.id, name: src.name, cost: src.cost, req: i === 0 ? [] : [PRIMAL_ORDER[i - 1]], desc: src.desc };
+    var L = PRIMAL_LAYOUT[id];
+    var n = { id: src.id, name: src.name, cost: L.cost, req: L.req.slice(), desc: src.desc, size: L.size };
     if(src.log) n.log = src.log;
     if(src.mult) n.mult = src.mult;
     if(src.repeat) n.repeat = src.repeat;
@@ -343,12 +386,12 @@
   });
   var PRIMAL_BY_ID = {};
   PRIMAL.forEach(function(n){ PRIMAL_BY_ID[n.id] = n; });
-  /* Provisional straight-line layout: the entry sits at the
-     bottom of a 1200-wide world and the chain climbs in order,
-     92px a step. The world height follows the chain length. */
-  var PRIMAL_WORLD = { w: 1200, h: 130 + 92 * (PRIMAL.length - 1) + 122 };
+  /* The world keeps the dimensions the provisional chain used
+     (1200x2920; the fog mask canvas and the CSS fallback size in
+     07-primal.css are cut to it). */
+  var PRIMAL_WORLD = { w: 1200, h: 2920 };
   var PRIMAL_POS = {};
-  PRIMAL.forEach(function(n, i){ PRIMAL_POS[n.id] = { x: 600, y: 130 + 92 * (PRIMAL.length - 1 - i) }; });
+  PRIMAL.forEach(function(n){ PRIMAL_POS[n.id] = { x: PRIMAL_LAYOUT[n.id].x, y: PRIMAL_LAYOUT[n.id].y }; });
   var PRIMAL_GLYPH = {
     ptree_entry:'破', ptree_a1:'夢', ptree_b1:'脈', ptree_a2:'芽', ptree_b2:'影', ptree_mid:'蕾', ptree_deep:'心',
     m_seed:'原', m_bee:'蜂', m_replant:'植', m_prod1:'核', m_core1:'環', m_cd1:'帰', m_cd2:'改', m_cd3:'極',
