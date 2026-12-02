@@ -60,18 +60,25 @@
     var n = digTierN(tier);
     return bnFromLog10(2 + (n - 1) * Math.log10(3));
   }
-  /* alpha.90: the survey readouts' number rendering. Below
-     1e21 the old raw-digit form is kept exactly (a double
-     prints full digits there, and the progress was floored);
-     at and past it — the range where the old code printed
-     exponent garbage or the literal word Infinity — the value
-     renders through fmt, which is finite at any magnitude the
-     BN domain can hold (和風 units, exponent form past
-     無量大数). */
+  /* alpha.90: the survey readouts' number rendering.
+     alpha.92: the sub-1e21 raw-digit branch is gone. It kept
+     the old double print form below 1e21, but a progress of
+     e.g. 3.97e20 rendered as a 21-digit raw string while the
+     requirement beside it rendered through fmt (2.05e308) —
+     the pair could not be compared at a glance (Ake, live on
+     beta, 2026-12-02: 「調査の進みが指数じゃなくてわからん」),
+     and the two sides of the same readout flipped format
+     families at the 1e21 cliff. Both sides now render through
+     fmt at every magnitude — the same formatter the cost
+     already used past 1e21 and every other quantity readout
+     in the game uses (和風 units, exponent form past
+     無量大数, comma-grouped floored integers below 1e4,
+     finite at any magnitude the BN domain can hold). */
   function digNumText(b){
     b = toBN(b);
-    if(!b.m) return '0';
-    if(bnCmp(b, bnFromNumber(1e21)) < 0) return String(Math.floor(bnNumCapped(b, 1e21)));
+    /* sub-1 progress (the first fractional ticks of accrual)
+       keeps the old floored '0' instead of an e-5 style print */
+    if(!b.m || bnCmp(b, bnFromNumber(1)) < 0) return '0';
     return fmt(b);
   }
   /* alpha.90: the survey bar's fill, as a BN ratio read in log
