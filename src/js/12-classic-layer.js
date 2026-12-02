@@ -132,14 +132,21 @@
     /* vine2 (beta.16): the flower family's thin-and-wide bloom
        channel joins this same supply product, beside the 花
        harvest passive's factor */
-    /* alpha.77: the pool accumulates through dblAddSat — the
-       supply product's factors saturate individually, but their
-       product can still pass the double ceiling, and an
-       Infinity pool exported as null and read back as an empty
-       pool that instantly re-broke (ツグミ, 2026-12-02). The
-       pool is consumed demand-first, so saturation at the
-       ceiling changes nothing in the finite range. */
-    if(beeUnlocked()) state.bee.unpollinated = dblAddSat(state.bee.unpollinated, bloomMult() * onceBloomMult() * passiveMult('flower') * spBloomMult() * vine2ChanMult('flower', 'bloom'));
+    /* alpha.79 (numeric-core Phase 2, bee flight): the pool is a
+       BigNumber now, and the supply is composed IN LOG SPACE —
+       the bounded double factors (bloomMult / onceBloomMult /
+       the vine2 bloom channel) form the base, and the two
+       passive factors join as their logs (passiveLog('flower')
+       and spBloomLog()) through bnMulLog, never materialising
+       as doubles at all. This replaces the alpha.77 dblAddSat
+       saturation on this site: in the finite range the value
+       matches the old product (within bn()'s mantissa-rounding
+       contract), and past the old double ceiling the pool
+       simply keeps growing as a BN instead of saturating. */
+    if(beeUnlocked()){
+      var bloomBase = bloomMult() * onceBloomMult() * vine2ChanMult('flower', 'bloom');
+      state.bee.unpollinated = bnAdd(state.bee.unpollinated, bnMulLog(bnFromNumber(bloomBase), passiveLog('flower') + spBloomLog()));
+    }
     gainDew(flowerBonus());
     chime();
     checkStage();

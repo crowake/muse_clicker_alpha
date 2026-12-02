@@ -45,7 +45,7 @@
        needs no handling here at all: it lives in state.beeCfg,
        outside this reset target, so it is kept structurally. */
     if(state.bee){
-      var bOff = state.bee.offered || 0, bFld = state.bee.fields || {}, bSw = state.bee.swarms || 0, bLife = state.bee.lifePollinated || 0;
+      var bOff = state.bee.offered || BN_ZERO, bFld = state.bee.fields || {}, bSw = state.bee.swarms || 0, bLife = state.bee.lifePollinated || BN_ZERO;
       state.bee = defaultBee();
       state.bee.offered = bOff; state.bee.fields = bFld; state.bee.swarms = bSw; state.bee.lifePollinated = bLife;
     }

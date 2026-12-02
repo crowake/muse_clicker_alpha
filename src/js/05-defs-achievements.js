@@ -86,7 +86,7 @@
       steps:[1],
       names:['限界を超えた者'],
       bonus:{type:'all', pct:3}, unit:'回' },
-    { id:'bee', label:'蜂', medal:'🐝', metric:function(s){ return Math.floor((s.bee && s.bee.offered) || 0); },
+    { id:'bee', label:'蜂', medal:'🐝', metric:function(s){ return s.bee ? bnFloorNumCapped(s.bee.offered || BN_ZERO, 1000000000) : 0; },
       steps:[100,1000,5000,10000,50000,100000,500000,1000000,5000000,10000000,50000000,100000000,500000000,1000000000],
       names:['初めての捧げ物','蜜の小川','蜜の泉','蜜の大河','蜜の湖','蜜の海','蜜の星海','百万の捧げ物','蜜の森羅','蜜の天蓋','五千万の蜜','一億の捧げ物','蜜の円環','十億の蜜の極み'],
       bonus:{type:'all', pct:2}, unit:'個（捧げた蜂蜜・累計）' },

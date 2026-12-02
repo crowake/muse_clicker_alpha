@@ -1,6 +1,36 @@
 "use strict";
   /* ================= state ================= */
-  function defaultBee(){ return { started:false, hives:1, bees:0, alloc:{ gather:0, pollinate:0, auto:0 }, autoAcc:0, unpollinated:0, pollinated:0, lifePollinated:0, honey:0, offered:0, fields:{}, swarms:0, freeHives:0, swarmLatch:0 }; }
+  /* alpha.79 (numeric-core Phase 2, bee flight): the five VALUE
+     stocks of the bee garden — unpollinated / pollinated /
+     lifePollinated / honey / offered — are BigNumbers { m, e }
+     now, not plain doubles, so they no longer have the double
+     ceiling (~1.8e308) or its Infinity failure mode. The counts
+     and settings around them (hives / bees / alloc / autoAcc /
+     swarms / freeHives / swarmLatch / fields) stay plain doubles:
+     bounded integers and fractions, classified (b)/(c) in the
+     numeric-core survey. */
+  function defaultBee(){ return { started:false, hives:1, bees:0, alloc:{ gather:0, pollinate:0, auto:0 }, autoAcc:0, unpollinated:{ m:0, e:0 }, pollinated:{ m:0, e:0 }, lifePollinated:{ m:0, e:0 }, honey:{ m:0, e:0 }, offered:{ m:0, e:0 }, fields:{}, swarms:0, freeHives:0, swarmLatch:0 }; }
+  /* One-way load conversion for a bee value stock: a plain
+     number (every save up to production v3.11.2 / alpha.78)
+     converts through toBN at equal value (within bn()'s
+     mantissa-rounding contract); a { m, e } object (alpha.79+)
+     is re-normalised through the same toBN; null / missing /
+     negative / non-finite lands on BN zero — the landing the
+     Tsugumi save's null unpollinated pool needs. */
+  function beeStockBN(v){
+    if(v && typeof v === 'object'){
+      if(typeof v.m === 'number' && isFinite(v.m) && v.m > 0 && isFinite(Number(v.e))) return toBN(v);
+      return { m:0, e:0 };
+    }
+    var n = Number(v);
+    if(isFinite(n) && n > 0) return bnFromNumber(n);
+    return { m:0, e:0 };
+  }
+  function beeStockUsable(v){
+    if(v == null) return false;
+    if(typeof v === 'object') return typeof v.m === 'number' && isFinite(v.m) && isFinite(Number(v.e));
+    return isFinite(Number(v));
+  }
   /* The bee job-split percentages are a PLAYER SETTING, so they are
      kept OUTSIDE state.bee — the per-run garden ascension resets —
      in the permanent-side state.beeCfg, the same separation the
@@ -35,14 +65,21 @@
     var b = defaultBee();
     if(!src || typeof src !== 'object') return b;
     b.started = !!src.started;
-    ['hives','bees','unpollinated','pollinated','lifePollinated','honey','offered','swarms','freeHives','swarmLatch'].forEach(function(k){
+    ['hives','bees','swarms','freeHives','swarmLatch'].forEach(function(k){
       var v = Number(src[k]);
       if(isFinite(v) && v >= 0) b[k] = v;
+    });
+    /* alpha.79: the five value stocks ride the one-way BN
+       conversion (beeStockBN) instead of the numeric coercion
+       above — old double saves and new { m, e } saves both land
+       on the same BN value. */
+    ['unpollinated','pollinated','lifePollinated','honey','offered'].forEach(function(k){
+      b[k] = beeStockBN(src[k]);
     });
     /* saves from before the lifetime pollination total existed seed
        it from the current run's pollinated stock — the one figure
        that proves at least that much lifetime pollination */
-    if(!isFinite(Number(src.lifePollinated))) b.lifePollinated = b.pollinated;
+    if(!beeStockUsable(src.lifePollinated)) b.lifePollinated = { m: b.pollinated.m, e: b.pollinated.e };
     b.hives = Math.max(1, Math.floor(b.hives));
     b.swarms = Math.floor(b.swarms);
     b.freeHives = Math.floor(b.freeHives);
@@ -88,7 +125,7 @@
     if(!b) return true;
     var f = 0;
     if(b.fields) for(var fk in b.fields){ if(b.fields[fk]) f++; }
-    return !b.started && (b.bees || 0) <= 0 && (b.honey || 0) <= 0 && (b.pollinated || 0) <= 0 && (b.lifePollinated || 0) <= 0 && (b.unpollinated || 0) <= 0 && (b.offered || 0) <= 0 && (b.hives || 1) <= 1 && f === 0;
+    return !b.started && (b.bees || 0) <= 0 && bnCmp(b.honey || BN_ZERO, BN_ZERO) <= 0 && bnCmp(b.pollinated || BN_ZERO, BN_ZERO) <= 0 && bnCmp(b.lifePollinated || BN_ZERO, BN_ZERO) <= 0 && bnCmp(b.unpollinated || BN_ZERO, BN_ZERO) <= 0 && bnCmp(b.offered || BN_ZERO, BN_ZERO) <= 0 && (b.hives || 1) <= 1 && f === 0;
   }
   /* ---- per-plot auto-replant config (state.replantCfg, beta.32) --
      The 植え継ぎの掌握 designation, rebuilt from the old single

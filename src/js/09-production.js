@@ -39,7 +39,7 @@
       lv.power, lv.spirit, lv.bloom, lv.crystal, lv.roots, lv.dewpot || 0, lv.starspirit || 0, lv.mycelium || 0, lv.sunres || 0,
       own(state.once), own(state.ms), own(state.tree), own(state.ceiltree), own(state.mtree), own(state.ach),
       state.limitBroken ? 1 : 0, critActive() ? 1 : 0, critCharge,
-      state.bee ? (state.bee.pollinated || 0) + '/' + (state.bee.offered || 0) : '',
+      state.bee ? bnLog10(state.bee.pollinated || BN_ZERO) + '/' + bnLog10(state.bee.offered || BN_ZERO) : '',
       state.bird ? (state.bird.song || 0) + '/' + (state.bird.carried || 0) : '',
       state.vine ? (state.vine.web || 0) + '/' + (state.vine.woven || 0) : '',
       /* vine2's production inputs (envLog accumulation, owned

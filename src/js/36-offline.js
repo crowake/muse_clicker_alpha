@@ -214,8 +214,8 @@
              report can carry the bee deltas */
           var beeSnap = (beeUnlocked() && state.bee) ? {
             bees: state.bee.bees || 0,
-            honey: state.bee.honey || 0,
-            pollinated: state.bee.pollinated || 0
+            honey: state.bee.honey || BN_ZERO,
+            pollinated: state.bee.pollinated || BN_ZERO
           } : null;
           /* 蜜の加護 as a TIMED buff is excluded from the offline
              calculation: offering is a manual act and is never
@@ -298,8 +298,12 @@
           var flowersGained = (state.run ? (state.run.flowers || 0) : 0) - flowersBefore;
           var beeGained = beeSnap ? Math.max(0, Math.floor(state.bee.bees || 0) - Math.floor(beeSnap.bees)) : 0;
           var beeAfter = beeSnap ? Math.floor(state.bee.bees || 0) : 0;
-          var beeHoney = beeSnap ? Math.max(0, Math.floor((state.bee.honey || 0) - beeSnap.honey)) : 0;
-          var beePollinated = beeSnap ? Math.max(0, Math.floor((state.bee.pollinated || 0) - beeSnap.pollinated)) : 0;
+          /* alpha.79: the bee stocks are BNs — the report's
+             deltas are their BN differences read back as
+             floored doubles, saturating at DBL_MAX (the
+             report's own numeric shape is unchanged). */
+          var beeHoney = beeSnap ? bnFloorNumCapped(bnSub(state.bee.honey || BN_ZERO, beeSnap.honey), DBL_MAX) : 0;
+          var beePollinated = beeSnap ? bnFloorNumCapped(bnSub(state.bee.pollinated || BN_ZERO, beeSnap.pollinated), DBL_MAX) : 0;
           /* distant groves whose time ran out during the absence
              (birdWork returns their seeds on the next tick) */
           var grovesMatured = 0;

@@ -298,7 +298,7 @@
     var stock = seedStockTotal();
     var tp = totalPlants(now), gv = activeGroves(now);
     var ripeN = ripePlantCount(now);
-    var info = '区画 ' + plants + ' / ' + fruitSlots() + (gv > 0 ? '＋遠方の株 ' + gv : '') + (ripeN > 0 ? '・収穫待ちの実 ' + ripeN + ' 個' : '') + '・種の在庫 ' + stock + ' 個・果樹園倍率 ×' + orchardG().toFixed(2) + (beeUnlocked() ? '・受粉した花 ' + fmt(Math.floor(state.bee.pollinated || 0)) + ' 輪' : '');
+    var info = '区画 ' + plants + ' / ' + fruitSlots() + (gv > 0 ? '＋遠方の株 ' + gv : '') + (ripeN > 0 ? '・収穫待ちの実 ' + ripeN + ' 個' : '') + '・種の在庫 ' + stock + ' 個・果樹園倍率 ×' + orchardG().toFixed(2) + (beeUnlocked() ? '・受粉した花 ' + fmt(bnFloor(state.bee.pollinated || BN_ZERO)) + ' 輪' : '');
     if(fruitReady()){
       var fbR = pollSeedBonus();
       var sbR = soilSeedBonus();

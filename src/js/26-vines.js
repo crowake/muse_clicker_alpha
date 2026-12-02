@@ -27,7 +27,7 @@
   function vinePoints(){
     var p = 0;
     p += Math.log10(1 + (state.flowers || 0));
-    if(state.bee) p += Math.log10(1 + (state.bee.pollinated || 0));
+    if(state.bee) p += bnLog10p1(state.bee.pollinated || BN_ZERO);
     if(state.bird) p += Math.log10(1 + (state.bird.song || 0));
     p += totalPlants(Date.now());
     return p;
