@@ -177,7 +177,9 @@
      stale or partial save can never lose or corrupt a layer. */
   function defaultSoil(){ return { started:false, level:0, frac:0, lastAt:0 }; }
   function defaultBird(){ return { started:false, birds:0, song:{ m:0, e:0 }, carried:{ m:0, e:0 }, groves:[], carryAcc:0 }; }
-  function defaultVine(){ return { started:false, web:0, woven:0, peak:0 }; }
+  /* alpha.81 (numeric-core Phase 2, vine flight): web / woven /
+     peak are BigNumbers { m, e } now, not plain doubles. */
+  function defaultVine(){ return { started:false, web:{ m:0, e:0 }, woven:{ m:0, e:0 }, peak:{ m:0, e:0 } }; }
   /* vine2 （巡る蔦フェーズ基盤, STAGE 1): the redesigned vine
      phase's permanent state. growth is the length grown by the new
      system (timer + quest rewards, metres, never reset by
@@ -781,23 +783,42 @@
     }
     return b;
   }
+  /* alpha.81 (numeric-core Phase 2, vine flight): the one-way
+     BN conversion for the vine value stocks, the bee/bird
+     flights' shape — a { m, e } object (new format) is
+     normalised through toBN, a plain number (old format,
+     production v3.11.2 included) converts through bnFromNumber,
+     and null / missing / negative / non-finite lands on BN
+     zero (the Tsugumi extreme save exports all three as null). */
+  function vineStockBN(v){
+    if(v && typeof v === 'object'){
+      if(typeof v.m === 'number' && isFinite(v.m) && v.m > 0 && isFinite(Number(v.e))) return toBN(v);
+      return { m:0, e:0 };
+    }
+    var n = Number(v);
+    if(isFinite(n) && n > 0) return bnFromNumber(n);
+    return { m:0, e:0 };
+  }
   function sanitizeVine(src){
     var v0 = defaultVine();
     if(!src || typeof src !== 'object') return v0;
     v0.started = !!src.started;
-    ['web','woven'].forEach(function(k){
-      var v = Number(src[k]);
-      if(isFinite(v) && v > 0) v0[k] = v;
-    });
+    /* alpha.81: web / woven ride the one-way BN conversion
+       instead of the numeric coercion. */
+    v0.web = vineStockBN(src.web);
+    v0.woven = vineStockBN(src.woven);
     /* beta.18: peak is the run's remembered high-water mark for
        the return acceleration. A stored positive finite peak is
        kept as-is; a missing or broken one is conservatively
        initialised from the CURRENT web only (never from woven —
        woven is a lifetime total, not a single run's reach, and
        must not inflate the mark). Existing web / woven values
-       are never rewritten by this. */
-    var pk = Number(src.peak);
-    v0.peak = (isFinite(pk) && pk > 0) ? pk : (v0.web || 0);
+       are never rewritten by this. alpha.81 keeps this rule
+       exactly, in BN terms: the peak conversion below reads the
+       ALREADY-CONVERTED web (v0.web), so the fallback is the
+       converted current web and nothing else. */
+    var pkBN = vineStockBN(src.peak);
+    v0.peak = bnCmp(pkBN, BN_ZERO) > 0 ? pkBN : { m: v0.web.m, e: v0.web.e };
     return v0;
   }
   /* ---- bird phase state --------------------------------------

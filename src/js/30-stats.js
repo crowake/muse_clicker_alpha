@@ -124,11 +124,11 @@
     }
     /* Vine records join once the web has ever spread or any vine
        has ever been woven (the permanent side). */
-    if(state.vine && (vineUnlocked() || (state.vine.woven || 0) > 0)){
-      var vwLog = (state.vine.web || 0) > 0 ? VINE_WEB_LOG * Math.log10(1 + state.vine.web) : 0;
+    if(state.vine && (vineUnlocked() || bnCmp(state.vine.woven || BN_ZERO, BN_ZERO) > 0)){
+      var vwLog = bnCmp(state.vine.web || BN_ZERO, BN_ZERO) > 0 ? VINE_WEB_LOG * bnLog10p1(state.vine.web || BN_ZERO) : 0;
       rows.push(
-        ['蔦の巡り（この周回）', fmt(Math.floor(state.vine.web || 0)) + '（全生産 ×' + fmt(bnFromLog10(vwLog)) + '）'],
-        ['生涯で巡らせた蔦', fmt(Math.floor(state.vine.woven || 0)) + '（常駐ブースト 全生産 ×' + fmt(bnFromLog10((state.vine.woven || 0) > 0 ? VINE_WOVEN_LOG * Math.log10(1 + state.vine.woven) : 0)) + '）'],
+        ['蔦の巡り（この周回）', fmt(bnFloor(state.vine.web || BN_ZERO)) + '（全生産 ×' + fmt(bnFromLog10(vwLog)) + '）'],
+        ['生涯で巡らせた蔦', fmt(bnFloor(state.vine.woven || BN_ZERO)) + '（常駐ブースト 全生産 ×' + fmt(bnFromLog10(bnCmp(state.vine.woven || BN_ZERO, BN_ZERO) > 0 ? VINE_WOVEN_LOG * bnLog10p1(state.vine.woven || BN_ZERO) : 0)) + '）'],
         ['蔦の総延長（新システム）', (Math.floor(vine2Total() * 10) / 10) + ' m（本数 ' + vine2Strands() + ' 本／成長 ' + (Math.floor((vine2().growth || 0) * 10) / 10) + ' m・兆しの力 ' + (vine2().eventPower || 0) + '）']
       );
     }

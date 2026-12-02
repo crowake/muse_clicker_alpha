@@ -1264,10 +1264,10 @@
     if(nt) nt.style.display = (state.news && state.news['vine']) ? '' : 'none';
     var vinePaneVis = !!forceV2 || paneOpen('vine');
     var sumEl = $('vineSummary');
-    if(sumEl && vinePaneVis) setTxtIf(sumEl, '蔦の巡り ' + fmt(Math.floor(v.web || 0)) + '（毎秒 +' + (Math.round(vineRate() * 10) / 10) + '・餌は花と受粉とさえずりと株の育ち）' + ((v.peak || 0) > 0 ? '／最大到達点 ' + fmt(Math.floor(v.peak)) + ((v.web || 0) < (v.peak || 0) ? '（復帰加速中）' : '') : '') + '／生涯で巡らせた蔦 ' + fmt(Math.floor(v.woven || 0)));
+    if(sumEl && vinePaneVis) setTxtIf(sumEl, '蔦の巡り ' + fmt(bnFloor(v.web || BN_ZERO)) + '（毎秒 +' + (Math.round(vineRate() * 10) / 10) + '・餌は花と受粉とさえずりと株の育ち）' + (bnCmp(v.peak || BN_ZERO, BN_ZERO) > 0 ? '／最大到達点 ' + fmt(bnFloor(v.peak || BN_ZERO)) + (bnCmp(v.web || BN_ZERO, v.peak || BN_ZERO) < 0 ? '（復帰加速中）' : '') : '') + '／生涯で巡らせた蔦 ' + fmt(bnFloor(v.woven || BN_ZERO)));
     var boostEl = $('vineBoostInfo');
     if(boostEl && vinePaneVis){
-      var wLog = (v.web || 0) > 0 ? VINE_WEB_LOG * Math.log10(1 + v.web) : 0;
+      var wLog = bnCmp(v.web || BN_ZERO, BN_ZERO) > 0 ? VINE_WEB_LOG * bnLog10p1(v.web || BN_ZERO) : 0;
       var tMult = seedMult('tsuta');
       setTxtIf(boostEl, '蔦の力：巡りそのもので全生産 ×' + fmt(bnFromLog10(wLog)) + (tMult > 1 ? '（蔦の種で自前生産 ×' + tMult.toFixed(2) + '）' : '') + '。伸びた蔦は本数になって、重みでクエストへ配れるわ（生涯の巡りの常駐分も別に効いているの）');
     }

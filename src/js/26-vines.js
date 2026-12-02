@@ -62,23 +62,35 @@
        passive speeds the vine's OWN accumulation (web and the
        lifetime woven alike — this one accumulation feeds both)
        as a separate frame. */
-    var g = vineRate() * passiveMult('tsuta') * spTsutaSpeedMult() * dt;
-    /* alpha.77: web / woven accumulate through dblAddSat —
-       their readers are log10(1 + x) (vineBoostLog), so the
-       saturated ceiling value is the finite continuation;
-       the pre-fix Infinity here fed straight back into
-       vineBoostLog and zeroed production. */
-    if(g > 0){ v.web = dblAddSat(v.web, g); v.woven = dblAddSat(v.woven, g); }
+    /* alpha.81 (numeric-core Phase 2, vine flight): web / woven
+       are BigNumbers now, and the growth is composed IN LOG
+       SPACE — the bounded double factors (vineRate() and
+       spTsutaSpeedMult(), times dt) form the base, and the 蔦
+       harvest passive joins as its log (passiveLog('tsuta'))
+       through bnMulLog, never materialising as a double. This
+       replaces the alpha.77 dblAddSat saturation on this site:
+       in the finite range the value matches the old product
+       (within bn()'s mantissa-rounding contract), and past the
+       old double ceiling the stocks simply keep growing as
+       BNs instead of saturating. */
+    var gBase = vineRate() * spTsutaSpeedMult() * dt;
+    if(gBase > 0){
+      var gBN = bnMulLog(bnFromNumber(gBase), passiveLog('tsuta'));
+      if(bnCmp(gBN, BN_ZERO) > 0){ v.web = bnAdd(v.web || BN_ZERO, gBN); v.woven = bnAdd(v.woven || BN_ZERO, gBN); }
+    }
     /* beta.18: track the high-water mark, then apply the return
        bonus to the WEB ONLY. The bonus must never land in woven:
        woven counts only the base growth, so the lifetime total
        and the peak stay different things. The bonus also never
        pushes the peak up. Online only, like the base growth
        (offline settlement never calls vineGrow). */
-    if((v.web || 0) > (v.peak || 0)) v.peak = v.web;
-    if((v.web || 0) < (v.peak || 0) && dt > 0){
-      var bonus = (v.peak - v.web) * vineReturnN() * dt;
-      if(bonus > 0) v.web = dblAddSat(v.web, bonus);
+    if(bnCmp(v.web || BN_ZERO, v.peak || BN_ZERO) > 0) v.peak = { m: (v.web || BN_ZERO).m, e: (v.web || BN_ZERO).e };
+    if(bnCmp(v.web || BN_ZERO, v.peak || BN_ZERO) < 0 && dt > 0){
+      var bonusScalar = vineReturnN() * dt;
+      if(bonusScalar > 0 && isFinite(bonusScalar)){
+        var bonusBN = bnMulNum(bnSub(v.peak || BN_ZERO, v.web || BN_ZERO), bonusScalar);
+        if(bnCmp(bonusBN, BN_ZERO) > 0) v.web = bnAdd(v.web || BN_ZERO, bonusBN);
+      }
     }
   }
   function vineBoostLog(othersLog){
@@ -94,11 +106,11 @@
     /* dig equipment (STAGE 3): equipped vinelog properties add
        into the vine's own log weight */
     L += digPropLogSum('vinelog');
-    var wv = state.vine.woven || 0;
-    if(wv > 0) L += VINE_WOVEN_LOG * Math.log10(1 + wv);
+    var wv = state.vine.woven || BN_ZERO;
+    if(bnCmp(wv, BN_ZERO) > 0) L += VINE_WOVEN_LOG * bnLog10p1(wv);
     if(vineUnlocked()){
-      var w = state.vine.web || 0;
-      if(w > 0) L += VINE_WEB_LOG * Math.log10(1 + w) + Math.log10(seedMult('tsuta')) + passiveLog('tsuta');
+      var w = state.vine.web || BN_ZERO;
+      if(bnCmp(w, BN_ZERO) > 0) L += VINE_WEB_LOG * bnLog10p1(w) + Math.log10(seedMult('tsuta')) + passiveLog('tsuta');
     }
     return L;
   }

@@ -79,8 +79,8 @@
        reset, raised to the web's final reach if that was higher, so
        the return acceleration can pull the new run back up to it. */
     if(state.vine){
-      var vnWoven = state.vine.woven || 0;
-      var vnPeak = Math.max(state.vine.peak || 0, state.vine.web || 0);
+      var vnWoven = state.vine.woven || BN_ZERO;
+      var vnPeak = bnCmp(state.vine.peak || BN_ZERO, state.vine.web || BN_ZERO) >= 0 ? (state.vine.peak || BN_ZERO) : (state.vine.web || BN_ZERO);
       state.vine = defaultVine();
       state.vine.woven = vnWoven;
       state.vine.peak = vnPeak;
