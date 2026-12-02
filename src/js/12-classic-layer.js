@@ -120,9 +120,11 @@
   }
   function bloomAt(x, y, big){
     addFlower(x, y, big);
-    state.flowers++;
-    state.run.flowers++;
-    state.stats.totalFlowers++;
+    /* alpha.83: the flower counters are BNs now (numeric-core
+       Phase 2) — each bloom is a BN +1 on all three. */
+    state.flowers = bnAdd(state.flowers || BN_ZERO, bnFromNumber(1));
+    state.run.flowers = bnAdd(state.run.flowers || BN_ZERO, bnFromNumber(1));
+    state.stats.totalFlowers = bnAdd(state.stats.totalFlowers || BN_ZERO, bnFromNumber(1));
     /* A bloomed flower is not yet a resource: it joins the
        unpollinated pool, and only a bee's visit turns it into one.
        The pool is fractional by design (bee work already consumes
@@ -232,7 +234,9 @@
   var lastStageIdx = 0;
   function checkStage(){
     var idx = 0;
-    for(var i = 0; i < stages.length; i++){ if(state.run.flowers >= stages[i].at) idx = i; }
+    /* alpha.83: run.flowers is a BN — stage thresholds compare
+       in BN space (bnCmp against the table's plain numbers). */
+    for(var i = 0; i < stages.length; i++){ if(bnCmp(state.run.flowers || BN_ZERO, bnFromNumber(stages[i].at)) >= 0) idx = i; }
     stageNameEl.textContent = stages[idx].name;
     if(idx > lastStageIdx){
       lastStageIdx = idx;
@@ -250,14 +254,14 @@
        nearly every tap — and rebuilding identical DOM each time
        was pure main-thread waste during tap bursts. */
     var idx = 0;
-    for(var i = 0; i < stages.length; i++){ if(state.run.flowers >= stages[i].at) idx = i; }
+    for(var i = 0; i < stages.length; i++){ if(bnCmp(state.run.flowers || BN_ZERO, bnFromNumber(stages[i].at)) >= 0) idx = i; }
     if(idx === stageListSig) return;
     stageListSig = idx;
     var ul = $('stageList');
     ul.innerHTML = '';
     stages.forEach(function(st){
       var li = document.createElement('li');
-      if(state.run.flowers >= st.at){
+      if(bnCmp(state.run.flowers || BN_ZERO, bnFromNumber(st.at)) >= 0){
         var b = document.createElement('b');
         b.textContent = named(st.name);
         li.appendChild(b);

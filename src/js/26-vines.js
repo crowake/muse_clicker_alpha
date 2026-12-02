@@ -26,7 +26,9 @@
      (plants), so every layer feeds the web and none dominates. */
   function vinePoints(){
     var p = 0;
-    p += Math.log10(1 + (state.flowers || 0));
+    /* alpha.83: state.flowers is a BN — bnLog10p1 is the same
+       log10(1 + x) the old double fed here. */
+    p += bnLog10p1(state.flowers || BN_ZERO);
     if(state.bee) p += bnLog10p1(state.bee.pollinated || BN_ZERO);
     if(state.bird) p += bnLog10p1(state.bird.song || BN_ZERO);
     p += totalPlants(Date.now());

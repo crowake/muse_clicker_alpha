@@ -25,7 +25,7 @@
     }
     state.lastAscAt = Date.now();
     /* prestige reset: run-scoped progress only */
-    state.dew = BN_ZERO; state.flowers = 0; state.clicks = 0; state.segments = 0;
+    state.dew = BN_ZERO; state.flowers = BN_ZERO; state.clicks = BN_ZERO; state.segments = 0;
     state.lv = { power:0, spirit:0, bloom:0, crystal:0, roots:0, dewpot:0, starspirit:0, mycelium:0, sunres:0 };
     /* 先駆けの精霊 line: a fresh run starts with 森の精霊 already
        levelled, so auto production (and offline gains) run from the
@@ -139,7 +139,7 @@
         state.fruit.plants = []; state.fruit.nextAt = Date.now() + beeTimerDurationMs(fruitCycleMs()); state.fruit.kind = null; state.fruit.clearedAt = Date.now(); state.fruit.started = false;
       }
     }
-    state.run = { dew: BN_ZERO, flowers: 0 };
+    state.run = { dew: BN_ZERO, flowers: BN_ZERO };
     critCharge = 0;
     critT = 0;
     runZone = 0;

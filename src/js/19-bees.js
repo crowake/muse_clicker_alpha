@@ -73,11 +73,20 @@
      effective capacity is the smaller of the hive capacity and the
      flower capacity. Bees gather on their own — growth needs no
      allocation any more. */
-  function beeFlowerCap(){ return 25 + Math.floor((state.flowers || 0) * 0.25); }
+  /* alpha.83: state.flowers is a BN now — the capacity reads
+     its quarter back as a floored double, saturating at
+     DBL_MAX (the same readback the offline report deltas use).
+     In the finite range floor(flowers × 0.25) is computed on
+     the BN's exact integer part, so the capacity is the old
+     value; past DBL_MAX the old double stock itself had
+     already saturated, and beeEffCap's min() against beeCap
+     (itself dblSat-bounded) keeps the effective cap finite
+     either way. */
+  function beeFlowerCap(){ return 25 + bnFloorNumCapped(bnMulNum(state.flowers || BN_ZERO, 0.25), DBL_MAX); }
   function beeEffCap(){ return Math.max(0, Math.min(beeCap(), beeFlowerCap())); }
   function beeGrow(dt){
     var b = state.bee;
-    if(!b || !(state.flowers > 0)) return;
+    if(!b || bnCmp(state.flowers || BN_ZERO, BN_ZERO) <= 0) return;
     var cap = beeEffCap();
     if(!(cap > 0) || b.bees >= cap) return;
     var room = cap - b.bees;
@@ -205,17 +214,24 @@
        the garden timers is a duration discount baked in when
        each timer starts (see beeTimerDivisor), so there is
        nothing per-tick to settle here. */
-    /* alpha.77: the accumulator and the click counters
-       saturate (dblAddSat) — an Infinity rate here used to
-       bank Infinity taps, which exported the click counters
-       as null. taps stays a finite double, so bnMulNum below
-       keeps working at any magnitude. */
+    /* alpha.77: the accumulator saturates (dblAddSat) — an
+       Infinity rate here used to bank Infinity taps, which
+       exported the click counters as null. taps stays a
+       finite double, so bnMulNum below keeps working at any
+       magnitude. alpha.83: the counters themselves are BNs
+       now and take taps through bnAdd (see below). */
     b.autoAcc = dblAddSat(b.autoAcc, n * 0.1 * beeFieldMult('auto') * passiveMult('bee') * dt);
     var taps = Math.floor(b.autoAcc);
     if(taps <= 0) return;
     b.autoAcc -= taps;
-    state.clicks = dblAddSat(state.clicks, taps);
-    state.stats.totalClicks = dblAddSat(state.stats.totalClicks, taps);
+    /* alpha.83: the click counters are BNs now — taps is a
+       finite double by construction (the floor of the
+       dblSat-clamped accumulator, so at most DBL_MAX), hence
+       bnFromNumber(taps) is the whole conversion and no
+       log-space composition is needed; the alpha.77 dblAddSat
+       on the counters themselves is replaced by bnAdd. */
+    state.clicks = bnAdd(state.clicks || BN_ZERO, bnFromNumber(taps));
+    state.stats.totalClicks = bnAdd(state.stats.totalClicks || BN_ZERO, bnFromNumber(taps));
     gainDew(bnMulNum(clickGain(), taps));
     var steps = Math.min(taps, 6);
     for(var j = 0; j < steps; j++) growStep();
@@ -636,7 +652,7 @@
     var nt = $('beeNew');
     if(nt) nt.style.display = (state.news && state.news['bee']) ? '' : 'none';
     var sumEl = $('beeSummary');
-    if(sumEl) sumEl.textContent = '蜂 ' + fmt(Math.floor(b.bees)) + ' / ' + fmt(effCap) + ' 匹（巣 ' + (b.hives || 1) + '・受け入れ容量は巣 ' + fmt(beeCap()) + ' と咲いた花 ' + fmt(Math.floor(state.flowers || 0)) + ' 輪から）' + (Math.floor(b.bees) < effCap ? '・蜂は花に集まって自動で増えているわ' : '') + '／未受粉の花 ' + fmt(bnFloor(b.unpollinated || BN_ZERO)) + ' 輪／受粉した花 ' + fmt(bnFloor(b.pollinated || BN_ZERO)) + ' 輪／蜂蜜 ' + fmt(bnFloor(b.honey || BN_ZERO)) + ' 個';
+    if(sumEl) sumEl.textContent = '蜂 ' + fmt(Math.floor(b.bees)) + ' / ' + fmt(effCap) + ' 匹（巣 ' + (b.hives || 1) + '・受け入れ容量は巣 ' + fmt(beeCap()) + ' と咲いた花 ' + fmt(bnFloor(state.flowers || BN_ZERO)) + ' 輪から）' + (Math.floor(b.bees) < effCap ? '・蜂は花に集まって自動で増えているわ' : '') + '／未受粉の花 ' + fmt(bnFloor(b.unpollinated || BN_ZERO)) + ' 輪／受粉した花 ' + fmt(bnFloor(b.pollinated || BN_ZERO)) + ' 輪／蜂蜜 ' + fmt(bnFloor(b.honey || BN_ZERO)) + ' 個';
     var boostEl = $('beeBoostInfo');
     if(boostEl){
       var pLog = 2.0 * bnLog10p1(b.pollinated || BN_ZERO);

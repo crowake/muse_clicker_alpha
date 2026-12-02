@@ -388,6 +388,18 @@
     d.dew = toBN(d.dew);
     if(d.run) d.run.dew = toBN(d.run.dew);
     if(d.stats) d.stats.totalDew = toBN(d.stats.totalDew);
+    /* alpha.83 (numeric-core Phase 2, clicks/flowers flight):
+       the five counter stocks ride the same one-way BN
+       conversion (counterStockBN, 06-state.js) — old double
+       saves and new { m, e } saves both land on the same BN
+       value. */
+    d.clicks = counterStockBN(d.clicks);
+    d.flowers = counterStockBN(d.flowers);
+    if(d.run) d.run.flowers = counterStockBN(d.run.flowers);
+    if(d.stats){
+      d.stats.totalClicks = counterStockBN(d.stats.totalClicks);
+      d.stats.totalFlowers = counterStockBN(d.stats.totalFlowers);
+    }
     return d;
   }
   /* The single normalization pipeline for a loaded save, shared

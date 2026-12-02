@@ -825,6 +825,31 @@
     if(isFinite(n) && n > 0) return bnFromNumber(n);
     return { m:0, e:0 };
   }
+  /* alpha.83 (numeric-core Phase 2, clicks/flowers flight): the
+     one-way BN conversion for the five counter stocks —
+     state.clicks / stats.totalClicks / state.flowers /
+     run.flowers / stats.totalFlowers — the same shape as
+     beeStockBN / birdStockBN / vineStockBN / vine2StockBN: a
+     { m, e } object (new format) is normalised through toBN, a
+     plain number (old format, production v3.11.2 included)
+     converts through bnFromNumber, and null / missing /
+     negative / non-finite lands on BN zero. These counters wear
+     the face of counts, but the bee auto-tap and the
+     production-fed bloom stream pay them BN-scale gains (the
+     Tsugumi save's clicks sit at 3.85e253), so the survey
+     classifies them as (a) value quantities, not (c) integers.
+     Applied in normalizeSave (07-save-load.js), beside the dew
+     conversions — the top-level / run / stats fields have no
+     per-object sanitizer of their own. */
+  function counterStockBN(v){
+    if(v && typeof v === 'object'){
+      if(typeof v.m === 'number' && isFinite(v.m) && v.m > 0 && isFinite(Number(v.e))) return toBN(v);
+      return { m:0, e:0 };
+    }
+    var n = Number(v);
+    if(isFinite(n) && n > 0) return bnFromNumber(n);
+    return { m:0, e:0 };
+  }
   function sanitizeVine(src){
     var v0 = defaultVine();
     if(!src || typeof src !== 'object') return v0;
@@ -1238,7 +1263,7 @@
   function defaultState(){
     return {
       v: 3,
-      dew: { m:0, e:0 }, flowers: 0, clicks: 0, segments: 0,
+      dew: { m:0, e:0 }, flowers: { m:0, e:0 }, clicks: { m:0, e:0 }, segments: 0,
       lv: { power:0, spirit:0, bloom:0, crystal:0, roots:0, dewpot:0, starspirit:0, mycelium:0, sunres:0 },
       once: {},
       ms: {},
@@ -1273,8 +1298,8 @@
       news: {},
       newsSeen: {},
       newsLog: [],
-      run: { dew: { m:0, e:0 }, flowers: 0, capGranted: false },
-      stats: { totalClicks:0, totalDew:{ m:0, e:0 }, totalFlowers:0, ascensions:0, totalCores:0, playSeconds:0, upgradesBought:0, maxOnceOwned:0, onceBought:0, caps:0, primalDiscovered:false, mysteryTotal:0, eventsSeen:0, alrauneSeen:0, maxRunLog:0, fruits:0, digMaxTier:0 },
+      run: { dew: { m:0, e:0 }, flowers: { m:0, e:0 }, capGranted: false },
+      stats: { totalClicks:{ m:0, e:0 }, totalDew:{ m:0, e:0 }, totalFlowers:{ m:0, e:0 }, ascensions:0, totalCores:0, playSeconds:0, upgradesBought:0, maxOnceOwned:0, onceBought:0, caps:0, primalDiscovered:false, mysteryTotal:0, eventsSeen:0, alrauneSeen:0, maxRunLog:0, fruits:0, digMaxTier:0 },
       settings: defaultSettings(),
       offlineReport: null,
       rev: 0,

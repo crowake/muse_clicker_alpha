@@ -283,7 +283,12 @@
     return Math.floor(t * t);
   }
   function flowerCoreBonus(){
-    return Math.min(8, Math.floor((state.run.flowers || 0) / 250));
+    /* alpha.83: run.flowers is a BN — its integer part reads
+       back capped at 1e15 (exact there; the bonus itself caps
+       at 8, reached at 2,000 flowers, so the cap can never
+       change the result) and the /250 step keeps the old
+       double formula. */
+    return Math.min(8, Math.floor(bnFloorNumCapped(state.run.flowers || BN_ZERO, 1e15) / 250));
   }
   function coreBreakdown(capAsc){
     var L = bnLog10(state.run.dew);
