@@ -553,7 +553,10 @@
      value is computed from the item's level (see digPropValue), so
      rarity can never affect a value. Equipment, inventory and
      points are permanent: ascension never touches state.dig. */
-  function defaultDig(){ return { v:1, tier:1, depth:1, prog:0, items:[], equipped:[], points:0, slotsBonus:0, totalFound:0, totalDug:0, tierFollow:false, autoFilter: defaultDigFilter() }; }
+  /* alpha.90: prog is a BN { m, e } (see digProgBN below), so
+     the default carries the BN zero shape, like the bee / bird
+     stock defaults. */
+  function defaultDig(){ return { v:1, tier:1, depth:1, prog:{ m:0, e:0 }, items:[], equipped:[], points:0, slotsBonus:0, totalFound:0, totalDug:0, tierFollow:false, autoFilter: defaultDigFilter() }; }
   /* beta.55: the equipment filter shape, shared by the three
      filter systems (display / bulk-select / auto-dismantle).
      Only the auto-dismantle rule is stored (on state.dig, via
@@ -634,6 +637,26 @@
     f.polarity = (src.polarity === 'except') ? 'except' : 'match';
     return f;
   }
+  /* alpha.90: the one-way BN conversion for the survey
+     progress, in the birdStockBN mould — a { m, e } object
+     (new format) is normalised through toBN, a plain number
+     (every save up to alpha.88, production v3.11.2 included)
+     converts through bnFromNumber at equal value, and null /
+     missing / negative / non-finite lands on BN zero. The
+     null case is real: in production the progress itself had
+     overflowed to Infinity (the vine2 strand count it accrues
+     from was infinite there), and JSON writes Infinity as
+     null — that "progress" was never a quantity, so zero is
+     the honest landing, exactly as with the bird stocks. */
+  function digProgBN(v){
+    if(v && typeof v === 'object'){
+      if(typeof v.m === 'number' && isFinite(v.m) && v.m > 0 && isFinite(Number(v.e))) return toBN(v);
+      return { m:0, e:0 };
+    }
+    var n = Number(v);
+    if(isFinite(n) && n > 0) return bnFromNumber(n);
+    return { m:0, e:0 };
+  }
   function sanitizeDig(src, host){
     var d = defaultDig();
     if(!src || typeof src !== 'object') return d;
@@ -664,7 +687,7 @@
        application, so an imported flag without the achievement
        behind it is inert. */
     if(src.tierFollow === true) d.tierFollow = true;
-    var pg = Number(src.prog); if(isFinite(pg) && pg > 0) d.prog = pg;
+    d.prog = digProgBN(src.prog);
     ['points','slotsBonus','totalFound','totalDug'].forEach(function(k){ var v = Math.floor(Number(src[k]) || 0); if(v > 0) d[k] = v; });
     if(Array.isArray(src.items)){
       /* beta.52 (audit B2): uids must stay unique — digItemByUid
