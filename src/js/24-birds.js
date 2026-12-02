@@ -152,6 +152,27 @@
       sayPriority('聞こえる、{PlayerName}？ 果実の実りに誘われて、鳥たちが森へ集まってきたわ。種を遠くへ運んでくれるの——果実園の実りが、森の外へ広がっていくわ。');
     }
   }
+  /* alpha.97: the summary's gathering phrase ("・鳥は実りに誘われて
+     自動で集まっているわ") used to switch on floor(birds) < birdCap()
+     directly — the same bare-threshold shape the bee summary had
+     before alpha.95. Bird count and capacity (set by the growing
+     stock) both move constantly, so a flock riding the boundary
+     would make the sentence flicker in and out. The switch now has
+     the same deadband latch as the bees: the phrase hides only when
+     the flock actually reaches the cap, and once hidden it does not
+     return until the flock falls clearly below the cap (under
+     BIRD_PHRASE_HYST_RATIO of it). Runtime-only latch — never
+     written to the save; on load it starts unjudged and the first
+     render applies the old plain condition. */
+  var BIRD_PHRASE_HYST_RATIO = 0.98;
+  var birdPhraseGathering = null;
+  function birdPhraseIsGathering(birdsFloor, cap){
+    if(!(cap > 0)){ birdPhraseGathering = false; return false; }
+    if(birdPhraseGathering === null){ birdPhraseGathering = birdsFloor < cap; return birdPhraseGathering; }
+    if(birdPhraseGathering){ if(birdsFloor >= cap) birdPhraseGathering = false; }
+    else if(birdsFloor < cap * BIRD_PHRASE_HYST_RATIO) birdPhraseGathering = true;
+    return birdPhraseGathering;
+  }
   function renderBird(force){
     var card = $('birdCard');
     if(!card) return;
@@ -167,8 +188,9 @@
       var nt = $('birdNew');
       if(nt) nt.style.display = (state.news && state.news['bird']) ? '' : 'none';
       var gv = activeGroves(Date.now());
+      var capNow = birdCap();
       var sumEl = $('birdSummary');
-      if(sumEl) setTxtIf(sumEl, '鳥 ' + fmt(Math.floor(b.birds || 0)) + ' / ' + fmt(birdCap()) + ' 羽（受け入れは育っている株の数で決まるわ）' + (Math.floor(b.birds || 0) < birdCap() ? '・鳥は実りに誘われて自動で集まっているわ' : '') + '／遠方の株 ' + gv + ' / ' + groveCap() + '／さえずりの蓄積 ' + fmt(bnFloor(b.song || BN_ZERO)) + '／生涯で運んだ種 ' + fmt(bnFloor(b.carried || BN_ZERO)) + ' 個');
+      if(sumEl) setTxtIf(sumEl, '鳥 ' + fmt(Math.floor(b.birds || 0)) + ' / ' + fmt(capNow) + ' 羽（受け入れは育っている株の数で決まるわ）' + (birdPhraseIsGathering(Math.floor(b.birds || 0), capNow) ? '・鳥は実りに誘われて自動で集まっているわ' : '') + '／遠方の株 ' + gv + ' / ' + groveCap() + '／さえずりの蓄積 ' + fmt(bnFloor(b.song || BN_ZERO)) + '／生涯で運んだ種 ' + fmt(bnFloor(b.carried || BN_ZERO)) + ' 個');
       var boostEl = $('birdBoostInfo');
       if(boostEl){
         var sLog = bnCmp(b.song || BN_ZERO, BN_ZERO) > 0 ? BIRD_SONG_LOG * bnLog10p1(b.song || BN_ZERO) * (state.tree.bd_song ? 1.5 : 1) : 0;
