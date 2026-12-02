@@ -1461,7 +1461,7 @@
       newsSeen: {},
       newsLog: [],
       run: { dew: { m:0, e:0 }, flowers: { m:0, e:0 }, capGranted: false },
-      stats: { totalClicks:{ m:0, e:0 }, totalDew:{ m:0, e:0 }, totalFlowers:{ m:0, e:0 }, ascensions:0, totalCores:0, playSeconds:0, upgradesBought:0, maxOnceOwned:0, onceBought:0, caps:0, primalDiscovered:false, mysteryTotal:0, eventsSeen:0, alrauneSeen:0, maxRunDew:{ m:0, e:0 }, fruits:0, digMaxTier:0 },
+      stats: { totalClicks:{ m:0, e:0 }, totalDew:{ m:0, e:0 }, totalFlowers:{ m:0, e:0 }, ascensions:0, totalCores:0, playSeconds:0, realPlaySeconds:0, offlineSeconds:0, upgradesBought:0, maxOnceOwned:0, onceBought:0, caps:0, primalDiscovered:false, mysteryTotal:0, eventsSeen:0, alrauneSeen:0, maxRunDew:{ m:0, e:0 }, fruits:0, digMaxTier:0 },
       settings: defaultSettings(),
       offlineReport: null,
       rev: 0,

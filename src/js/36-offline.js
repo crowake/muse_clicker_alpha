@@ -191,6 +191,15 @@
     if(loaded && loaded.savedAt){
       var elapsed = Math.floor((Date.now() - loaded.savedAt) / 1000);
       if(elapsed > 0){
+        /* alpha.102: the offline half of the real-time play
+           clocks — the RAW elapsed seconds this settlement is
+           computed from, added before the offline cap below
+           trims what the absence earns (the cap never trims the
+           clock). The frozen path (freezeOffline) settles
+           nothing and adds nothing, and a cost dry run settles
+           a discarded clone, so its addition dies with the
+           clone. */
+        state.stats.offlineSeconds = (state.stats.offlineSeconds || 0) + elapsed;
         /* soil deepens with the absence itself: the time wall runs
            on elapsed real time whether or not the spirits produced
            anything meanwhile (and it is not subject to the

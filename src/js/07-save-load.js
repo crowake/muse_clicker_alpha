@@ -440,6 +440,13 @@
        get exactly the same fix-ups (these used to be a hand-
        written block at boot that the import path never re-ran) */
     d.settings = sanitizeSettings(d.settings);
+    /* alpha.102: the two real-time play clocks are plain second
+       counters — anything that is not a finite positive number
+       lands on 0, which is also the start a pre-alpha.102 save
+       gets from the defaults merge above (no retroactive credit:
+       accumulation starts with this build, the digMaxTier rule) */
+    d.stats.realPlaySeconds = (typeof d.stats.realPlaySeconds === 'number' && isFinite(d.stats.realPlaySeconds) && d.stats.realPlaySeconds > 0) ? d.stats.realPlaySeconds : 0;
+    d.stats.offlineSeconds = (typeof d.stats.offlineSeconds === 'number' && isFinite(d.stats.offlineSeconds) && d.stats.offlineSeconds > 0) ? d.stats.offlineSeconds : 0;
     /* the fruit garden goes through its sanitizer too: it is
        where pre-typing saves are migrated (stock and plantings
        become 全増加の種， effects and remaining times kept) */

@@ -62,6 +62,12 @@
       ['この周回の生産量', fmt(state.run.dew)],
       ['咲かせた花（累計）', fmt(state.stats.totalFlowers)],
       ['プレイ時間', fmtTime(state.stats.playSeconds)],
+      /* alpha.102: the real-time clocks ride beside the
+         game-time one — 実プレイ時間 is wall-clock time at the
+         keyboard (no time-acceleration scaling), and the total
+         adds every offline settlement's raw elapsed seconds */
+      ['実プレイ時間', fmtTime(state.stats.realPlaySeconds || 0)],
+      ['総プレイ時間（オフライン込み）', fmtTime((state.stats.realPlaySeconds || 0) + (state.stats.offlineSeconds || 0))],
       ['自然転輪回数', fmt(state.stats.ascensions)],
       ['獲得した森の核（累計）', fmt(state.stats.totalCores)],
       ['所持している森の核', fmt(state.cores)],
@@ -86,9 +92,11 @@
       ['花のごほうび', fmt(flowerBonus()) + ' しずく / 輪']
     ];
     /* Ceiling-related records join the table only after the first
-       forced ascension has actually happened. */
+       forced ascension has actually happened. (Index 18: the two
+       real-time rows of alpha.102 sit above the splice point, so
+       the ceiling rows still land right after 上限突破.) */
     if(capRevealed()){
-      rows.splice(16, 0,
+      rows.splice(18, 0,
         ['天井到達回数', fmt(state.stats.caps || 0) + ' 回'],
         ['原初回帰', state.limitBroken ? '達成——天井を超えて生産できる' : '未達'],
         [state.limitBroken ? '原初の核（累計獲得）' : '謎の通貨（累計獲得）', fmt(state.stats.mysteryTotal || 0) + ' 個（所持 ' + fmt(state.mystery || 0) + ' 個）']);

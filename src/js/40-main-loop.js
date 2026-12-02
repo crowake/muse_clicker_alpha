@@ -18,6 +18,15 @@
     var dt = (now - lastTick) / 1000;
     lastTick = now;
     if(dt > 5) dt = 5; /* tab was asleep: offline handler covers long gaps on reload */
+    /* alpha.102: the real-time play clock takes the tick's dt
+       HERE — after the asleep clamp, before the time-acceleration
+       scaling below — so it counts wall-clock seconds at the
+       keyboard even while the forest clock runs fast.
+       playSeconds (added after the scaling) stays the game-time
+       clock the 'time' achievement reads, unchanged. The frozen
+       ticks above returned already, so the ceiling
+       presentation's stopped span lands in neither clock. */
+    state.stats.realPlaySeconds = (state.stats.realPlaySeconds || 0) + dt;
     /* β時間加速: while BetaCheat's speed is above ×1, the whole
        forest clock runs at that rate — the dt below is scaled
        for every dt-driven system, and every absolute-time
