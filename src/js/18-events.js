@@ -133,7 +133,7 @@
     orbExpiresAt = Date.now() + 14000;
     lastEventSpawnAt = Date.now();
     chime();
-    say('あれは……森の兆しよ、{PlayerName}。金色に光るアレに触れてごらん。');
+    say('あれは……森の兆しよ、{PlayerName}。金色に光るアレに触れてごらん。', 'event');
   }
   function removeOrb(){
     if(pendingOrb){ pendingOrb.remove(); pendingOrb = null; }

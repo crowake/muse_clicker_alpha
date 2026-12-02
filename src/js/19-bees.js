@@ -608,7 +608,7 @@
     b.swarmLatch = bought;
     notifyNew('bee:' + f.id, '分蜂「' + f.name + '」');
     toast('分蜂が起きたわ <b>巣 +1</b>・分野「' + f.name + '」が開けた（' + f.desc + '）', 'ntSwarm');
-    say('分蜂よ、{PlayerName}！ 巣が分かれて、新しい分野「' + f.name + '」が育ち始めたわ。');
+    say('分蜂よ、{PlayerName}！ 巣が分かれて、新しい分野「' + f.name + '」が育ち始めたわ。', 'swarm');
     fanfare();
     /* no recursion, no chaining: one swarm opens exactly one field */
   }

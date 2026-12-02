@@ -153,7 +153,10 @@
     v2.evtHistory.unshift({ kind: kind, text: text });
     if(v2.evtHistory.length > 5) v2.evtHistory.length = 5;
     toast('出来事 <b>' + text + '</b>', 'ntVineEvent');
-    say(pickLine(VINE2_EVT_LINES[kind] || VINE2_EVT_LINES.instant));
+    /* alpha.85: tagged for category pacing — dig gear can drive
+       this interval under a second, which used to let it own the
+       speech bubble outright (see say() in 11-notices.js) */
+    say(pickLine(VINE2_EVT_LINES[kind] || VINE2_EVT_LINES.instant), 'vine2evt');
     vine2Sig = '';
     return res;
   }
