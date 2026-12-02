@@ -190,6 +190,28 @@
      control is gained, the currency is named 原初の核， the second
      tree is revealed, and the run continues past the ceiling. */
   var capInProgress = false;
+  /* alpha.99: the ceiling's re-arm time (seconds of live tick
+     time, PROVISIONAL value). A run must accumulate this much
+     unfrozen time before the ceiling can swallow it. The watch
+     itself (run.dew >= CAP_BN) is unchanged, and the reset in
+     doAscend works — the soft-lock this guards against lives one
+     step later: with a thick enough permanent side (both trees,
+     achievements, the vine2 log shelves, resident soil, the
+     herald start levels), a fresh run's baseline production can
+     cross the old ceiling again inside a single 250ms tick, so
+     the modal re-opened the instant it was closed, forever —
+     and each cycle re-granted its mystery currency, because
+     doAscend replaces state.run and with it the capGranted flag.
+     A legitimate climb to the ceiling takes minutes even under
+     the critical runaway, so the arm time never binds in normal
+     play; in the degenerate state it opens a playable window
+     between caps (long enough to reach the ？？？ panel and buy
+     the entry), and a save already caught in the loop is rescued
+     by the same window after boot. The counter is state.run
+     .capArmT, accumulated by the main loop's ceiling block —
+     frozen ticks return before that block, so the presentation
+     itself never eats the window. */
+  var CAP_REARM_S = 30;
   var storyCb = null;
   function showStory(title, html, cb){
     $('storyTitle').textContent = named(title);

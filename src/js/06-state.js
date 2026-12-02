@@ -1268,6 +1268,17 @@
   function sanitizeCapGranted(d){
     if(!d || !d.run) return;
     if(!(d.stats && d.stats.primalBought) && d.run.capGranted) d.run.capGranted = false;
+    /* alpha.99: the ceiling re-arm counter (run.capArmT, seconds
+       of live tick time — see CAP_REARM_S in 17-ceiling.js) is a
+       plain number; anything that is not a finite, non-negative
+       number is dropped (a missing counter simply re-arms from
+       zero), and an absurd stored value is clamped to an hour so
+       a hand-edited save cannot park the ceiling forever. */
+    if('capArmT' in d.run){
+      var cat = Number(d.run.capArmT);
+      if(!isFinite(cat) || cat < 0) delete d.run.capArmT;
+      else if(cat > 3600) d.run.capArmT = 3600;
+    }
   }
   function migratePlotFloor(d){
     if(!d || !d.fruit) return;
