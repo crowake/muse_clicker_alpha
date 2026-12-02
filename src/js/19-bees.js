@@ -635,6 +635,26 @@
     if(card) card.addEventListener('click', function(){ clearNewsAt('card:bee'); });
   }
   var beeJobBtns = null;
+  /* alpha.95: the summary's growing phrase ("・蜂は花に集まって自動で
+     増えているわ") used to switch on floor(bees) < effCap directly, so
+     a population riding the flower-set capacity boundary made the
+     sentence flicker in and out as count and capacity kept crossing
+     (observed in the alpha.77 flight: bees 93,982–94,070 sitting on
+     the boundary). The switch now has a deadband: the phrase hides
+     only when the population actually reaches the cap, and once
+     hidden it does not return until the population falls clearly
+     below the cap (under BEE_PHRASE_HYST_RATIO of it). Runtime-only
+     latch — never written to the save; on load it starts unjudged
+     and the first render applies the old plain condition. */
+  var BEE_PHRASE_HYST_RATIO = 0.98;
+  var beePhraseGrowing = null;
+  function beePhraseIsGrowing(beesFloor, effCap){
+    if(!(effCap > 0)){ beePhraseGrowing = false; return false; }
+    if(beePhraseGrowing === null){ beePhraseGrowing = beesFloor < effCap; return beePhraseGrowing; }
+    if(beePhraseGrowing){ if(beesFloor >= effCap) beePhraseGrowing = false; }
+    else if(beesFloor < effCap * BEE_PHRASE_HYST_RATIO) beePhraseGrowing = true;
+    return beePhraseGrowing;
+  }
   function renderBee(){
     var card = $('beeCard');
     if(!card) return;
@@ -652,7 +672,7 @@
     var nt = $('beeNew');
     if(nt) nt.style.display = (state.news && state.news['bee']) ? '' : 'none';
     var sumEl = $('beeSummary');
-    if(sumEl) sumEl.textContent = '蜂 ' + fmt(Math.floor(b.bees)) + ' / ' + fmt(effCap) + ' 匹（巣 ' + (b.hives || 1) + '・受け入れ容量は巣 ' + fmt(beeCap()) + ' と咲いた花 ' + fmt(bnFloor(state.flowers || BN_ZERO)) + ' 輪から）' + (Math.floor(b.bees) < effCap ? '・蜂は花に集まって自動で増えているわ' : '') + '／未受粉の花 ' + fmt(bnFloor(b.unpollinated || BN_ZERO)) + ' 輪／受粉した花 ' + fmt(bnFloor(b.pollinated || BN_ZERO)) + ' 輪／蜂蜜 ' + fmt(bnFloor(b.honey || BN_ZERO)) + ' 個';
+    if(sumEl) sumEl.textContent = '蜂 ' + fmt(Math.floor(b.bees)) + ' / ' + fmt(effCap) + ' 匹（巣 ' + (b.hives || 1) + '・受け入れ容量は巣 ' + fmt(beeCap()) + ' と咲いた花 ' + fmt(bnFloor(state.flowers || BN_ZERO)) + ' 輪から）' + (beePhraseIsGrowing(Math.floor(b.bees), effCap) ? '・蜂は花に集まって自動で増えているわ' : '') + '／未受粉の花 ' + fmt(bnFloor(b.unpollinated || BN_ZERO)) + ' 輪／受粉した花 ' + fmt(bnFloor(b.pollinated || BN_ZERO)) + ' 輪／蜂蜜 ' + fmt(bnFloor(b.honey || BN_ZERO)) + ' 個';
     var boostEl = $('beeBoostInfo');
     if(boostEl){
       var pLog = 2.0 * bnLog10p1(b.pollinated || BN_ZERO);
