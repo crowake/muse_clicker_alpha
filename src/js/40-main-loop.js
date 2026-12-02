@@ -66,13 +66,15 @@
         if(now - lastCritLineAt > 3500){ lastCritLineAt = now; say(critLine(), 'crit'); }
       }
       clampRunAtCeiling();
-      /* alpha.99: accumulate the run's ceiling re-arm time and
-         gate the cap on it (see CAP_REARM_S in 17-ceiling.js).
-         This block only runs while no cap presentation stands,
-         and frozen ticks returned above, so the counter measures
-         live play time only. */
+      /* alpha.99/100: accumulate the run's ceiling re-arm time
+         and gate the cap on the CURRENT need — zero while the
+         entry is still out of cumulative reach, CAP_REARM_S
+         once it stands buyable (see capRearmNeed in
+         17-ceiling.js). This block only runs while no cap
+         presentation stands, and frozen ticks returned above,
+         so the counter measures live play time only. */
       if(state.run) state.run.capArmT = Math.min(CAP_REARM_S, (Number(state.run.capArmT) || 0) + dt);
-      if(state.stats && state.stats.primalBought && bnCmp(state.run.dew, CAP_BN) >= 0 && (state.run.capArmT || 0) >= CAP_REARM_S) doCap();
+      if(state.stats && state.stats.primalBought && bnCmp(state.run.dew, CAP_BN) >= 0 && (state.run.capArmT || 0) >= capRearmNeed()) doCap();
     }
     var cst = critStage();
     frame.classList.toggle('crit-warm', cst === 1);
