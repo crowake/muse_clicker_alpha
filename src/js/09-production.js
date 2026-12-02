@@ -40,7 +40,7 @@
       own(state.once), own(state.ms), own(state.tree), own(state.ceiltree), own(state.mtree), own(state.ach),
       state.limitBroken ? 1 : 0, critActive() ? 1 : 0, critCharge,
       state.bee ? bnLog10(state.bee.pollinated || BN_ZERO) + '/' + bnLog10(state.bee.offered || BN_ZERO) : '',
-      state.bird ? (state.bird.song || 0) + '/' + (state.bird.carried || 0) : '',
+      state.bird ? bnLog10(state.bird.song || BN_ZERO) + '/' + bnLog10(state.bird.carried || BN_ZERO) : '',
       state.vine ? (state.vine.web || 0) + '/' + (state.vine.woven || 0) : '',
       /* vine2's production inputs (envLog accumulation, owned
          skills, one-time flags, the live event buff) feed

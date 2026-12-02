@@ -114,12 +114,12 @@
     }
     /* Bird records join once the flock has ever gathered or any
        seed has ever been carried (the permanent side). */
-    if(state.bird && (birdUnlocked() || (state.bird.carried || 0) > 0)){
-      var bgLog = (state.bird.song || 0) > 0 ? BIRD_SONG_LOG * Math.log10(1 + state.bird.song) * (state.tree.bd_song ? 1.5 : 1) : 0;
+    if(state.bird && (birdUnlocked() || bnCmp(state.bird.carried || BN_ZERO, BN_ZERO) > 0)){
+      var bgLog = bnCmp(state.bird.song || BN_ZERO, BN_ZERO) > 0 ? BIRD_SONG_LOG * bnLog10p1(state.bird.song || BN_ZERO) * (state.tree.bd_song ? 1.5 : 1) : 0;
       rows.push(
         ['鳥たち（群れ・遠方の株）', fmt(Math.floor(state.bird.birds || 0)) + ' 羽（受け入れ ' + fmt(birdCap()) + ' 羽）／遠方の株 ' + activeGroves(Date.now()) + ' / ' + groveCap()],
-        ['さえずりの蓄積', fmt(Math.floor(state.bird.song || 0)) + '（全生産 ×' + fmt(bnFromLog10(bgLog)) + '）'],
-        ['生涯で運んだ種', fmt(Math.floor(state.bird.carried || 0)) + ' 個（常駐ブースト 全生産 ×' + fmt(bnFromLog10((state.bird.carried || 0) > 0 ? BIRD_CARRIED_LOG * Math.log10(1 + state.bird.carried) : 0)) + '）']
+        ['さえずりの蓄積', fmt(bnFloor(state.bird.song || BN_ZERO)) + '（全生産 ×' + fmt(bnFromLog10(bgLog)) + '）'],
+        ['生涯で運んだ種', fmt(bnFloor(state.bird.carried || BN_ZERO)) + ' 個（常駐ブースト 全生産 ×' + fmt(bnFromLog10(bnCmp(state.bird.carried || BN_ZERO, BN_ZERO) > 0 ? BIRD_CARRIED_LOG * bnLog10p1(state.bird.carried || BN_ZERO) : 0)) + '）']
       );
     }
     /* Vine records join once the web has ever spread or any vine

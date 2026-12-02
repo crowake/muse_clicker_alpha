@@ -171,7 +171,7 @@
     { p: 'capbreak:', shop: true, seed: function(){ var ks = []; if(state.ach.reach_t17) ks.push('capbreak:1'); if(state.ach.reach_t50) ks.push('capbreak:2'); if(state.ach.reach_t125) ks.push('capbreak:3'); return ks; } },
     { p: 'bee', shop: true, clear: ['panel:bee', 'card:bee'], seed: function(){ var ks = []; if(state.bee && state.bee.fields) BEE_FIELDS.forEach(function(f){ if(state.bee.fields[f.id]) ks.push('bee:' + f.id); }); return ks; } },
     { p: 'soil', shop: true, clear: ['panel:soil', 'card:soil'], seed: function(){ return soilUnlocked() ? ['soil'] : []; } },
-    { p: 'bird', shop: true, clear: ['panel:bird', 'card:bird'], seed: function(){ var ks = []; if(birdUnlocked()) ks.push('bird'); if(state.bird && (state.bird.carried || 0) >= 1) ks.push('bird:grove'); return ks; } },
+    { p: 'bird', shop: true, clear: ['panel:bird', 'card:bird'], seed: function(){ var ks = []; if(birdUnlocked()) ks.push('bird'); if(state.bird && bnCmp(state.bird.carried || BN_ZERO, bnFromNumber(1)) >= 0) ks.push('bird:grove'); return ks; } },
     { p: 'vine', shop: true, clear: ['panel:vine', 'card:vine'], seed: function(){ return vineUnlocked() ? ['vine'] : []; } },
     { p: 'fruit', shop: true, clear: ['panel:fruit', 'fruitbox'], seed: function(){ return fruitUnlocked() ? ['fruit'] : []; } },
     { p: 'plot:', clear: ['panel:fruit', 'fruitbox'], seed: function(){ var ks = []; if(state.ach.reach_t125) ks.push('plot:reach_t125'); if(state.ach.reach_t175) ks.push('plot:reach_t175'); if(state.ach.reach_t225) ks.push('plot:reach_t225'); return ks; } },

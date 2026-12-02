@@ -176,7 +176,7 @@
      sanitizers coerce every field the way sanitizeBee does, so a
      stale or partial save can never lose or corrupt a layer. */
   function defaultSoil(){ return { started:false, level:0, frac:0, lastAt:0 }; }
-  function defaultBird(){ return { started:false, birds:0, song:0, carried:0, groves:[], carryAcc:0 }; }
+  function defaultBird(){ return { started:false, birds:0, song:{ m:0, e:0 }, carried:{ m:0, e:0 }, groves:[], carryAcc:0 }; }
   function defaultVine(){ return { started:false, web:0, woven:0, peak:0 }; }
   /* vine2 （巡る蔦フェーズ基盤, STAGE 1): the redesigned vine
      phase's permanent state. growth is the length grown by the new
@@ -732,15 +732,38 @@
     if(isFinite(la) && la > 0) s.lastAt = la;
     return s;
   }
+  /* alpha.80 (numeric-core Phase 2, bird flight): the one-way
+     BN conversion for the bird value stocks, the bee flight's
+     beeStockBN shape — a { m, e } object (new format) is
+     normalised through toBN, a plain number (old format,
+     production v3.11.2 included) converts through bnFromNumber,
+     and null / missing / negative / non-finite lands on BN
+     zero (the Tsugumi extreme save exports song as null). */
+  function birdStockBN(v){
+    if(v && typeof v === 'object'){
+      if(typeof v.m === 'number' && isFinite(v.m) && v.m > 0 && isFinite(Number(v.e))) return toBN(v);
+      return { m:0, e:0 };
+    }
+    var n = Number(v);
+    if(isFinite(n) && n > 0) return bnFromNumber(n);
+    return { m:0, e:0 };
+  }
   function sanitizeBird(src){
     var b = defaultBird();
     if(!src || typeof src !== 'object') return b;
     b.started = !!src.started;
-    ['birds','song','carried','carryAcc'].forEach(function(k){
+    ['birds','carryAcc'].forEach(function(k){
       var v = Number(src[k]);
       if(isFinite(v) && v > 0) b[k] = v;
     });
-    b.carried = Math.floor(b.carried);
+    /* alpha.80: song / carried ride the one-way BN conversion
+       instead of the numeric coercion above. carried keeps the
+       old load-time floor semantics (the stored value was an
+       integer count; in game it only ever grows by whole +1
+       trips, so the floor is a no-op for well-formed saves of
+       either format). */
+    b.song = birdStockBN(src.song);
+    b.carried = bnFloor(birdStockBN(src.carried));
     if(b.carryAcc > 1e9) b.carryAcc = 1e9;
     if(Array.isArray(src.groves)){
       /* groves are { t: seed type, u: expiry } — a grove grows the

@@ -70,7 +70,7 @@
     /* birds: flock, song and groves return to the forest; the
        lifetime carried total persists (the permanent side) */
     if(state.bird){
-      var bdCarried = state.bird.carried || 0;
+      var bdCarried = state.bird.carried || BN_ZERO;
       state.bird = defaultBird();
       state.bird.carried = bdCarried;
     }

@@ -119,7 +119,7 @@
       names:['最初の一掘り','根の届く深さ','五段の闇','十段の深み','二十段の底','深まる根路','五十段の深淵','七十五段の闇底','百段の到達者','百五十段の底','二百五十段の深淵','四百段の底知れず','七百段の闇','千段の深淵'],
       rewards:[null,null,null,null,null,null,null,null,'報酬：発掘の深さの「最深部への自動追従」が解放（全生産 +2%）',null,null,null,null,null],
       bonus:{type:'all', pct:2}, unit:'段（実際に掘った最も深い階層）' },
-    { id:'bird', label:'鳥', medal:'🐦', metric:function(s){ return Math.floor((s.bird && s.bird.carried) || 0); },
+    { id:'bird', label:'鳥', medal:'🐦', metric:function(s){ return s.bird ? bnFloorNumCapped(s.bird.carried || BN_ZERO, 1000000000) : 0; },
       steps:[1,3,5,10,20,40,80,150,300],
       names:['最初の一粒','三粒の旅','五粒の便り','十粒の広がり','種の小径','種の大河','種の星屑','種の森羅','三百粒の世界'],
       rewards:[null,null,null,null,'報酬：仕事を任せられる鳥 +1羽','報酬：増殖の実りが 2個 に増加','報酬：仕事を任せられる鳥 +1羽・増殖の間隔が 4分 に短縮','報酬：仕事を任せられる鳥 +1羽・遠方の株の返却が 3個 に増加','報酬：遠方の株の返却が 4個 に増加'],

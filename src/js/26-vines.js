@@ -28,7 +28,7 @@
     var p = 0;
     p += Math.log10(1 + (state.flowers || 0));
     if(state.bee) p += bnLog10p1(state.bee.pollinated || BN_ZERO);
-    if(state.bird) p += Math.log10(1 + (state.bird.song || 0));
+    if(state.bird) p += bnLog10p1(state.bird.song || BN_ZERO);
     p += totalPlants(Date.now());
     return p;
   }
