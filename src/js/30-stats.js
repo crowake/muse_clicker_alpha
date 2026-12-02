@@ -70,7 +70,7 @@
       ['生産指数ブースト（指数への加算）', expBoost() > 0 ? ('指数 + ' + expBoost().toFixed(3) + '（ツリー +' + treeExpBoost().toFixed(3) + ' ／ 恵み +' + onceExpBoost().toFixed(3) + ((state.stats && state.stats.primalDiscovered) ? ' ／ 第二層 +' + mtreeExpBoost().toFixed(3) : '') + '）— 生産量は 生産量^(1＋指数) で計算') : ('なし（ツリーの指数ノード／指数の恵み' + ((state.stats && state.stats.primalDiscovered) ? '／第二層' : '') + 'で増える）')],
       ['自然転輪必要量', 'この周回で1億しずく生産（毎回固定・割引なし）'],
       ['上限突破（到達実績の報酬）', capBreakTier() >= 3 ? '参まで獲得済み（上限は第3段・全生産 ×125）' : capBreakTier() >= 2 ? '弐まで獲得済み（上限は第2段・全生産 ×25／参は e125 到達実績の報酬）' : capBreakTier() >= 1 ? '獲得済み（上限は第1段・全生産 ×5／弐は e50 到達実績の報酬）' : '未獲得（e17 到達実績の報酬で解放）'],
-      ['この周回の最高到達（生産の指数）', 'e' + expStr(Math.floor(state.stats.maxRunLog || 0)) + (capRevealed() ? '（旧き天井は e308）' : '')],
+      ['この周回の最高到達（生産の指数）', 'e' + expStr(Math.floor(maxRunLogOf(state.stats))) + (capRevealed() ? '（旧き天井は e308）' : '')],
       ['ランダムイベント遭遇', fmt(state.stats.eventsSeen || 0) + ' 回（うちアルラウネ ' + fmt(state.stats.alrauneSeen || 0) + ' 回）'],
       ['収穫した果実', fmt(state.stats.fruits || 0) + ' 回（種の在庫 ' + seedStockTotal() + ' 個・区画 ' + activePlants(Date.now()) + ' / ' + fruitSlots() + '・全増加の株で全生産 ×' + seedMult('all').toFixed(2) + '）'],
       ['ツリー割引（通常強化の価格）', upgPriceMult() >= 1 ? 'なし' : '×' + upgPriceMult() + '（' + Math.round((1 - upgPriceMult()) * 100) + '%引き）'],

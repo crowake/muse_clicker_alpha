@@ -240,6 +240,8 @@ function bnText(x){ var b=toBN(x); if(!b.m) return '0'; return (Math.round(b.m*1
 function logOf(x){ return x>0 ? Math.log10(x) : 0; }
 function fmtN(n){ return (Math.round(n*100)/100).toLocaleString('ja-JP'); }
 function fmtLog(L){ if(L===-Infinity||L==null||isNaN(L)) return '—'; return (Math.round(L*1000)/1000).toLocaleString('ja-JP',{minimumFractionDigits:0}); }
+/* alpha.84: the max-run record is stats.maxRunDew (a BN of the reached value); the log is derived. Old saves that still carry only the numeric maxRunLog read it as-is. */
+function maxRunLogOfStats(stats){ if(!stats) return 0; var b=stats.maxRunDew; if(b&&typeof b==='object'){ var L=bnLog10(b); return (isFinite(L)&&L>0)?L:0; } var n=Number(stats.maxRunLog); return isFinite(n)?n:0; }
 function fmtMs(ms){ return (Math.round(ms*100)/100) + ' ms'; }
 function jst(ts){ if(!ts) return '—'; try{ return new Date(ts).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo',hour12:false}) + ' JST'; }catch(e){ return new Date(ts).toLocaleString('ja-JP'); } }
 function ageText(ts){ if(!ts) return '—'; var s=Math.max(0,Math.floor((Date.now()-ts)/1000)); if(s<60) return s+'秒前'; if(s<3600) return Math.floor(s/60)+'分'+(s%60)+'秒前'; if(s<86400) return Math.floor(s/3600)+'時間'+Math.floor(s%3600/60)+'分前'; return Math.floor(s/86400)+'日前'; }
@@ -948,7 +950,7 @@ function renderSnap(st){
     cellHTML('手持ちしずく', esc(bnText(st.dew)), 'log '+fmtLog(bnLog10(st.dew))),
     cellHTML('この周回の生産', esc(bnText(st.run&&st.run.dew)), 'log '+fmtLog(bnLog10(st.run&&st.run.dew))),
     cellHTML('生涯累計生産', esc(bnText(stats.totalDew)), 'log '+fmtLog(bnLog10(stats.totalDew))),
-    cellHTML('周回最高記録 maxRunLog', fmtLog(stats.maxRunLog||0), '桁'),
+    cellHTML('周回最高記録 maxRunDew', fmtLog(maxRunLogOfStats(stats)), '桁'),
     cellHTML('ゾーン / 臨界', (bnLog10(st.run&&st.run.dew)>=CRIT_LOG?'<span class="bad">臨界中（e250〜）</span>':'通常')+' / 天井まで残り log '+fmtLog(CAP_LOG-bnLog10(st.run&&st.run.dew)), ''),
     cellHTML('森の核', fmtN(st.cores||0), '累計 '+fmtN(stats.totalCores||0)),
     cellHTML('自然転輪', fmtN(stats.ascensions||0)+' 回', '最終転輪 '+ageText(st.lastAscAt||0)),
@@ -1145,8 +1147,9 @@ document.querySelectorAll('[data-addlog]').forEach(function(btn){
 $('btnCopyMaxRun').addEventListener('click', function(){
   if(!workState) return;
   if(!workState.stats) workState.stats={};
-  workState.stats.maxRunLog=bnLog10(workState.run&&workState.run.dew);
-  copyDirty=true; renderAll(); obs('コピーを改変: maxRunLog を現在の周回生産に同期（本体は無変更）');
+  if(workState.run&&workState.run.dew&&typeof workState.run.dew==='object'){ workState.stats.maxRunDew={m:workState.run.dew.m, e:workState.run.dew.e}; } else { workState.stats.maxRunDew={m:0, e:0}; }
+  delete workState.stats.maxRunLog;
+  copyDirty=true; renderAll(); obs('コピーを改変: 周回最高記録（maxRunDew）を現在の周回生産に同期（本体は無変更）');
 });
 $('btnCopyReset').addEventListener('click', function(){ copyDirty=false; loadSave(); renderAll(); obs('コピーを破棄し、本体セーブを再読込しました。'); });
 $('btnCopyExport').addEventListener('click', function(){

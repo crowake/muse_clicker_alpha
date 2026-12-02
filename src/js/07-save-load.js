@@ -399,6 +399,17 @@
     if(d.stats){
       d.stats.totalClicks = counterStockBN(d.stats.totalClicks);
       d.stats.totalFlowers = counterStockBN(d.stats.totalFlowers);
+      /* alpha.84 (numeric-core Phase 3): the max-run record
+         converts the same one-way way (maxRunStockBN,
+         06-state.js) — an old numeric maxRunLog becomes the
+         reached value's BN via bnFromLog10, a new { m, e }
+         maxRunDew is normalised, and the legacy key is then
+         dropped so it is never written back out. This runs at
+         the end of normalizeLoadedData, before init's
+         checkAchievements re-grants the reach / plot
+         achievements from the record. */
+      d.stats.maxRunDew = maxRunStockBN(d.stats);
+      delete d.stats.maxRunLog;
     }
     return d;
   }

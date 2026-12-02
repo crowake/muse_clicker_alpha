@@ -850,6 +850,50 @@
     if(isFinite(n) && n > 0) return bnFromNumber(n);
     return { m:0, e:0 };
   }
+  /* alpha.84 (numeric-core Phase 3, the log-shelf settlement):
+     stats.maxRunDew — the lifetime record of a run's reach.
+     Up to alpha.83 the record was kept as stats.maxRunLog, the
+     log10 of the reached run.dew, in ONE plain double: a log
+     kept that way loses significant digits as it grows (at
+     L = 276,771 the double's ulp leaves only ~10 digits of the
+     reached value). The record now keeps the reached VALUE
+     itself as a BN { m, e } (stats.maxRunDew), and every reader
+     derives the log through maxRunLogOf below. One-way load
+     conversion (applied in normalizeSave, 07-save-load.js):
+     a valid new-format maxRunDew object is normalised through
+     toBN; otherwise an old-format numeric maxRunLog converts
+     through bnFromLog10 — under that helper's contract a
+     non-finite log is dropped to BN zero (counted), never
+     clamped into a plausible amount. Anything else (missing /
+     broken) lands on BN zero. After conversion the old
+     maxRunLog key is deleted, so new saves never write it. */
+  function maxRunStockBN(st){
+    if(st && typeof st === 'object'){
+      var b = st.maxRunDew;
+      if(b && typeof b === 'object' && typeof b.m === 'number' && isFinite(b.m) && b.m > 0 && isFinite(Number(b.e))) return toBN(b);
+      if(typeof st.maxRunLog === 'number') return bnFromLog10(st.maxRunLog);
+    }
+    return { m:0, e:0 };
+  }
+  /* The derived-log reader for the record above: every former
+     stats.maxRunLog site reads through here. For a BN record
+     the log is bnLog10(record), floored at 0 — the old double
+     started at 0 and only ever rose past it (gainDew recorded
+     rl only when it beat the stored value), so a record below
+     1 (log < 0, reachable only from a hand-broken save) reads
+     as 0 exactly as the old initial value did. A stats object
+     that still carries only the legacy number (raw, not yet
+     normalised) reads that number, as the old code did. */
+  function maxRunLogOf(st){
+    if(!st || typeof st !== 'object') return 0;
+    var b = st.maxRunDew;
+    if(b && typeof b === 'object'){
+      var L = bnLog10(b);
+      return (isFinite(L) && L > 0) ? L : 0;
+    }
+    var n = Number(st.maxRunLog);
+    return isFinite(n) ? n : 0;
+  }
   function sanitizeVine(src){
     var v0 = defaultVine();
     if(!src || typeof src !== 'object') return v0;
@@ -1098,7 +1142,8 @@
      schedule (到達実績 +3 / ツリー +2) can never shrink a garden
      that already grew. The achievement side needs no floor of its
      own: checkAchievements re-grants the e125 / e175 / e225 plot
-     achievements from the saved maxRunLog on its first pass, so
+     achievements from the saved max run record (stats.maxRunDew,
+     read through its derived log) on its first pass, so
      plots follow the player's recorded reach retroactively. */
   /* Back-fill for the primal discovery flag: a save written
      before stats.primalDiscovered existed must not lock its
@@ -1299,7 +1344,7 @@
       newsSeen: {},
       newsLog: [],
       run: { dew: { m:0, e:0 }, flowers: { m:0, e:0 }, capGranted: false },
-      stats: { totalClicks:{ m:0, e:0 }, totalDew:{ m:0, e:0 }, totalFlowers:{ m:0, e:0 }, ascensions:0, totalCores:0, playSeconds:0, upgradesBought:0, maxOnceOwned:0, onceBought:0, caps:0, primalDiscovered:false, mysteryTotal:0, eventsSeen:0, alrauneSeen:0, maxRunLog:0, fruits:0, digMaxTier:0 },
+      stats: { totalClicks:{ m:0, e:0 }, totalDew:{ m:0, e:0 }, totalFlowers:{ m:0, e:0 }, ascensions:0, totalCores:0, playSeconds:0, upgradesBought:0, maxOnceOwned:0, onceBought:0, caps:0, primalDiscovered:false, mysteryTotal:0, eventsSeen:0, alrauneSeen:0, maxRunDew:{ m:0, e:0 }, fruits:0, digMaxTier:0 },
       settings: defaultSettings(),
       offlineReport: null,
       rev: 0,

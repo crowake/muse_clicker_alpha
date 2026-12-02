@@ -35,7 +35,7 @@
       measureOn: COST_ON,
       dewLog: Math.round(bnLog10(state.dew) * 1000) / 1000,
       runLog: Math.round(bnLog10(state.run ? state.run.dew : 0) * 1000) / 1000,
-      maxRunLog: state.stats ? Math.round((state.stats.maxRunLog || 0) * 1000) / 1000 : 0,
+      maxRunLog: state.stats ? Math.round(maxRunLogOf(state.stats) * 1000) / 1000 : 0,
       soilLevel: soilLevel(),
       soilEffective: Math.round(soilEffectiveLevel() * 100) / 100,
       onceCount: costCountTrue(state.once),

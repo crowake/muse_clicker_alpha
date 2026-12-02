@@ -114,7 +114,7 @@
       if(!curLogEl) return;
       var rl = bnLog10(state.run.dew);
       curLogEl.textContent = (rl === -Infinity) ? "—" : ("e" + rl.toFixed(1));
-      maxLogEl.textContent = "e" + (Number(state.stats.maxRunLog || 0)).toFixed(1);
+      maxLogEl.textContent = "e" + maxRunLogOf(state.stats).toFixed(1);
       $("cheatCoreNow").textContent = String(state.cores || 0);
       $("cheatPrimNow").textContent = String(vault.primCores);
       var t = timerSec(now);

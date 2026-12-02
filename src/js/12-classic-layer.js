@@ -108,7 +108,10 @@
     state.run.dew = bnAdd(state.run.dew, amt);
     state.stats.totalDew = bnAdd(state.stats.totalDew, amt);
     var rl = bnLog10(state.run.dew);
-    if(rl > (state.stats.maxRunLog || 0)) state.stats.maxRunLog = rl;
+    /* alpha.84 (numeric-core Phase 3): the record keeps the
+       reached run.dew itself as a BN (stats.maxRunDew); the
+       log the thresholds below use stays the derived rl. */
+    if(bnCmp(state.run.dew, state.stats.maxRunDew || BN_ZERO) > 0) state.stats.maxRunDew = toBN(state.run.dew);
     /* Cap breaks （上限突破） are achievement rewards, not automatic
        unlocks: crossing the e17 / e50 band earns the matching 到達
        achievement, and owning that achievement is what applies the

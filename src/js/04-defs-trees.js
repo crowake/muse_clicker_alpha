@@ -151,11 +151,11 @@
      run production / cap count), so the tree itself is a progress
      marker. Priced in cores like the other first-layer trees. */
   var CEILTREE = [
-    { id:'ceil1', name:'天井の兆し', cost:10, req:[], reveal:function(s){ return (s.stats.maxRunLog || 0) >= 100; }, revealText:'この周回の生産が e100 に届くと姿を見せる',
+    { id:'ceil1', name:'天井の兆し', cost:10, req:[], reveal:function(s){ return maxRunLogOf(s.stats) >= 100; }, revealText:'この周回の生産が e100 に届くと姿を見せる',
       desc:'臨界（e250〜）の加速が緩やかになる。呑まれるまでの猶予が伸びる。' },
-    { id:'ceil2', name:'呑まれ耐性', cost:25, req:['ceil1'], reveal:function(s){ return (s.stats.maxRunLog || 0) >= 200; }, revealText:'この周回の生産が e200 に届くと姿を見せる',
+    { id:'ceil2', name:'呑まれ耐性', cost:25, req:['ceil1'], reveal:function(s){ return maxRunLogOf(s.stats) >= 200; }, revealText:'この周回の生産が e200 に届くと姿を見せる',
       desc:'天井に届いた時の自然転輪で得る森の核が +25% 増える（天井を超えられるようになった後は、天井超えの自然転輪が対象）。' },
-    { id:'ceil3', name:'臨界の実り', cost:40, req:['ceil2'], reveal:function(s){ return (s.stats.maxRunLog || 0) >= 250; }, revealText:'臨界（e250）に届くと姿を見せる',
+    { id:'ceil3', name:'臨界の実り', cost:40, req:['ceil2'], reveal:function(s){ return maxRunLogOf(s.stats) >= 250; }, revealText:'臨界（e250）に届くと姿を見せる',
       desc:'臨界の間、タップの実りが 3 倍になる。荒ぶる森でも指先は実らせる。' },
     { id:'ceil4', name:'天井の実り', cost:60, req:['ceil2'], reveal:function(s){ return (s.stats.caps || 0) >= 1; }, revealText:'初めて天井に届くと姿を見せる',
       desc:'天井に届くたびに得る謎の通貨が +1 増える。天井を超えられるようになった後は、天井超えの自然転輪でも発動する。' },
