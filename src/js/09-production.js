@@ -254,6 +254,9 @@
     if(state.primal){
       if(state.primal.m_core1) m *= 1.5;
       if(state.primal.m_core2) m *= 2;
+      /* alpha.98: the soil direction's hub （母なる土壌） joins
+         the same product (placeholder value). */
+      if(state.primal.so_hub) m *= 1.5;
     }
     return m;
   }
@@ -358,6 +361,9 @@
   function offlineCapSec(){
     var hours = (state.tree.timewalk2 ? 72 : state.tree.timewalk ? 24 : 8) * 3600;
     if(state.primal && state.primal.m_off1) hours *= 2;
+    /* alpha.98: the bird+time direction's hub （止まらない時）
+       stretches the same cap (placeholder value). */
+    if(state.primal && state.primal.bd_hub) hours *= 1.5;
     /* dig equipment (STAGE 3): the offcap property of equipped
        items adds its seconds on top (despite the local's name,
        the value here is already in seconds) */

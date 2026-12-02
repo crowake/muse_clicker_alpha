@@ -35,7 +35,11 @@
     if(!state.bird || !state.bird.groves) return 0;
     return state.bird.groves.filter(function(g){ return g.u > now; }).length;
   }
-  function birdCap(){ return BIRD_BASE_CAP + totalPlants(Date.now()) * BIRD_CAP_PER_PLANT; }
+  function birdCap(){
+    /* alpha.98: the bird direction's fan node 鳥の林 (bd_f1) adds
+       a flat +20 to the cap (placeholder value). */
+    return BIRD_BASE_CAP + totalPlants(Date.now()) * BIRD_CAP_PER_PLANT + ((state.primal && state.primal.bd_f1) ? 20 : 0);
+  }
   function birdGrow(dt){
     var b = state.bird;
     if(!b) return;

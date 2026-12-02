@@ -1,17 +1,17 @@
   /* ---- Primal mastery tree （原初掌握）: the black fog ----
      The ptree map reuses the root tree's screen classes; only the
      world size, the dark ground and the fog mask are its own. */
-  /* alpha.93: the unified tree follows the provisional figure
-     layout in a 1200x2920 world (PRIMAL_WORLD in
-     04-defs-trees.js; renderPtree also sizes the element from
-     PRIMAL_WORLD, so this is the pre-script fallback) */
-  .ptree-world{width:1200px;height:2920px;}
+  /* alpha.98: the unified tree follows the real-design shape in
+     a 3000x3000 world (PRIMAL_WORLD in 04-defs-trees.js;
+     renderPtree also sizes the element from PRIMAL_WORLD, so
+     this is the pre-script fallback) */
+  .ptree-world{width:3000px;height:3000px;}
   /* The primal ground is darkness (あけ, 2026-12-02): a near-black
      field under the map, whatever the forest's theme is doing.
      (The inverted tree's ghost motif is a later polish pass and
      deliberately not part of this build.) */
   #ptreeView{background:#050605;}
-  .ptree-world{background:radial-gradient(1100px 1500px at 50% 50%, #0c110c, #060706 72%);}
+  .ptree-world{background:radial-gradient(1900px 1900px at 50% 50%, #0c110c, #060706 72%);}
   #ptreeScreen svg.tlinks line:not(.avail):not(.on){stroke:#4c5a50;}
   /* alpha.93 (black fog): the fog is ONE canvas mask laid over
      the whole tree (z-index 3, above the nodes), painted by
@@ -23,6 +23,13 @@
      carries a marker at a hidden node's position. */
   .ptree-fog{position:absolute;inset:0;z-index:3;pointer-events:none;overflow:hidden;}
   .ptree-fog-mask{display:block;width:100%;height:100%;}
+  /* Aura landmarks (alpha.98): one layer OVER the fog (z-index 4).
+     Each .paura is a soft, pale glow with no glyph and no label —
+     the hazy light of the nearest unowned large node of a
+     direction, nothing more. It never takes pointer events. */
+  .ptree-aura{position:absolute;inset:0;z-index:4;pointer-events:none;}
+  .paura{position:absolute;width:110px;height:110px;transform:translate(-50%,-50%);border-radius:50%;
+    background:radial-gradient(circle, rgba(216,226,205,0.34) 0%, rgba(190,205,180,0.13) 42%, rgba(190,205,180,0) 70%);}
   /* Node sizes (alpha.93, presentation only): L / M / S scale the
      glyph, the hit area (the button wraps the glyph) and the
      label. M equals the historical default size, so unsized

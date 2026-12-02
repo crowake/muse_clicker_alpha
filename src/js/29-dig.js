@@ -56,10 +56,33 @@
      is unchanged; only the representation moved. */
   function digReqBN(tier){
     var dbl = digReqFor(tier);
-    if(isFinite(dbl)) return bnFromNumber(dbl);
-    var n = digTierN(tier);
-    return bnFromLog10(2 + (n - 1) * Math.log10(3));
+    var req;
+    if(isFinite(dbl)) req = bnFromNumber(dbl);
+    else {
+      var n = digTierN(tier);
+      req = bnFromLog10(2 + (n - 1) * Math.log10(3));
+    }
+    /* alpha.98: the survey discount node （浅く掘る知恵， sv_disc)
+       scales the requirement — one of the three survey knobs in
+       the orchard+dig fan of the primal tree. The factor is read
+       from the node's level every call, so the loop, the bar and
+       the readouts all see the same discounted requirement; at
+       level 0 the requirement is the old value, untouched. */
+    var disc = digSurveyDiscMult();
+    if(disc !== 1) req = bnMulNum(req, disc);
+    return req;
   }
+  /* alpha.98: the three survey-point multipliers of the primal
+     tree (placeholder rates, weak on purpose). They are separate
+     knobs by design — the conversion stage (strand count -> pt),
+     the requirement side (a discount), and the final gain stage —
+     each grown by its own repeatable node:
+       sv_conv: conversion efficiency, x(1 + 0.04 x level)
+       sv_disc: requirement discount,  x0.99 ^ level
+       sv_gain: final gain,            x(1 + 0.04 x level)     */
+  function digSurveyConvMult(){ return 1 + 0.04 * primalLevel('sv_conv'); }
+  function digSurveyGainMult(){ return 1 + 0.04 * primalLevel('sv_gain'); }
+  function digSurveyDiscMult(){ return Math.pow(0.99, primalLevel('sv_disc')); }
   /* alpha.90: the survey readouts' number rendering.
      alpha.92: the sub-1e21 raw-digit branch is gone. It kept
      the old double print form below 1e21, but a progress of
@@ -450,6 +473,14 @@
     var inc = bnCmp(strands, bnFromNumber(1e15)) <= 0
       ? bnFromNumber(bnFloorNumCapped(strands, 1e15) * DIG_RATE * sec)
       : bnMulNum(strands, DIG_RATE * sec);
+    /* alpha.98: the survey knobs' income side — the conversion
+       efficiency (sv_conv) at the strand -> pt stage and the
+       final gain multiplier (sv_gain) on the composed increment.
+       Both are exactly 1 at level 0, and the increment is only
+       recomposed when a knob is actually grown. */
+    var convM = digSurveyConvMult(), gainM = digSurveyGainMult();
+    if(convM !== 1) inc = bnMulNum(inc, convM);
+    if(gainM !== 1) inc = bnMulNum(inc, gainM);
     d.prog = bnAdd(toBN(d.prog), inc);
     digProcessFinds();
   }
@@ -464,8 +495,12 @@
   }
   function digRateText(){
     var s = vine2Strands();
-    if(bnCmp(s, bnFromNumber(1e15)) <= 0) return String(Math.round(bnFloorNumCapped(s, 1e15) * DIG_RATE * 100) / 100);
-    return fmt(bnMulNum(s, DIG_RATE));
+    /* alpha.98: the readout carries the survey knobs' income
+       side (conversion x final gain), so the displayed rate is
+       the rate the survey actually accrues at. */
+    var m = digSurveyConvMult() * digSurveyGainMult();
+    if(bnCmp(s, bnFromNumber(1e15)) <= 0) return String(Math.round(bnFloorNumCapped(s, 1e15) * DIG_RATE * m * 100) / 100);
+    return fmt(bnMulNum(s, DIG_RATE * m));
   }
   function digTick(dt){
     if(!digUnlocked() || !(dt > 0)) return;

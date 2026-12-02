@@ -22,8 +22,18 @@
        (stats.mysteryTotal), never the balance, so spending can
        never shrink the view: each node's cheapest prerequisite
        path cost (its own cost included) defines the frontier,
-       and a node is visible when it lies within graph distance 3
-       of a frontier node or an owned node.
+       and a node is visible when it lies within graph distance 2
+       of a frontier node or an owned node (alpha.98: the
+       real-design shape narrowed the reach from 3 to 2).
+     - Past that reach, LARGE nodes only may show as an AURA: a
+       faint glow above the fog at the landmark's position, with
+       no glyph, no name, nothing buyable. Per direction, only
+       the nearest still-unowned large node shows one — the
+       larges of that direction nearer the entry must all be
+       owned first — so each large taken advances the aura
+       horizon one landmark further (alpha.98). The automation
+       hub is its own direction's first large, so its aura
+       stands from the moment of the break, as designed.
      - A visible node whose prerequisites are not all owned is
        not rendered at all (alpha.93): the black fog mask (see
        rebuildPrimalFog) covers everything outside its clearings,
@@ -90,13 +100,55 @@
     });
     while(queue.length){
       var cur = queue.shift();
-      if(dist[cur] >= 3) continue;
+      if(dist[cur] >= 2) continue;
       ptreeNeighbors(cur).forEach(function(nb){
         if(dist[nb] == null){ dist[nb] = dist[cur] + 1; queue.push(nb); }
       });
     }
     for(var id in dist) vis[id] = 1;
     return vis;
+  }
+  /* Hop distance from the entry over the prerequisite graph
+     (children direction), for the aura rule below. */
+  var ptreeHopMemo = null;
+  function ptreeHopDist(){
+    if(ptreeHopMemo) return ptreeHopMemo;
+    var dist = { ptree_entry: 0 }, queue = ['ptree_entry'];
+    while(queue.length){
+      var cur = queue.shift();
+      PRIMAL.forEach(function(m){
+        if(m.req.indexOf(cur) >= 0 && dist[m.id] == null){ dist[m.id] = dist[cur] + 1; queue.push(m.id); }
+      });
+    }
+    ptreeHopMemo = dist;
+    return dist;
+  }
+  /* The aura set (alpha.98): unowned LARGE nodes outside the
+     visible set whose direction has no nearer unowned large —
+     the lighthouse rule from the design notes. Grouping is by
+     the node's `dir` (04-defs-trees.js): within a direction the
+     larges form a route from the entry outward, and only the
+     first unowned one glows. Cross-direction prerequisites do
+     not block an aura (the automation hub's road runs through
+     the breeding hub, yet the automation direction's first
+     large is the automation hub itself — its aura is the
+     landmark the design wants standing from the break). */
+  function ptreeAuraSet(){
+    var aura = {};
+    if(!state.limitBroken) return aura;
+    var vis = ptreeVisibleSet();
+    var hop = ptreeHopDist();
+    PRIMAL.forEach(function(n){
+      if(n.size !== 'L' || ptreeOwned(n.id) || vis[n.id]) return;
+      var blocked = false;
+      for(var i = 0; i < PRIMAL.length; i++){
+        var m = PRIMAL[i];
+        if(m === n || m.size !== 'L' || m.dir !== n.dir) continue;
+        if(!ptreeOwned(m.id) && (hop[m.id] || 0) < (hop[n.id] || 0)){ blocked = true; break; }
+      }
+      if(!blocked) aura[n.id] = 1;
+    });
+    return aura;
   }
   function ptreeDispState(n){
     if(ptreeOwned(n.id)) return 'owned';
@@ -118,16 +170,33 @@
      per-node silhouette discs were shadows, not fog: they told
      the player something was there. あけ, 2026-12-02.)
      The radius (215) reaches about one node spacing past each
-     visible node: the visible SET is what the distance-3 rule
+     visible node: the visible SET is what the distance-2 rule
      decides; the radius only softens its boundary by roughly one
      step, so the clearing's edge breathes a little beyond the
-     outermost visible node instead of tracing it.
+     outermost visible node instead of tracing it. The aura
+     landmarks (ptreeAuraSet) are NOT part of this mask: they are
+     a separate layer of faint glows laid OVER the fog
+     (renderPtree), so the fog itself still carries no position
+     information — the glow is the landmark's own light, by
+     design, not a hole in the fog.
      Rebuilds happen ONLY when the pane opens and when a node is
      bought (the call sites in openPtree / buyPtreeNode /
      buyPrimalRepeat) — never per frame, never on pan / zoom:
      the canvas rides the world's transform like everything
      else in it. */
   var PRIMAL_FOG_R = 215;
+  /* alpha.98: the mask is RASTERISED at reduced scale (the
+     canvas element is stretched to the world by CSS). The
+     3000x3000 world made a full-scale mask a 9M-pixel bitmap
+     whose compositing cost showed up while panning (measured in
+     the software-rendered harness: pan FPS 45 with the
+     full-scale mask vs 55 with it hidden, static FPS 60 either
+     way); at 0.4 scale the bitmap is 1.44M pixels — well under
+     the provisional layout's 3.5M — and the fog's soft gradients
+     and grain (hundreds of world units across) lose nothing the
+     eye can catch. All drawing below stays in world coordinates
+     via the context transform. */
+  var PRIMAL_FOG_SCALE = 0.4;
   var primalFogCanvas = null, primalFogGrain = null;
   function primalFogGrainPattern(ctx){
     if(!primalFogGrain){
@@ -173,12 +242,13 @@
     if(!primalFogCanvas){
       primalFogCanvas = document.createElement('canvas');
       primalFogCanvas.className = 'ptree-fog-mask';
-      primalFogCanvas.width = PRIMAL_WORLD.w;
-      primalFogCanvas.height = PRIMAL_WORLD.h;
+      primalFogCanvas.width = Math.round(PRIMAL_WORLD.w * PRIMAL_FOG_SCALE);
+      primalFogCanvas.height = Math.round(PRIMAL_WORLD.h * PRIMAL_FOG_SCALE);
       primalFogCanvas.setAttribute('aria-hidden', 'true');
       fog.appendChild(primalFogCanvas);
     }
     var ctx = primalFogCanvas.getContext('2d');
+    ctx.setTransform(PRIMAL_FOG_SCALE, 0, 0, PRIMAL_FOG_SCALE, 0, 0);
     ctx.globalCompositeOperation = 'source-over';
     ctx.clearRect(0, 0, PRIMAL_WORLD.w, PRIMAL_WORLD.h);
     ctx.fillStyle = 'rgba(4,6,5,0.985)';
@@ -299,6 +369,28 @@
       }); })(n.id);
       nodesBox.appendChild(b);
     });
+    /* Aura landmarks (alpha.98): faint glows over the fog at the
+       positions of the nearest unowned large node of each
+       direction (ptreeAuraSet). A glow is all they are — no
+       glyph, no label, no button, nothing to select — the
+       目玉 landmarks hazily visible in the far fog. Rebuilt
+       with the node layer (same signature gate). */
+    var auraBox = $('ptreeAura');
+    if(auraBox){
+      var aura = ptreeAuraSet();
+      auraBox.innerHTML = '';
+      PRIMAL.forEach(function(n){
+        if(!aura[n.id]) return;
+        var p = PRIMAL_POS[n.id];
+        if(!p) return;
+        var g = document.createElement('div');
+        g.className = 'paura';
+        g.style.left = p.x + 'px';
+        g.style.top = p.y + 'px';
+        g.setAttribute('aria-hidden', 'true');
+        auraBox.appendChild(g);
+      });
+    }
     updatePtreeDetail();
   }
   function selectPtreeNode(id){
@@ -428,7 +520,7 @@
     rebuildPrimalFog(); /* alpha.93: purchase is one of the two fog rebuild timings */
   }
   /* ---- ptree screen: pan & zoom, the root tree's wiring in
-     miniature (1200x2920 world — see PRIMAL_WORLD — same drag
+     miniature (3000x3000 world — see PRIMAL_WORLD — same drag
      dead-zone rules so a tap never turns into a pan) ---- */
   var ptreePan = { x:0, y:0, s:0.6 };
   var ptreeSuppressClick = false;

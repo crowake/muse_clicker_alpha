@@ -302,83 +302,240 @@
   var PRIMAL_SAMPLE_BY_ID = {};
   PRIMAL_SAMPLE.forEach(function(n){ PRIMAL_SAMPLE_BY_ID[n.id] = n; });
 
-  /* ---- Unified primal tree (alpha.87) + figure layout (alpha.93) ----
-     alpha.87 unified the mystery tree (MTREE, list form) and the
-     primal mastery skeleton (PTREE, map form) into ONE tree: a
-     single map, a single ownership map (state.primal), a single
-     entry whose purchase is the limit break. Node content (name /
-     desc / log / mult / repeat) is still inherited from the
-     original MTREE / PTREE / PRIMAL_SAMPLE definitions untouched.
-     alpha.93 replaces alpha.87's provisional straight-line chain
-     with the PROVISIONAL FIGURE LAYOUT (あけ, 2026-12-02): the
-     graph, prices and coordinates now come from PRIMAL_LAYOUT
-     below, whose source of truth is the design draft
-     hidden_files/primal-figure-layout-draft-2026-12-02.json
-     (an inverted-tree scaffold: the entry at the centre, branches
-     radiating from the start, the apex reached only through the
-     instability trunk). Prices follow depth bands (d0:10 / d1:5 /
-     d2:10 / d3:18 / d4:30; the six samples keep their level-1
-     prices as the ladder's exception). The seats behind the
-     draft are an internal scaffold ONLY — their names never
-     appear in the game; nodes keep their game-side names.
-     This is still provisional: the real structure belongs to the
-     primal-mastery design phase.
-     Ownership is keyed by node id (state.primal / primalLv), so
-     existing saves keep everything they own regardless of the new
-     prerequisites; only purchase prices changed.
-     `size` ('L' / 'M' / 'S', alpha.93) is presentation only: it
-     drives the render radius, hit area and label scale of the
-     node (16-tree.js + 07-primal.css) and feeds nothing else —
-     not prices (the depth bands rule those for now), not effects,
-     not visibility. Root-tree nodes carry no size and render
-     exactly as before (the unsized default equals M). */
-  var PRIMAL_ORDER = [
-    'ptree_entry',
-    'm_seed', 'm_bee', 'm_replant', 'm_prod1', 'm_core1', 'm_cd1', 'm_cd2', 'm_cd3',
-    'm_exp1', 'm_prod2', 'm_off1', 'm_exp2', 'm_exp3', 'm_core2', 'm_mys', 'm_event1', 'm_prod3',
-    'ptree_a1', 'ptree_b1', 'ptree_a2', 'ptree_b2', 'ptree_mid', 'ptree_deep',
-    'r_lin', 'r_geo', 'r_dim', 'r_cap', 'r_soft', 'r_free'
+  /* ---- New nodes of the real-design shape (alpha.98) ----
+     Content for the nodes the 本設計 adds: the nine directions'
+     approach chains (小・中・小), their hub larges, and the fans'
+     new members. Existing nodes keep their content in MTREE /
+     PTREE / PRIMAL_SAMPLE above; everything's graph, price,
+     position, size and direction live in PRIMAL_LAYOUT below.
+     Effects are placeholder-grade and deliberately weak
+     (あけ, 2026-12-02): the generic log / mult fields fold into
+     prodLogBoost like the ptree-origin nodes; four nodes wire a
+     small dedicated multiplier into their own system instead —
+     so_hub (core gain, 09-production.js coreGainMult), bd_hub
+     (offline cap, 09-production.js offlineCapSec), bd_f1 (bird
+     cap, 24-birds.js birdCap), br_hub (production exponent,
+     08-derived.js mtreeExpBoost) — and the survey trio
+     (sv_conv / sv_disc / sv_gain) is read by 29-dig.js from
+     state.primalLv. All of it is inert until bought, so saves
+     that own none of these see no change at all. */
+  var PRIMAL_EXTRA = [
+    { id:'pr_s1', name:'原初の欠片', log:1, desc:'中心に落ちていた、小さな欠片。まだ温かい。' },
+    { id:'vn_s1', name:'触れる蔓', log:1, desc:'触れるたび、蔓がそっと伸びる。' },
+    { id:'vn_m1', name:'伸びる指先', log:2, desc:'指先の届く場所が、少しずつ遠くなる。' },
+    { id:'vn_s2', name:'絡む蔦', log:1, desc:'蔦同士が絡み合い、ひとつの流れになる。' },
+    { id:'vn_hub', name:'千手の蔓', mult:2, desc:'千の手が、森の隅々まで届く。' },
+    { id:'vn_f1', name:'指の森', log:3, desc:'指先の先に、また指が生える。' },
+    { id:'vn_f2', name:'掴む蔦', mult:1.5, desc:'掴んだものは、もう離さない。' },
+    { id:'vn_r1', name:'巡る指先', desc:'指先は巡り、巡るたびに森が育つ。効果：全生産の対数 +0.02／レベル。',
+      repeat:{ cost:{ curve:'geo', base:10, ratio:1.5 }, effect:{ curve:'linear', per:0.02 } } },
+    { id:'so_s1', name:'湿る土', log:1, desc:'雨の匂いのする、柔らかい土。' },
+    { id:'so_m1', name:'眠る根', log:2, desc:'根は眠りながら、深くへ伸びる。' },
+    { id:'so_s2', name:'還る土', log:1, desc:'落ちたものは、みな土に還る。' },
+    { id:'so_hub', name:'母なる土壌', desc:'すべての還元を受け止める土。自然転輪で得る森の核 +50%。' },
+    { id:'so_f1', name:'深い眠りの土', log:2, desc:'深い土の中では、時間がゆっくり流れる。' },
+    { id:'w2_s1', name:'巡る芽', log:1, desc:'巡る蔦の先に、小さな芽。' },
+    { id:'w2_m1', name:'輪の蔦', log:2, desc:'蔦が輪を描き、始まりと終わりが触れ合う。' },
+    { id:'w2_s2', name:'戻る蔓', log:1, desc:'一度進んだ蔓が、静かに戻ってくる。' },
+    { id:'w2_hub', name:'終わりを拒む輪', mult:2, desc:'終わりの形をしていない輪。回り続けることが、その答え。' },
+    { id:'w2_r1', name:'巡り続ける蔦', desc:'巡り続ける蔦が、森を少しずつ押し上げる。効果：全生産の対数 +0.02／レベル。',
+      repeat:{ cost:{ curve:'geo', base:10, ratio:1.5 }, effect:{ curve:'linear', per:0.02 } } },
+    { id:'sp_s1', name:'漂う精霊', log:1, desc:'行き場のない光が、ただ漂っている。' },
+    { id:'sp_m1', name:'宿る恵み', log:2, desc:'恵みは、呼ばれる前に宿っている。' },
+    { id:'sp_s2', name:'静かな光', log:1, desc:'主張しない光ほど、遠くまで届く。' },
+    { id:'sp_hub', name:'当たり前の恵み', mult:2, desc:'いつもそこにあるものは、やがて空気と区別がつかなくなる。それでも、森はそれで回っている。' },
+    { id:'sp_f1', name:'深い恵み', log:3, desc:'深い場所に宿る恵みは、静かに森を押し上げる。' },
+    { id:'sp_r1', name:'たゆたう恵み', desc:'恵みは静まっていくけれど、止まりはしない。効果：全生産の対数 +0.06 から逓減して伸びる。',
+      repeat:{ cost:{ curve:'geo', base:12, ratio:1.5 }, effect:{ curve:'diminishing', per:0.06, decay:0.85 } } },
+    { id:'bd_s1', name:'羽音', log:1, desc:'遠くで、羽の音がする。' },
+    { id:'bd_m1', name:'渡りの鳥', log:2, desc:'鳥は季節を運び、季節は実りを運ぶ。' },
+    { id:'bd_s2', name:'遠い空', log:1, desc:'空の遠さが、森の広さになる。' },
+    { id:'bd_hub', name:'止まらない時', desc:'時は止まらず、待ってもくれない。オフライン進行の上限時間 ×1.5。' },
+    { id:'bd_f1', name:'鳥の林', desc:'鳥の集まる林が広がる。鳥の上限 +20。' },
+    { id:'bd_f2', name:'歌う鳥', log:3, desc:'歌は森の隅々に届き、眠る芽を起こす。' },
+    { id:'bd_s3', name:'夕方の空', log:1, desc:'夕方の空は、一日の長さを教えてくれる。' },
+    { id:'be_s1', name:'花の香り', log:1, desc:'香りは、まだ見ぬ花の知らせ。' },
+    { id:'be_m1', name:'集まる蜂', log:2, desc:'香りに誘われて、蜂が集まり始める。' },
+    { id:'be_s2', name:'蜜の色', log:1, desc:'蜜の色は、花の数だけある。' },
+    { id:'be_hub', name:'花園の心', mult:2, desc:'花園の中心で、すべての花が蜂を待っている。' },
+    { id:'be_f1', name:'踊る花', log:3, desc:'咲いた花は、蜂を待つ間に小さく踊る。' },
+    { id:'be_f2', name:'蜂の巣', log:2, desc:'巣は森の営みの、もうひとつの中心。' },
+    { id:'be_r1', name:'咲き続ける花', desc:'咲いては散り、散っては咲く。効果：全生産の対数 +0.02／レベル。',
+      repeat:{ cost:{ curve:'linear', base:12, step:1 }, effect:{ curve:'linear', per:0.02 } } },
+    { id:'dg_s1', name:'若い果実', log:1, desc:'まだ青い果実が、枝の先で揺れている。' },
+    { id:'dg_m1', name:'実る枝', log:2, desc:'実りの重さで、枝が静かにしなる。' },
+    { id:'dg_s2', name:'土の匂い', log:1, desc:'掘り返した土の匂いは、深さの知らせ。' },
+    { id:'dg_hub', name:'豊穣の果樹園', mult:2, desc:'果樹園の実りは、掘る手にも分けられる。' },
+    { id:'dg_f1', name:'掘り当てる', log:3, desc:'手応えのある場所を、勘が教えてくれる。' },
+    { id:'sv_conv', name:'土を識る手', desc:'蔦の本数を調査ポイントへ換える手つきが冴える。変換効率 +4%／レベル（生産対数も +0.003／レベル）。',
+      repeat:{ cost:{ curve:'geo', base:15, ratio:1.6 }, effect:{ curve:'linear', per:0.003 } } },
+    { id:'sv_disc', name:'浅く掘る知恵', desc:'無駄のない掘り方で、必要な調査ポイントが減る。必要pt ×0.99／レベル（生産対数も +0.003／レベル）。',
+      repeat:{ cost:{ curve:'geo', base:15, ratio:1.6 }, effect:{ curve:'linear', per:0.003 } } },
+    { id:'sv_gain', name:'深く識る目', desc:'集めた調査ポイントの読みが深くなり、実りが増す。調査ポイント最終倍率 +4%／レベル（生産対数も +0.003／レベル）。',
+      repeat:{ cost:{ curve:'geo', base:20, ratio:1.6 }, effect:{ curve:'linear', per:0.003 } } },
+    { id:'br_s1', name:'芽吹く種', log:1, desc:'掛け合わされた種が、新しい芽吹きを見せる。' },
+    { id:'br_m1', name:'交わる種', log:2, desc:'違う種同士が交わり、森の幅が広がる。' },
+    { id:'br_s2', name:'移ろう花', log:1, desc:'花の色は、代を重ねて移ろっていく。' },
+    { id:'br_hub', name:'混ざり合う庭', desc:'品種の混ざり合う庭。生産指数 +0.01。' },
+    { id:'br_link', name:'細い脇道', desc:'庭の奥へ続く、細い脇道。なぜか、とても安い。' },
+    { id:'au_hub', name:'仕掛けの大樹', mult:2, desc:'仕掛けを宿した大樹。森の営みが、少しずつ手を離れていく。' },
+    { id:'au_s1', name:'歯車の実', log:2, desc:'実の中で、小さな歯車が回っている。' },
+    { id:'au_eq', name:'眠る装備', log:3, desc:'土の下で眠っていた装備が、仕掛けに組み込まれる。' },
+    { id:'au_r1', name:'回り続ける仕掛け', desc:'仕掛けは止まらず、回るたびに森が育つ。効果：全生産の対数 +0.02／レベル。',
+      repeat:{ cost:{ curve:'geo', base:14, ratio:1.5 }, effect:{ curve:'linear', per:0.02 } } },
+    { id:'au_link', name:'冠への枝', desc:'大樹の冠へ伸びる、最後の枝。' }
   ];
-  /* req / cost / position / size per node, transcribed from the
-     draft JSON named above. Size assignment is a provisional
-     first pass (あけ, 2026-12-02): the entry and the great
-     termini are L, the six samples are S, everything else is M. */
+  var PRIMAL_EXTRA_BY_ID = {};
+  PRIMAL_EXTRA.forEach(function(n){ PRIMAL_EXTRA_BY_ID[n.id] = n; });
+
+
+  /* ---- Unified primal tree: the real-design shape (alpha.98) ----
+     alpha.87 unified the mystery tree (MTREE) and the primal
+     mastery skeleton (PTREE) into ONE tree (single map, single
+     ownership map state.primal, single entry = the limit break);
+     alpha.93 gave it a provisional figure layout. alpha.98
+     replaces that provisional shape with the REAL-DESIGN SHAPE
+     (あけ, 2026-12-02 夜): a 3000x3000 world with the limit-break
+     entry — a large node, and the hub of the whole tree and of
+     the primal direction alike — at the centre, and nine
+     directions radiating from it （つる／土壌／巡る蔦＋転輪／
+     精霊＋恵み／鳥＋時間／蜂＋花／果樹園＋発掘／品種改良＋
+     イベント／自動化＋装備）. Each direction is approached by a
+     小・中・小 chain up to its first large node — the direction's
+     hub — and the hub's fan of related medium / small nodes
+     (and, where the design calls for it, a further large)
+     radiates beyond it. Large nodes are one-level unlocks;
+     multi-level growth lives on medium / small nodes (the
+     repeatable standard). The one exception to the approach
+     grammar is the road to the automation hub at the top of the
+     map: it runs from the breeding direction's hub through a
+     SINGLE small node, and that whole road is priced
+     conspicuously cheap — the cheapness itself is the signpost.
+     Prices follow a hop-depth ladder as a placeholder ruler
+     (approach 5 / 8 / 12, hub 20, fan 25 / 35 / 50 / 65; the
+     exception road and the six standard samples sit outside
+     it); numbers and effects are placeholders, weak on purpose,
+     and the balance pass comes later. Exponential production
+     nodes are neutral and may sit in any direction's fan.
+     `dir` is internal bookkeeping only — the aura rule in
+     16-tree.js groups large nodes by it. The internal scaffold
+     behind the directions never appears in the game; every node
+     keeps a game-side name. Ownership is keyed by node id
+     (state.primal / primalLv) and every pre-alpha.98 id keeps
+     its id and its effect wiring, so existing saves keep
+     everything they own; only prerequisites, prices and
+     positions moved. `size` ('L' / 'M' / 'S') stays presentation
+     only: render radius, hit area, label scale — and, from
+     alpha.98, membership of the aura landmark class. */
+  var PRIMAL_ORDER = [
+    'ptree_entry', 'm_seed', 'ptree_mid', 'ptree_deep', 'pr_s1', 'r_lin',
+    'r_geo', 'r_dim', 'r_cap', 'r_soft', 'r_free', 'vn_s1',
+    'vn_m1', 'vn_s2', 'vn_hub', 'vn_f1', 'vn_f2', 'vn_r1',
+    'so_s1', 'so_m1', 'so_s2', 'so_hub', 'm_core1', 'm_off1',
+    'm_core2', 'so_f1', 'w2_s1', 'w2_m1', 'w2_s2', 'w2_hub',
+    'ptree_b1', 'ptree_b2', 'm_cd1', 'm_cd2', 'm_cd3', 'w2_r1',
+    'sp_s1', 'sp_m1', 'sp_s2', 'sp_hub', 'ptree_a1', 'ptree_a2',
+    'sp_f1', 'sp_r1', 'bd_s1', 'bd_m1', 'bd_s2', 'bd_hub',
+    'bd_f1', 'bd_f2', 'bd_s3', 'be_s1', 'be_m1', 'be_s2',
+    'be_hub', 'm_bee', 'be_f1', 'be_f2', 'be_r1', 'dg_s1',
+    'dg_m1', 'dg_s2', 'dg_hub', 'm_replant', 'dg_f1', 'sv_conv',
+    'sv_disc', 'sv_gain', 'br_s1', 'br_m1', 'br_s2', 'br_hub',
+    'm_prod1', 'm_exp1', 'm_exp2', 'm_exp3', 'm_prod2', 'm_mys',
+    'm_event1', 'br_link', 'au_hub', 'au_s1', 'au_eq', 'au_r1',
+    'au_link', 'm_prod3',
+  ];
   var PRIMAL_LAYOUT = {
-    ptree_entry:{ req:[], cost:10, x:600, y:1460, size:'L' },
-    m_seed:{ req:['ptree_entry'], cost:5, x:600, y:1330, size:'M' },
-    ptree_mid:{ req:['m_seed'], cost:10, x:600, y:1620, size:'M' },
-    ptree_deep:{ req:['ptree_mid'], cost:18, x:600, y:1800, size:'L' },
-    m_bee:{ req:['ptree_entry'], cost:5, x:430, y:1290, size:'M' },
-    m_replant:{ req:['ptree_entry'], cost:5, x:770, y:1290, size:'M' },
-    ptree_b1:{ req:['ptree_entry'], cost:5, x:770, y:1630, size:'M' },
-    ptree_b2:{ req:['ptree_b1'], cost:10, x:940, y:1800, size:'M' },
-    ptree_a1:{ req:['ptree_entry'], cost:5, x:390, y:1460, size:'M' },
-    ptree_a2:{ req:['ptree_a1'], cost:10, x:200, y:1460, size:'M' },
-    m_core1:{ req:['ptree_entry'], cost:5, x:430, y:1630, size:'M' },
-    m_core2:{ req:['m_core1'], cost:10, x:250, y:1800, size:'M' },
-    m_off1:{ req:['m_core1'], cost:10, x:430, y:1860, size:'M' },
-    m_event1:{ req:['m_off1'], cost:18, x:430, y:2090, size:'M' },
-    m_cd1:{ req:['m_core1'], cost:10, x:560, y:1900, size:'M' },
-    m_cd2:{ req:['m_cd1'], cost:18, x:590, y:2140, size:'M' },
-    m_cd3:{ req:['m_cd2'], cost:30, x:600, y:2380, size:'L' },
-    m_prod1:{ req:['ptree_entry'], cost:5, x:600, y:1180, size:'M' },
-    m_prod2:{ req:['m_prod1'], cost:10, x:600, y:1010, size:'M' },
-    m_exp1:{ req:['m_prod1'], cost:10, x:730, y:1090, size:'M' },
-    m_exp2:{ req:['m_exp1'], cost:18, x:760, y:920, size:'M' },
-    m_exp3:{ req:['m_exp2'], cost:30, x:790, y:750, size:'L' },
-    m_mys:{ req:['m_prod2'], cost:18, x:470, y:1010, size:'M' },
-    m_prod3:{ req:['m_prod2','m_exp2'], cost:30, x:600, y:340, size:'L' },
-    r_lin:{ req:['ptree_entry'], cost:2, x:370, y:1170, size:'S' },
-    r_geo:{ req:['ptree_entry'], cost:3, x:830, y:1170, size:'S' },
-    r_dim:{ req:['ptree_entry'], cost:4, x:215, y:1300, size:'S' },
-    r_cap:{ req:['ptree_entry'], cost:2, x:985, y:1300, size:'S' },
-    r_soft:{ req:['ptree_entry'], cost:3, x:240, y:1980, size:'S' },
-    r_free:{ req:['ptree_entry'], cost:1, x:960, y:1980, size:'S' }
+    ptree_entry:{ req:[], cost:10, x:1500, y:1500, size:'L', dir:'primal' },
+    m_seed:{ req:['ptree_entry'], cost:5, x:1500, y:1760, size:'M', dir:'primal' },
+    ptree_mid:{ req:['m_seed'], cost:8, x:1500, y:2030, size:'M', dir:'primal' },
+    ptree_deep:{ req:['ptree_mid'], cost:12, x:1500, y:2310, size:'L', dir:'primal' },
+    pr_s1:{ req:['ptree_entry'], cost:5, x:1294, y:1745, size:'S', dir:'primal' },
+    r_lin:{ req:['ptree_entry'], cost:2, x:1664, y:1560, size:'S', dir:'primal' },
+    r_geo:{ req:['ptree_entry'], cost:3, x:1530, y:1672, size:'S', dir:'primal' },
+    r_dim:{ req:['ptree_entry'], cost:4, x:1366, y:1612, size:'S', dir:'primal' },
+    r_cap:{ req:['ptree_entry'], cost:2, x:1336, y:1440, size:'S', dir:'primal' },
+    r_soft:{ req:['ptree_entry'], cost:3, x:1470, y:1328, size:'S', dir:'primal' },
+    r_free:{ req:['ptree_entry'], cost:1, x:1634, y:1388, size:'S', dir:'primal' },
+    vn_s1:{ req:['ptree_entry'], cost:5, x:1240, y:1650, size:'S', dir:'vine' },
+    vn_m1:{ req:['vn_s1'], cost:8, x:1084, y:1740, size:'M', dir:'vine' },
+    vn_s2:{ req:['vn_m1'], cost:12, x:937, y:1825, size:'S', dir:'vine' },
+    vn_hub:{ req:['vn_s2'], cost:20, x:764, y:1925, size:'L', dir:'vine' },
+    vn_f1:{ req:['vn_hub'], cost:25, x:655, y:2081, size:'M', dir:'vine' },
+    vn_f2:{ req:['vn_hub'], cost:25, x:575, y:1942, size:'M', dir:'vine' },
+    vn_r1:{ req:['vn_f1'], cost:10, x:552, y:2228, size:'S', dir:'vine' },
+    so_s1:{ req:['ptree_entry'], cost:5, x:1397, y:1782, size:'S', dir:'soil' },
+    so_m1:{ req:['so_s1'], cost:8, x:1336, y:1951, size:'M', dir:'soil' },
+    so_s2:{ req:['so_m1'], cost:12, x:1278, y:2111, size:'S', dir:'soil' },
+    so_hub:{ req:['so_s2'], cost:20, x:1209, y:2299, size:'L', dir:'soil' },
+    m_core1:{ req:['so_hub'], cost:25, x:1244, y:2496, size:'M', dir:'soil' },
+    m_off1:{ req:['so_hub'], cost:25, x:1056, y:2428, size:'M', dir:'soil' },
+    m_core2:{ req:['m_core1'], cost:35, x:1277, y:2683, size:'M', dir:'soil' },
+    so_f1:{ req:['so_hub'], cost:25, x:1135, y:2501, size:'S', dir:'soil' },
+    w2_s1:{ req:['ptree_entry'], cost:5, x:1603, y:1782, size:'S', dir:'vine2' },
+    w2_m1:{ req:['w2_s1'], cost:8, x:1664, y:1951, size:'M', dir:'vine2' },
+    w2_s2:{ req:['w2_m1'], cost:12, x:1722, y:2111, size:'S', dir:'vine2' },
+    w2_hub:{ req:['w2_s2'], cost:20, x:1791, y:2299, size:'L', dir:'vine2' },
+    ptree_b1:{ req:['w2_hub'], cost:25, x:1944, y:2428, size:'M', dir:'vine2' },
+    ptree_b2:{ req:['ptree_b1'], cost:35, x:2090, y:2550, size:'M', dir:'vine2' },
+    m_cd1:{ req:['w2_hub'], cost:25, x:1756, y:2496, size:'M', dir:'vine2' },
+    m_cd2:{ req:['m_cd1'], cost:35, x:1723, y:2683, size:'M', dir:'vine2' },
+    m_cd3:{ req:['m_cd2'], cost:50, x:1690, y:2870, size:'L', dir:'vine2' },
+    w2_r1:{ req:['w2_hub'], cost:10, x:1865, y:2501, size:'S', dir:'vine2' },
+    sp_s1:{ req:['ptree_entry'], cost:5, x:1205, y:1448, size:'S', dir:'spirit' },
+    sp_m1:{ req:['sp_s1'], cost:8, x:1027, y:1417, size:'M', dir:'spirit' },
+    sp_s2:{ req:['sp_m1'], cost:12, x:860, y:1387, size:'S', dir:'spirit' },
+    sp_hub:{ req:['sp_s2'], cost:20, x:663, y:1352, size:'L', dir:'spirit' },
+    ptree_a1:{ req:['sp_hub'], cost:25, x:475, y:1420, size:'M', dir:'spirit' },
+    ptree_a2:{ req:['ptree_a1'], cost:35, x:296, y:1485, size:'M', dir:'spirit' },
+    sp_f1:{ req:['sp_hub'], cost:25, x:510, y:1223, size:'M', dir:'spirit' },
+    sp_r1:{ req:['sp_f1'], cost:12, x:372, y:1107, size:'S', dir:'spirit' },
+    bd_s1:{ req:['ptree_entry'], cost:5, x:1760, y:1650, size:'S', dir:'bird' },
+    bd_m1:{ req:['bd_s1'], cost:8, x:1916, y:1740, size:'M', dir:'bird' },
+    bd_s2:{ req:['bd_m1'], cost:12, x:2063, y:1825, size:'S', dir:'bird' },
+    bd_hub:{ req:['bd_s2'], cost:20, x:2236, y:1925, size:'L', dir:'bird' },
+    bd_f1:{ req:['bd_hub'], cost:25, x:2436, y:1925, size:'M', dir:'bird' },
+    bd_f2:{ req:['bd_hub'], cost:25, x:2336, y:2098, size:'M', dir:'bird' },
+    bd_s3:{ req:['bd_f1'], cost:35, x:2616, y:1925, size:'S', dir:'bird' },
+    be_s1:{ req:['ptree_entry'], cost:5, x:1795, y:1448, size:'S', dir:'bee' },
+    be_m1:{ req:['be_s1'], cost:8, x:1973, y:1417, size:'M', dir:'bee' },
+    be_s2:{ req:['be_m1'], cost:12, x:2140, y:1387, size:'S', dir:'bee' },
+    be_hub:{ req:['be_s2'], cost:20, x:2337, y:1352, size:'L', dir:'bee' },
+    m_bee:{ req:['be_hub'], cost:25, x:2490, y:1223, size:'M', dir:'bee' },
+    be_f1:{ req:['be_hub'], cost:25, x:2525, y:1420, size:'M', dir:'bee' },
+    be_f2:{ req:['be_hub'], cost:25, x:2478, y:1493, size:'M', dir:'bee' },
+    be_r1:{ req:['be_f1'], cost:12, x:2694, y:1482, size:'S', dir:'bee' },
+    dg_s1:{ req:['ptree_entry'], cost:5, x:1693, y:1270, size:'S', dir:'dig' },
+    dg_m1:{ req:['dg_s1'], cost:8, x:1809, y:1132, size:'M', dir:'dig' },
+    dg_s2:{ req:['dg_m1'], cost:12, x:1918, y:1002, size:'S', dir:'dig' },
+    dg_hub:{ req:['dg_s2'], cost:20, x:2046, y:849, size:'L', dir:'dig' },
+    m_replant:{ req:['dg_hub'], cost:25, x:2081, y:652, size:'M', dir:'dig' },
+    dg_f1:{ req:['dg_hub'], cost:25, x:1981, y:670, size:'M', dir:'dig' },
+    sv_conv:{ req:['dg_hub'], cost:15, x:2243, y:777, size:'S', dir:'dig' },
+    sv_disc:{ req:['dg_hub'], cost:15, x:2197, y:669, size:'S', dir:'dig' },
+    sv_gain:{ req:['sv_conv'], cost:20, x:2412, y:715, size:'S', dir:'dig' },
+    br_s1:{ req:['ptree_entry'], cost:2, x:1307, y:1270, size:'S', dir:'breed' },
+    br_m1:{ req:['br_s1'], cost:3, x:1191, y:1132, size:'M', dir:'breed' },
+    br_s2:{ req:['br_m1'], cost:4, x:1082, y:1002, size:'S', dir:'breed' },
+    br_hub:{ req:['br_s2'], cost:8, x:954, y:849, size:'L', dir:'breed' },
+    m_prod1:{ req:['br_hub'], cost:25, x:766, y:781, size:'M', dir:'breed' },
+    m_exp1:{ req:['br_hub'], cost:25, x:919, y:652, size:'M', dir:'breed' },
+    m_exp2:{ req:['m_exp1'], cost:35, x:886, y:465, size:'M', dir:'breed' },
+    m_exp3:{ req:['m_exp2'], cost:50, x:853, y:278, size:'L', dir:'breed' },
+    m_prod2:{ req:['br_hub'], cost:25, x:819, y:688, size:'M', dir:'breed' },
+    m_mys:{ req:['m_prod2'], cost:35, x:650, y:626, size:'M', dir:'breed' },
+    m_event1:{ req:['br_hub'], cost:25, x:1019, y:670, size:'M', dir:'breed' },
+    br_link:{ req:['br_hub'], cost:3, x:1227, y:749, size:'S', dir:'breed' },
+    au_hub:{ req:['br_link'], cost:10, x:1500, y:650, size:'L', dir:'auto' },
+    au_s1:{ req:['au_hub'], cost:35, x:1310, y:650, size:'S', dir:'auto' },
+    au_eq:{ req:['au_hub'], cost:35, x:1690, y:650, size:'M', dir:'auto' },
+    au_r1:{ req:['au_eq'], cost:14, x:1870, y:650, size:'S', dir:'auto' },
+    au_link:{ req:['au_hub'], cost:50, x:1500, y:460, size:'S', dir:'auto' },
+    m_prod3:{ req:['au_link'], cost:65, x:1500, y:270, size:'L', dir:'auto' },
   };
   var PRIMAL = PRIMAL_ORDER.map(function(id){
-    var src = MTREE_BY_ID[id] || PTREE_BY_ID[id] || PRIMAL_SAMPLE_BY_ID[id];
+    var src = MTREE_BY_ID[id] || PTREE_BY_ID[id] || PRIMAL_SAMPLE_BY_ID[id] || PRIMAL_EXTRA_BY_ID[id];
     var L = PRIMAL_LAYOUT[id];
-    var n = { id: src.id, name: src.name, cost: L.cost, req: L.req.slice(), desc: src.desc, size: L.size };
+    var n = { id: src.id, name: src.name, cost: L.cost, req: L.req.slice(), desc: src.desc, size: L.size, dir: L.dir };
     if(src.log) n.log = src.log;
     if(src.mult) n.mult = src.mult;
     if(src.repeat) n.repeat = src.repeat;
@@ -386,17 +543,27 @@
   });
   var PRIMAL_BY_ID = {};
   PRIMAL.forEach(function(n){ PRIMAL_BY_ID[n.id] = n; });
-  /* The world keeps the dimensions the provisional chain used
-     (1200x2920; the fog mask canvas and the CSS fallback size in
-     07-primal.css are cut to it). */
-  var PRIMAL_WORLD = { w: 1200, h: 2920 };
+  /* The world grew with the real-design shape (alpha.98):
+     3000x3000, the entry at its centre. The fog mask canvas and
+     the CSS fallback size in 07-primal.css are cut to it. */
+  var PRIMAL_WORLD = { w: 3000, h: 3000 };
   var PRIMAL_POS = {};
   PRIMAL.forEach(function(n){ PRIMAL_POS[n.id] = { x: PRIMAL_LAYOUT[n.id].x, y: PRIMAL_LAYOUT[n.id].y }; });
   var PRIMAL_GLYPH = {
     ptree_entry:'破', ptree_a1:'夢', ptree_b1:'脈', ptree_a2:'芽', ptree_b2:'影', ptree_mid:'蕾', ptree_deep:'心',
     m_seed:'原', m_bee:'蜂', m_replant:'植', m_prod1:'核', m_core1:'環', m_cd1:'帰', m_cd2:'改', m_cd3:'極',
     m_exp1:'種', m_prod2:'乱', m_off1:'眠', m_exp2:'実', m_exp3:'芯', m_core2:'大', m_mys:'混', m_event1:'風', m_prod3:'冠',
-    r_lin:'繰', r_geo:'拡', r_dim:'静', r_cap:'結', r_soft:'漂', r_free:'果'
+    r_lin:'繰', r_geo:'拡', r_dim:'静', r_cap:'結', r_soft:'漂', r_free:'果',
+    pr_s1:'欠',
+    vn_s1:'蔓', vn_m1:'指', vn_s2:'蔦', vn_hub:'手', vn_f1:'森', vn_f2:'掴', vn_r1:'巡',
+    so_s1:'土', so_m1:'根', so_s2:'還', so_hub:'母', so_f1:'眠',
+    w2_s1:'芽', w2_m1:'輪', w2_s2:'戻', w2_hub:'円', w2_r1:'続',
+    sp_s1:'精', sp_m1:'恵', sp_s2:'光', sp_hub:'満', sp_f1:'奥', sp_r1:'揺',
+    bd_s1:'羽', bd_m1:'渡', bd_s2:'空', bd_hub:'時', bd_f1:'林', bd_f2:'歌', bd_s3:'夕',
+    be_s1:'香', be_m1:'集', be_s2:'蜜', be_hub:'園', be_f1:'踊', be_f2:'巣', be_r1:'咲',
+    dg_s1:'果', dg_m1:'枝', dg_s2:'匂', dg_hub:'穣', dg_f1:'掘', sv_conv:'手', sv_disc:'知', sv_gain:'目',
+    br_s1:'苗', br_m1:'交', br_s2:'移', br_hub:'庭', br_link:'脇',
+    au_hub:'機', au_s1:'歯', au_eq:'装', au_r1:'回', au_link:'枝'
   };
 
   /* ---- achievements: 323 total, category ladders in unlock order.
