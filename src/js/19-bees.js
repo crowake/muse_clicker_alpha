@@ -374,7 +374,7 @@
        multiplier is read back through log10 in buffLog, so an
        Infinity here would zero production for the buff's whole
        duration; offered itself now saturates upstream. */
-    return dblSat(Math.pow(10, 0.78 * Math.log10(1 + off)) * vine2ChanMult('bee', 'hbuff'));
+    return dblSat(pow10Sat(0.78 * Math.log10(1 + off)) * vine2ChanMult('bee', 'hbuff'));
   }
   /* β時間加速 (BetaCheat, β only — never port to production):
      the cheat's speed multiplier as a property of the game's
@@ -444,7 +444,7 @@
        live blessing INCLUDING the beta.16 blessing channel:
        the square root of its (1 + acc) factor */
     /* alpha.77: saturates like honeyBuffMult (see there). */
-    return dblSat(Math.pow(10, 0.39 * Math.log10(1 + off)) * Math.sqrt(vine2ChanMult('bee', 'hbuff')));
+    return dblSat(pow10Sat(0.39 * Math.log10(1 + off)) * Math.sqrt(vine2ChanMult('bee', 'hbuff')));
   }
   function findHoneyBuff(){
     for(var i = 0; i < activeBuffs.length; i++){ if(activeBuffs[i].honey) return activeBuffs[i]; }

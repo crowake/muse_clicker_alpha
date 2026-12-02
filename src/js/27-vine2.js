@@ -533,7 +533,7 @@
     if(!v2.chan || typeof v2.chan !== 'object') v2.chan = defaultVine2().chan;
     if(!v2.chan[layer] || typeof v2.chan[layer] !== 'object') v2.chan[layer] = {};
     defs.forEach(function(cd){
-      var inc = (cd.kind === 'steps') ? share / SOIL_LOG_PER_STEP : Math.pow(10, share) - 1;
+      var inc = (cd.kind === 'steps') ? share / SOIL_LOG_PER_STEP : pow10Sat(share) - 1;
       v2.chan[layer][cd.id] = (Number(v2.chan[layer][cd.id]) || 0) + inc;
     });
   }
