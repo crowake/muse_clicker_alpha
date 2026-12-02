@@ -241,7 +241,27 @@
          heading and the per-type counts always add up. totalPlants
          itself still counts every living株 for its other callers
          (bird capacity, vine weight) and is untouched. */
-      if(parts.length) chips.push('生産中の株 ' + prodTotal + '：' + parts.join('・'));
+      /* alpha.86: the breakdown ships as one chip per group
+         behind a total chip, instead of a single chip with
+         every group joined by '・'. A .buffchip is nowrap, so
+         the old single line ran past the bar on narrow screens
+         and was cut off. Grouping key: one chip per seed type
+         — the same type merges into one entry (count plus the
+         combined effect), different types are never joined
+         into one chip. 'all' keeps its two entries separate,
+         as before: basic株 feed the multiplier (seedMult)
+         while specialized株 feed the production index Δe
+         (spDeltaEPlants) — different quantities, so they do
+         not merge. The other types keep their basic and
+         specialized counts inside one chip, also as before,
+         because both feed the single combined seedMult factor
+         and the displayed value is that combined factor. The
+         part order (SEED_TYPES order) and every displayed
+         number are unchanged; only the chip assembly moved. */
+      if(parts.length){
+        chips.push('生産中の株 ' + prodTotal);
+        parts.forEach(function(p){ chips.push(p); });
+      }
     }
     bar.innerHTML = '';
     chips.forEach(function(c){
