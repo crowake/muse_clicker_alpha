@@ -185,7 +185,7 @@
       var sb = soilSeedBonus();
       var sMult = seedMult('soil');
       var soilPt = passivePt('soil');
-      setTxtIf(boostEl, '土の力：全生産 ×' + fmt(bnFromLog10(soilBoostLog())) + '（1段ごとに ×' + fmt(bnFromLog10(SOIL_LOG_PER_STEP)) + '）' + (sb > 0 ? '・果実園の収穫で種 +' + sb + '（土の実り）' : '・土が ' + SOIL_STEPS_PER_SEED + ' 段に届くと、果実園の収穫で種が増え始めるわ') + (sMult > 1 ? '・土の種で成長速度 ×' + sMult.toFixed(2) : '') + (soilPt > 0 ? '・土パッシブ ' + fmtPt(soilPt) + 'pt：深さへ追加 +' + soilPassiveExtraSteps().toFixed(2) + ' 段／時間側 ×' + fmtPassiveMult('soil') : '') + ((state.tree && state.tree.so_home) ? '・常駐化済み（自然転輪でも土は残る）' : '・常駐化していない間は、自然転輪で土は森に還るわ'));
+      setTxtIf(boostEl, '土の力：全生産 ×' + fmtMultCoreBN(bnFromLog10(soilBoostLog())) + '（1段ごとに ×' + fmtMultCoreBN(bnFromLog10(SOIL_LOG_PER_STEP)) + '）' + (sb > 0 ? '・果実園の収穫で種 +' + sb + '（土の実り）' : '・土が ' + SOIL_STEPS_PER_SEED + ' 段に届くと、果実園の収穫で種が増え始めるわ') + (sMult > 1 ? '・土の種で成長速度 ×' + sMult.toFixed(2) : '') + (soilPt > 0 ? '・土パッシブ ' + fmtPt(soilPt) + 'pt：深さへ追加 +' + soilPassiveExtraSteps().toFixed(2) + ' 段／時間側 ×' + fmtPassiveMult('soil') : '') + ((state.tree && state.tree.so_home) ? '・常駐化済み（自然転輪でも土は残る）' : '・常駐化していない間は、自然転輪で土は森に還るわ'));
     }
   }
 

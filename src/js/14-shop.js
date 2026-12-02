@@ -640,7 +640,7 @@
       if(el.newEl) el.newEl.style.display = (state.news && state.news['upg:' + def.id]) ? '' : 'none';
       var mm = msMult(def.id);
       var emR = effMax(def);
-      setTxt(el.lv, 'Lv.' + state.lv[def.id] + (emR ? ' / ' + emR : '') + (mm > 1 ? '（生産×' + mm + '）' : ''));
+      setTxt(el.lv, 'Lv.' + state.lv[def.id] + (emR ? ' / ' + emR : '') + (mm > 1 ? '（生産' + fmtMult(mm) + '）' : ''));
       if(upgLocked(def)){
         el.row.classList.add('locked');
         el.row.classList.remove('maxed');

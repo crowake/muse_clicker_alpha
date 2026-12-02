@@ -677,7 +677,7 @@
     if(boostEl){
       var pLog = 2.0 * bnLog10p1(b.pollinated || BN_ZERO);
       var oLog = 1.55 * bnLog10p1(b.offered || BN_ZERO);
-      boostEl.textContent = '蜂の力：全生産 ×' + fmt(bnFromLog10(beeBoostLog())) + '（受粉の蓄え ×' + fmt(bnFromLog10(pLog)) + ' ＋ 捧げ物の常駐 ×' + fmt(bnFromLog10(oLog)) + '・捧げた累計 ' + fmt(bnFloor(b.offered || BN_ZERO)) + ' 個）';
+      boostEl.textContent = '蜂の力：全生産 ×' + fmtMultCoreBN(bnFromLog10(beeBoostLog())) + '（受粉の蓄え ×' + fmtMultCoreBN(bnFromLog10(pLog)) + ' ＋ 捧げ物の常駐 ×' + fmtMultCoreBN(bnFromLog10(oLog)) + '・捧げた累計 ' + fmt(bnFloor(b.offered || BN_ZERO)) + ' 個）';
     }
     var lifeEl = $('beeLifeInfo');
     if(lifeEl){

@@ -446,18 +446,18 @@
         btn.textContent = '上限到達'; btn.disabled = true; btn.classList.add('done'); glyph.classList.remove('cannot');
       }else{
         var nc = repeatCostAt(n, lv);
-        costEl.textContent = '次のレベル：' + label + ' ' + nc + ' 個（所持 ' + fmt(state.mystery || 0) + ' 個）';
-        if((state.mystery || 0) >= nc){ btn.textContent = label + ' ' + nc + (lv > 0 ? ' でレベルを上げる' : ' で解放する'); btn.disabled = false; glyph.classList.remove('cannot'); }
-        else { btn.textContent = '購入できない（' + label + ' ' + nc + '・あと ' + (nc - (state.mystery || 0)) + ' 個足りない）'; btn.disabled = true; glyph.classList.add('cannot'); }
+        costEl.textContent = '次のレベル：' + label + ' ' + fmt(nc) + ' 個（所持 ' + fmt(state.mystery || 0) + ' 個）';
+        if((state.mystery || 0) >= nc){ btn.textContent = label + ' ' + fmt(nc) + (lv > 0 ? ' でレベルを上げる' : ' で解放する'); btn.disabled = false; glyph.classList.remove('cannot'); }
+        else { btn.textContent = '購入できない（' + label + ' ' + fmt(nc) + '・あと ' + fmt(nc - (state.mystery || 0)) + ' 個足りない）'; btn.disabled = true; glyph.classList.add('cannot'); }
       }
       return;
     }
     nameEl.textContent = named(n.name);
-    costEl.textContent = '価格：' + label + ' ' + n.cost + ' 個（所持 ' + fmt(state.mystery || 0) + ' 個）';
+    costEl.textContent = '価格：' + label + ' ' + fmt(n.cost) + ' 個（所持 ' + fmt(state.mystery || 0) + ' 個）';
     var st = ptreeDispState(n);
     if(st === 'owned'){ btn.textContent = '解放済み'; btn.disabled = true; btn.classList.add('done'); glyph.classList.remove('cannot'); }
-    else if(st === 'ready'){ btn.textContent = label + ' ' + n.cost + ' で解放する'; btn.disabled = false; glyph.classList.remove('cannot'); }
-    else { btn.textContent = '購入できない（' + label + ' ' + n.cost + '・あと ' + (n.cost - (state.mystery || 0)) + ' 個足りない）'; btn.disabled = true; glyph.classList.add('cannot'); }
+    else if(st === 'ready'){ btn.textContent = label + ' ' + fmt(n.cost) + ' で解放する'; btn.disabled = false; glyph.classList.remove('cannot'); }
+    else { btn.textContent = '購入できない（' + label + ' ' + fmt(n.cost) + '・あと ' + fmt(n.cost - (state.mystery || 0)) + ' 個足りない）'; btn.disabled = true; glyph.classList.add('cannot'); }
   }
   $('ptreeBuyBtn').addEventListener('click', function(){
     var n = selectedPtree ? PRIMAL_BY_ID[selectedPtree] : null;
@@ -833,7 +833,7 @@
     setHtmlIf(tdg, treeGlyphHTML(n.id));
     tdg.className = 'td-glyph br-' + treeBranchOf(n.id);
     setTxt($('tdName'), n.name);
-    setTxt($('tdCost'), '価格：森の核 ' + n.cost + ' 個（所持 ' + fmt(state.cores) + ' 個）');
+    setTxt($('tdCost'), '価格：森の核 ' + fmt(n.cost) + ' 個（所持 ' + fmt(state.cores) + ' 個）');
     setTxt($('tdDesc'), n.desc);
     var reqEl = $('tdReq');
     if(!n.req.length){
@@ -855,17 +855,17 @@
     btn.classList.remove('done');
     var st = treeNodeState(n);
     if(st === 'owned'){ btn.textContent = '解放済み'; btn.disabled = true; btn.classList.add('done'); tdg.classList.remove('cannot'); }
-    else if(st === 'ready'){ btn.textContent = '核 ' + n.cost + ' で解放する'; btn.disabled = false; tdg.classList.remove('cannot'); }
-    else if(st === 'short'){ btn.textContent = '購入できない（核 ' + n.cost + ' ・あと ' + (n.cost - state.cores) + ' 個足りない）'; btn.disabled = true; tdg.classList.add('cannot'); }
+    else if(st === 'ready'){ btn.textContent = '核 ' + fmt(n.cost) + ' で解放する'; btn.disabled = false; tdg.classList.remove('cannot'); }
+    else if(st === 'short'){ btn.textContent = '購入できない（核 ' + fmt(n.cost) + ' ・あと ' + fmt(n.cost - state.cores) + ' 個足りない）'; btn.disabled = true; tdg.classList.add('cannot'); }
     else{
       var plan = treeChainPlan(TREE, state.tree, n.id, function(x){ return nodeRevealed(x); });
       if(plan.chain.length > 1 && !plan.blocked){
         if(state.cores >= plan.total){
-          btn.textContent = '前提込みでここまで解放（' + plan.chain.length + ' ノード・合計 ' + plan.total + ' 核）';
+          btn.textContent = '前提込みでここまで解放（' + plan.chain.length + ' ノード・合計 ' + fmt(plan.total) + ' 核）';
           btn.disabled = false;
           tdg.classList.remove('cannot');
         } else {
-          btn.textContent = '購入できない（前提込み ' + plan.chain.length + ' ノード・合計 ' + plan.total + ' 核・あと ' + (plan.total - state.cores) + ' 個足りない）';
+          btn.textContent = '購入できない（前提込み ' + plan.chain.length + ' ノード・合計 ' + fmt(plan.total) + ' 核・あと ' + fmt(plan.total - state.cores) + ' 個足りない）';
           btn.disabled = true;
           tdg.classList.add('cannot');
         }

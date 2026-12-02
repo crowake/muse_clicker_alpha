@@ -316,7 +316,7 @@
      coreBreakdown above and is unchanged — this is display only. */
   function coreForecastHTML(bd){
     var reach = bd.L === -Infinity ? 'e0' : 'e' + expStr(Math.floor(bd.L));
-    var multTxt = String(Math.round(bd.mult * 100) / 100);
+    var multTxt = fmtMultCore(bd.mult);
     var h = '<span class="core-breakdown">';
     h += '<span class="cb-total">獲得予定の核の花：<b>+' + fmt(bd.total) + '</b></span>';
     h += '<span class="cb-label">内訳</span>';

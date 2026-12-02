@@ -3,6 +3,8 @@
   function renderSettings(){
     $('notationJa').classList.toggle('active', state.settings.notation === 'ja');
     $('notationSci').classList.toggle('active', state.settings.notation === 'sci');
+    $('notationTrion').classList.toggle('active', state.settings.notation === 'trion');
+    $('notationAbc').classList.toggle('active', state.settings.notation === 'abc');
     $('soundOn').classList.toggle('active', !!state.settings.sound);
     $('soundOff').classList.toggle('active', !state.settings.sound);
     $('fxOn').classList.toggle('active', !!state.settings.fx);
@@ -33,6 +35,8 @@
   }
   $('notationJa').addEventListener('click', function(){ setSetting('notation', 'ja'); renderSettings(); refresh(); saveGame(true); });
   $('notationSci').addEventListener('click', function(){ setSetting('notation', 'sci'); renderSettings(); refresh(); saveGame(true); });
+  $('notationTrion').addEventListener('click', function(){ setSetting('notation', 'trion'); renderSettings(); refresh(); saveGame(true); });
+  $('notationAbc').addEventListener('click', function(){ setSetting('notation', 'abc'); renderSettings(); refresh(); saveGame(true); });
   $('soundOn').addEventListener('click', function(){ setSetting('sound', true); renderSettings(); pluck(); saveGame(true); });
   $('soundOff').addEventListener('click', function(){ setSetting('sound', false); renderSettings(); saveGame(true); });
   $('fxOn').addEventListener('click', function(){ setSetting('fx', true); renderSettings(); saveGame(true); });

@@ -84,7 +84,7 @@
       rows.push(['土壌の深さ', r.soilBefore + ' 段 → ' + r.soilAfter + ' 段（+' + r.soilGained + ' 段）']);
       if(r.soilCap > 0 && r.soilAfter >= r.soilCap) rows.push(['土壌の進み', '上限の ' + r.soilCap + ' 段まで育ったわ']);
       else rows.push(['次の土壌まで', 'あと ' + fmtTime(Math.max(0, Math.ceil(SOIL_SEC_PER_STEP - (r.soilFrac || 0)))) + '（この段の進み ' + Math.min(99, Math.floor((r.soilFrac || 0) / SOIL_SEC_PER_STEP * 100)) + '%）']);
-      if(r.soilAfter > 0) rows.push(['土の力', '全生産 ×' + fmt(bnFromLog10(soilBoostLog())) + '（土壌の底上げ）']);
+      if(r.soilAfter > 0) rows.push(['土の力', '全生産 ×' + fmtMultCoreBN(bnFromLog10(soilBoostLog())) + '（土壌の底上げ）']);
     }
     if(r.vineSteps > 0) rows.push(['蔦の伸び', '+' + (r.vineSteps * 0.03).toFixed(1) + ' m（' + r.vineSteps + ' 節）']);
     if(r.flowers > 0) rows.push(['咲いた花', '+' + fmt(r.flowers) + ' 輪']);

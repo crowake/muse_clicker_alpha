@@ -1,9 +1,12 @@
 "use strict";
   /* ================= stats ================= */
+  /* alpha.101: the value form is fmtMultCore (02-numbers.js) —
+     the card-4 rule (comma-grouped at or below 10^9, 10^N
+     above), independent of the notation setting. The old form
+     switched to fmt() at 10000, so a multiplier's reading
+     changed with the quantity notation; that leak is closed. */
   function fmtMult(m){
-    var r = Math.round(m * 100) / 100;
-    if(Math.abs(r) >= 10000) return '×' + fmt(r);
-    return '×' + (r % 1 === 0 ? String(r) : r.toFixed(2).replace(/0$/, ''));
+    return '×' + fmtMultCore(m);
   }
   function onceOwnedNow(){
     var n = 0;
@@ -101,7 +104,7 @@
         ['ミツバチ（巣・蜂の数）', (state.bee.hives || 1) + ' 巣／' + fmt(Math.floor(state.bee.bees || 0)) + ' 匹（受け入れ容量 ' + fmt(beeEffCap()) + ' 匹）'],
         ['仕事の配分（割合）', '採蜜 ' + (bp2.gather || 0) + '%（' + fmt(ba.gather || 0) + ' 匹）・受粉 ' + (bp2.pollinate || 0) + '%（' + fmt(ba.pollinate || 0) + ' 匹）・オートクリック ' + (bp2.auto || 0) + '%（' + fmt(ba.auto || 0) + ' 匹）'],
         ['受粉した花', fmt(bnFloor(state.bee.pollinated || BN_ZERO)) + ' 輪（未受粉 ' + fmt(bnFloor(state.bee.unpollinated || BN_ZERO)) + ' 輪）'],
-        ['蜂蜜／捧げた累計', fmt(bnFloor(state.bee.honey || BN_ZERO)) + ' 個／' + fmt(bnFloor(state.bee.offered || BN_ZERO)) + ' 個（常駐ブースト 全生産 ×' + fmt(bnFromLog10(oLog2)) + '）'],
+        ['蜂蜜／捧げた累計', fmt(bnFloor(state.bee.honey || BN_ZERO)) + ' 個／' + fmt(bnFloor(state.bee.offered || BN_ZERO)) + ' 個（常駐ブースト 全生産 ×' + fmtMultCoreBN(bnFromLog10(oLog2)) + '）'],
         ['分蜂・分野', fmt(state.bee.swarms || 0) + ' 回／分野 ' + beeFieldCount() + ' / ' + BEE_FIELDS.length]
       );
     }
@@ -109,7 +112,7 @@
     if(state.soil && (soilUnlocked() || soilLevel() > 0)){
       var sExtra = soilPassiveExtraSteps();
       rows.push(
-        ['土壌の深さ', soilLevel() + ' / ' + soilCap() + ' 段（時間の経過でのみ育つ・全生産 ×' + fmt(bnFromLog10(soilBoostLog())) + '／収穫の種ボーナス +' + soilSeedBonus() + '）' + (sExtra > 0 ? '・通常 ' + soilLevel() + ' 段 ＋ 土パッシブ ' + sExtra.toFixed(2) + ' 段 ＝ 実効 ' + soilEffectiveLevel().toFixed(2) + ' 段' : '') + ((state.tree && state.tree.so_home) ? '・常駐化済み' : '')]
+        ['土壌の深さ', soilLevel() + ' / ' + soilCap() + ' 段（時間の経過でのみ育つ・全生産 ×' + fmtMultCoreBN(bnFromLog10(soilBoostLog())) + '／収穫の種ボーナス +' + soilSeedBonus() + '）' + (sExtra > 0 ? '・通常 ' + soilLevel() + ' 段 ＋ 土パッシブ ' + sExtra.toFixed(2) + ' 段 ＝ 実効 ' + soilEffectiveLevel().toFixed(2) + ' 段' : '') + ((state.tree && state.tree.so_home) ? '・常駐化済み' : '')]
       );
     }
     /* Bird records join once the flock has ever gathered or any
@@ -118,8 +121,8 @@
       var bgLog = bnCmp(state.bird.song || BN_ZERO, BN_ZERO) > 0 ? BIRD_SONG_LOG * bnLog10p1(state.bird.song || BN_ZERO) * (state.tree.bd_song ? 1.5 : 1) : 0;
       rows.push(
         ['鳥たち（群れ・遠方の株）', fmt(Math.floor(state.bird.birds || 0)) + ' 羽（受け入れ ' + fmt(birdCap()) + ' 羽）／遠方の株 ' + activeGroves(Date.now()) + ' / ' + groveCap()],
-        ['さえずりの蓄積', fmt(bnFloor(state.bird.song || BN_ZERO)) + '（全生産 ×' + fmt(bnFromLog10(bgLog)) + '）'],
-        ['生涯で運んだ種', fmt(bnFloor(state.bird.carried || BN_ZERO)) + ' 個（常駐ブースト 全生産 ×' + fmt(bnFromLog10(bnCmp(state.bird.carried || BN_ZERO, BN_ZERO) > 0 ? BIRD_CARRIED_LOG * bnLog10p1(state.bird.carried || BN_ZERO) : 0)) + '）']
+        ['さえずりの蓄積', fmt(bnFloor(state.bird.song || BN_ZERO)) + '（全生産 ×' + fmtMultCoreBN(bnFromLog10(bgLog)) + '）'],
+        ['生涯で運んだ種', fmt(bnFloor(state.bird.carried || BN_ZERO)) + ' 個（常駐ブースト 全生産 ×' + fmtMultCoreBN(bnFromLog10(bnCmp(state.bird.carried || BN_ZERO, BN_ZERO) > 0 ? BIRD_CARRIED_LOG * bnLog10p1(state.bird.carried || BN_ZERO) : 0)) + '）']
       );
     }
     /* Vine records join once the web has ever spread or any vine
@@ -136,8 +139,8 @@
       var v2StrTxt = bnCmp(v2StrBN, bnFromNumber(1e15)) <= 0 ? String(bnFloorNumCapped(v2StrBN, 1e15)) : fmt(v2StrBN);
       var v2GrTxt = bnCmp(v2GrBN, bnFromNumber(1e15)) <= 0 ? String(bnFloorNumCapped(bnMulNum(v2GrBN, 10), 1e15) / 10) : fmt(v2GrBN);
       rows.push(
-        ['蔦の巡り（この周回）', fmt(bnFloor(state.vine.web || BN_ZERO)) + '（全生産 ×' + fmt(bnFromLog10(vwLog)) + '）'],
-        ['生涯で巡らせた蔦', fmt(bnFloor(state.vine.woven || BN_ZERO)) + '（常駐ブースト 全生産 ×' + fmt(bnFromLog10(bnCmp(state.vine.woven || BN_ZERO, BN_ZERO) > 0 ? VINE_WOVEN_LOG * bnLog10p1(state.vine.woven || BN_ZERO) : 0)) + '）'],
+        ['蔦の巡り（この周回）', fmt(bnFloor(state.vine.web || BN_ZERO)) + '（全生産 ×' + fmtMultCoreBN(bnFromLog10(vwLog)) + '）'],
+        ['生涯で巡らせた蔦', fmt(bnFloor(state.vine.woven || BN_ZERO)) + '（常駐ブースト 全生産 ×' + fmtMultCoreBN(bnFromLog10(bnCmp(state.vine.woven || BN_ZERO, BN_ZERO) > 0 ? VINE_WOVEN_LOG * bnLog10p1(state.vine.woven || BN_ZERO) : 0)) + '）'],
         ['蔦の総延長（新システム）', v2TotTxt + ' m（本数 ' + v2StrTxt + ' 本／成長 ' + v2GrTxt + ' m・兆しの力 ' + (vine2().eventPower || 0) + '）']
       );
     }

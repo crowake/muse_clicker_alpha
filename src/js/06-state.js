@@ -1345,7 +1345,7 @@
   var SETTINGS_SCHEMA = [
     { key:'sound',          def:true,     type:'boolean' },
     { key:'fx',             def:true,     type:'boolean' },
-    { key:'notation',       def:'ja',     type:'string', values:['ja','sci'] },
+    { key:'notation',       def:'ja',     type:'string', values:['ja','sci','trion','abc'] },
     { key:'bulkMode',       def:1,        type:'choice', values:[1,10,100], extra:'max', fix:'choice' },
     { key:'offlineEnabled', def:true,     type:'boolean' },
     { key:'chainConfirm',   def:true,     type:'boolean' },
