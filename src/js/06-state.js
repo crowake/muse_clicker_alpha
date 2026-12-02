@@ -1371,6 +1371,10 @@
     { key:'toastLines',     def:0,        type:'number', values:[0,1,2,3,4], fix:'choice' },
     { key:'toastPos',       def:'bottom', type:'string', values:['bottom','top','center'], fix:'enum' },
     { key:'toastMs',        def:3400,     type:'number', values:[1500,3400,6000,10000], fix:'choice' },
+    /* alpha.94: top-screen flower density (normal / low / none),
+       the trypophobia mitigation — a display-only setting read by
+       the render framework (12a); it never touches production. */
+    { key:'flowerDensity',  def:'normal', type:'string', values:['normal','low','none'], fix:'enum' },
     { key:'playerName',     def:'あなた', type:'string', fix:'text', inDefaults:false }
   ];
   function defaultSettings(){

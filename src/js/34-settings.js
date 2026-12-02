@@ -7,6 +7,9 @@
     $('soundOff').classList.toggle('active', !state.settings.sound);
     $('fxOn').classList.toggle('active', !!state.settings.fx);
     $('fxOff').classList.toggle('active', !state.settings.fx);
+    $('flowerDensityNormal').classList.toggle('active', state.settings.flowerDensity !== 'low' && state.settings.flowerDensity !== 'none');
+    $('flowerDensityLow').classList.toggle('active', state.settings.flowerDensity === 'low');
+    $('flowerDensityNone').classList.toggle('active', state.settings.flowerDensity === 'none');
     $('offlineOn').classList.toggle('active', state.settings.offlineEnabled !== false);
     $('offlineOff').classList.toggle('active', state.settings.offlineEnabled === false);
     $('chainConfirmOn').classList.toggle('active', state.settings.chainConfirm !== false);
@@ -34,6 +37,13 @@
   $('soundOff').addEventListener('click', function(){ setSetting('sound', false); renderSettings(); saveGame(true); });
   $('fxOn').addEventListener('click', function(){ setSetting('fx', true); renderSettings(); saveGame(true); });
   $('fxOff').addEventListener('click', function(){ setSetting('fx', false); renderSettings(); saveGame(true); });
+  /* alpha.94: flower density — applies at once like every other
+     control; switching to 'none' also clears the standing crop
+     (applyFlowerDensity in 12a), the other two let the fade
+     cadence settle the field to the new level on its own. */
+  $('flowerDensityNormal').addEventListener('click', function(){ setSetting('flowerDensity', 'normal'); renderSettings(); if(typeof applyFlowerDensity === 'function') applyFlowerDensity(); saveGame(true); });
+  $('flowerDensityLow').addEventListener('click', function(){ setSetting('flowerDensity', 'low'); renderSettings(); if(typeof applyFlowerDensity === 'function') applyFlowerDensity(); saveGame(true); });
+  $('flowerDensityNone').addEventListener('click', function(){ setSetting('flowerDensity', 'none'); renderSettings(); if(typeof applyFlowerDensity === 'function') applyFlowerDensity(); saveGame(true); });
   $('offlineOn').addEventListener('click', function(){ setSetting('offlineEnabled', true); renderSettings(); saveGame(true); });
   $('offlineOff').addEventListener('click', function(){ setSetting('offlineEnabled', false); renderSettings(); saveGame(true); });
   $('chainConfirmOn').addEventListener('click', function(){ setSetting('chainConfirm', true); renderSettings(); saveGame(true); });
