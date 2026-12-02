@@ -161,7 +161,13 @@
       rewards:['報酬：果樹園で「前回の構成で植える」が解放（転輪時の植え付け構成を記憶し、在庫の範囲で一括で植え直せる）。さらに、転輪しても育成中の株がそのまま残る'],
       bonus:{type:'all', pct:0}, unit:'m（巡る蔦の総延長）' },
     /* 天井ツリー廃止（beta.3）に伴い ceiltree は数えない */
-    { id:'tree', label:'ツリー', medal:'🌲', metric:function(s){ var n = 0; [s.tree, s.mtree, s.evtree].forEach(function(t){ if(t) for(var k in t){ if(t[k]) n++; } }); return n; },
+    /* alpha.87: ownership unified into s.primal, but this metric
+       keeps counting exactly what it counted before — the root
+       tree, the legacy evtree map, and the MTREE-origin nodes of
+       the unified tree. The ptree-origin nodes were never counted
+       here, so counting them now would silently move every
+       player's progress; revisiting that is a design-phase call. */
+    { id:'tree', label:'ツリー', medal:'🌲', metric:function(s){ var n = 0; [s.tree, s.evtree].forEach(function(t){ if(t) for(var k in t){ if(t[k]) n++; } }); if(s.primal) for(var pk in s.primal){ if(s.primal[pk] && MTREE_BY_ID[pk]) n++; } return n; },
       steps:[1,5,10,20,35,50,65,80,90,98],
       names:['最初の枝','五つの枝','十の枝ぶり','二十の枝','大樹の姿','半ばの樹冠','大樹の森羅','八十の枝','樹冠の極み','全ての枝'],
       bonus:{type:'all', pct:2}, unit:'ノード解放' },

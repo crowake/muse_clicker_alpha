@@ -39,7 +39,10 @@
       soilLevel: soilLevel(),
       soilEffective: Math.round(soilEffectiveLevel() * 100) / 100,
       onceCount: costCountTrue(state.once),
-      treeCount: costCountTrue(state.tree) + costCountTrue(state.ceiltree) + costCountTrue(state.mtree),
+      /* alpha.87: same preservation as the tree achievement
+         metric — the unified state.primal contributes only its
+         MTREE-origin nodes, exactly what state.mtree used to add */
+      treeCount: costCountTrue(state.tree) + costCountTrue(state.ceiltree) + (function(){ var n = 0; if(state.primal) for(var pk in state.primal){ if(state.primal[pk] && MTREE_BY_ID[pk]) n++; } return n; })(),
       achCount: costCountTrue(state.ach),
       plants: state.fruit && state.fruit.plants ? state.fruit.plants.length : 0,
       tickMs: 250,

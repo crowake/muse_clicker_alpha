@@ -1155,6 +1155,52 @@
     if(d.stats.primalDiscovered) return;
     if(d.stats.primalBought && (d.stats.caps || 0) >= 1) d.stats.primalDiscovered = true;
   }
+  /* One-way unification of the primal ownership maps (alpha.87):
+     the second layer used to keep TWO ownership maps — state.mtree
+     (the list-form mystery tree) and state.ptree (the map-form
+     primal skeleton) — for what is now a single tree. Every truthy
+     key of both legacy maps (and of an already-unified primal map,
+     so re-importing a new save is idempotent) is merged into
+     state.primal; the legacy keys are then dropped and never
+     written back. Ownership is copied verbatim, unknown ids
+     included (they were never validated before and stay inert), so
+     no purchased node — and therefore no effect — can be lost.
+     `raw` is the un-normalised loaded data, because the legacy
+     keys no longer exist on defaultState and never reach `d`. */
+  function migratePrimalUnification(d, raw){
+    if(!d) return;
+    var merged = {};
+    [d.primal, raw && raw.primal, raw && raw.mtree, raw && raw.ptree].forEach(function(src){
+      if(!src) return;
+      for(var k in src){ if(src[k]) merged[k] = true; }
+    });
+    /* a repeatable node standing at level >= 1 IS owned, even if
+       a hand-edited or partial save lost the ownership flag */
+    if(d.primalLv) for(var lk in d.primalLv){ if(d.primalLv[lk] > 0) merged[lk] = true; }
+    d.primal = merged;
+    delete d.mtree;
+    delete d.ptree;
+  }
+  /* Levels of the unified tree's repeatable nodes (alpha.87):
+     state.primalLv[id] holds the level; a missing key means 0,
+     which is what every pre-standard save reads as. Only known
+     repeatable ids survive, values are floored to integers >= 1
+     and clamped to the node's hard cap when it declares one —
+     anything else is dropped rather than carried. */
+  function sanitizePrimalLv(src){
+    var out = {};
+    if(!src || typeof src !== 'object') return out;
+    for(var k in src){
+      var n = PRIMAL_BY_ID[k];
+      if(!n || !n.repeat) continue;
+      var lv = Math.floor(Number(src[k]) || 0);
+      if(!(lv > 0)) continue;
+      if(n.repeat.maxLevel) lv = Math.min(lv, n.repeat.maxLevel);
+      out[k] = lv;
+    }
+    return out;
+  }
+  function primalLevel(id){ return (state.primalLv && state.primalLv[id]) || 0; }
   /* Sanitize for the cap-grant flag: run.capGranted can only stand
      legitimately on a save that bought 原初の恵み — it is set in the
      same breath as the grant and holds the forced-ascension modal's
@@ -1316,8 +1362,8 @@
       tree: {},
       evtree: {},
       ceiltree: {},
-      mtree: {},
-      ptree: {},
+      primal: {},
+      primalLv: {},
       mystery: 0,
       limitBroken: false,
       migCeilRefundV1: false,

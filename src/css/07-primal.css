@@ -4,7 +4,11 @@
      its own. The fog is pure CSS: layered soft veils over the map.
      Nodes render above it (z-index 2), so the single visible node
      floats in the mist while everything else stays drowned. */
-  .ptree-world{width:1200px;height:1200px;}
+  /* alpha.87: the unified tree is a provisional straight line in
+     a 1200x2920 world (height follows PRIMAL_WORLD in
+     04-defs-trees.js; renderPtree also sizes the element from
+     PRIMAL_WORLD, so this is the pre-script fallback) */
+  .ptree-world{width:1200px;height:2920px;}
   /* beta.74 (render framework, type B): the fog is now an animated
      tile layer (built by rfBuildFog in 12a-render-framework.js)
      over a flat theme veil. What the old 4-gradient stack did with

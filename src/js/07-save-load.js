@@ -429,7 +429,7 @@
     var d = defaultState();
     for(var k in d){ if(data[k] !== undefined) d[k] = data[k]; }
     /* deep-merge nested objects so older saves don't lose new fields */
-    ['lv','once','ms','tree','evtree','ceiltree','mtree','ptree','ach','news','newsSeen','run','stats','settings'].forEach(function(key){
+    ['lv','once','ms','tree','evtree','ceiltree','primal','ach','news','newsSeen','run','stats','settings'].forEach(function(key){
       var merged = defaultState()[key];
       var src = data[key] || {};
       for(var kk in src) merged[kk] = src[kk];
@@ -461,6 +461,7 @@
       reconcileBeeBackup(d);
       reconcileFruitBackup(d);
     }
+    d.primalLv = sanitizePrimalLv(data.primalLv);
     d.soil = sanitizeSoil(data.soil);
     d.bird = sanitizeBird(data.bird);
     d.bphase = sanitizeBPhase(data.bphase);
@@ -471,6 +472,7 @@
     migratePlotFloor(d);
     migrateCeilAbolition(d);
     migratePrimalDiscovery(d);
+    migratePrimalUnification(d, data);
     sanitizeCapGranted(d);
     d.offlineReport = sanitizeOfflineReport(data.offlineReport);
     /* beta.69: a pending forced-ascension presentation survives

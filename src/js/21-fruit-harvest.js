@@ -414,7 +414,7 @@
   }
   function replantAnyOn(){ return replantCfgHasOn(state.replantCfg); }
   function replantActive(){
-    return !!(state.mtree && state.mtree.m_replant && replantAnyOn());
+    return !!(state.primal && state.primal.m_replant && replantAnyOn());
   }
   function makePlant(typeId, startAt){
     /* the bees' time-reduction discount is fixed at this

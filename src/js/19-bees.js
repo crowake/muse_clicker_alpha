@@ -41,7 +41,7 @@
     { id:'field_rear2',    name:'大共鳴の羽音', job:'auto',      mult:2, desc:'オートクリックの速さ ×2' }
   ];
   function beeUnlocked(){
-    return !!((state.mtree && state.mtree.m_bee) || (state.once && state.once.bees));
+    return !!((state.primal && state.primal.m_bee) || (state.once && state.once.bees));
   }
   function beeFieldCount(){
     var n = 0;

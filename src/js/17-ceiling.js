@@ -208,7 +208,7 @@
      over-cap ascension grant in pendingMystery. */
   function mysteryBonusFlat(){
     var g = 0;
-    if(state.mtree && state.mtree.m_mys) g += 1;
+    if(state.primal && state.primal.m_mys) g += 1;
     return g;
   }
   function mysteryGainOnCap(){
@@ -269,7 +269,7 @@
       state.run.capGranted = true;
       saveGame(true);
     }
-    if(state.mtree && state.mtree.m_seed){
+    if(state.primal && state.primal.m_seed){
       checkAchievements();
       /* limit break — the second ascension */
       state.limitBroken = true;

@@ -37,7 +37,8 @@
     }
     return [
       lv.power, lv.spirit, lv.bloom, lv.crystal, lv.roots, lv.dewpot || 0, lv.starspirit || 0, lv.mycelium || 0, lv.sunres || 0,
-      own(state.once), own(state.ms), own(state.tree), own(state.ceiltree), own(state.mtree), own(state.ach),
+      own(state.once), own(state.ms), own(state.tree), own(state.ceiltree), own(state.primal), own(state.ach),
+      state.primalLv ? Object.keys(state.primalLv).sort().map(function(k){ return k + ':' + state.primalLv[k]; }).join(',') : '',
       state.limitBroken ? 1 : 0, critActive() ? 1 : 0, critCharge,
       state.bee ? bnLog10(state.bee.pollinated || BN_ZERO) + '/' + bnLog10(state.bee.offered || BN_ZERO) : '',
       state.bird ? bnLog10(state.bird.song || BN_ZERO) + '/' + bnLog10(state.bird.carried || BN_ZERO) : '',
@@ -250,9 +251,9 @@
      first ascension performed while the run is over the ceiling. */
   function coreGainMult(capAsc){
     var m = 1;
-    if(state.mtree){
-      if(state.mtree.m_core1) m *= 1.5;
-      if(state.mtree.m_core2) m *= 2;
+    if(state.primal){
+      if(state.primal.m_core1) m *= 1.5;
+      if(state.primal.m_core2) m *= 2;
     }
     return m;
   }
@@ -343,10 +344,10 @@
      ascension at the old ceiling is involuntary and still fires,
      and it also restarts the clock. */
   function ascCooldownMs(){
-    if(state.mtree){
-      if(state.mtree.m_cd3) return 2 * 60 * 1000;
-      if(state.mtree.m_cd2) return 4 * 60 * 1000;
-      if(state.mtree.m_cd1) return 7 * 60 * 1000;
+    if(state.primal){
+      if(state.primal.m_cd3) return 2 * 60 * 1000;
+      if(state.primal.m_cd2) return 4 * 60 * 1000;
+      if(state.primal.m_cd1) return 7 * 60 * 1000;
     }
     return 10 * 60 * 1000;
   }
@@ -356,7 +357,7 @@
   function offlineRate(){ return state.tree.timewalk ? 1.0 : (state.tree.sleep ? 0.75 : 0.5); }
   function offlineCapSec(){
     var hours = (state.tree.timewalk2 ? 72 : state.tree.timewalk ? 24 : 8) * 3600;
-    if(state.mtree && state.mtree.m_off1) hours *= 2;
+    if(state.primal && state.primal.m_off1) hours *= 2;
     /* dig equipment (STAGE 3): the offcap property of equipped
        items adds its seconds on top (despite the local's name,
        the value here is already in seconds) */

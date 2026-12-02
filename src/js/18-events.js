@@ -10,7 +10,7 @@
     if(evOwned('ev_pow2')) m += 1.0;
     if(evOwned('ev_pow3')) m += 1.5;
     if(evOwned('ev_luck')) m += 1.0;
-    if(state.mtree && state.mtree.m_event1) m += 0.5;
+    if(state.primal && state.primal.m_event1) m += 0.5;
     return m;
   }
   function evTimeMult(){
@@ -27,7 +27,7 @@
     if(evOwned('ev_freq2')) m *= 0.7;
     if(evOwned('ev_freq3')) m *= 0.6;
     if(evOwned('ev_luck')) m *= 0.8;
-    if(state.mtree && state.mtree.m_event1) m *= 2 / 3;
+    if(state.primal && state.primal.m_event1) m *= 2 / 3;
     return m;
   }
   function feverMult(){
