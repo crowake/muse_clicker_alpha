@@ -1378,6 +1378,17 @@
     { key:'ntDigOp',        def:true,     type:'boolean' },
     { key:'ntSkill',        def:true,     type:'boolean' },
     { key:'digView',        def:'grid',   type:'string', values:['grid','list'], fix:'enum' },
+    /* alpha.105: the purchase panel's remembered subtab
+       ('upg' = 通常強化 / 'once' = 一度きりの恵み) — a view
+       memory in the digView mould, so reopening the panel lands
+       on the subtab the player left selected instead of always
+       starting at the top of one long scroll. It lives in the
+       settings, so it survives ascensions (settings are never
+       part of the run reset) — a fresh run opens on the 恵み
+       subtab if that is where the player left it, which is
+       where a new run's buying happens anyway. An old save
+       without the key sanitizes to 'upg' via the enum fix. */
+    { key:'shopTab',        def:'upg',    type:'string', values:['upg','once'], fix:'enum' },
     { key:'breedPay',       def:'base',   type:'string', values:['base','sp','mix'], fix:'enum' },
     { key:'toastLines',     def:0,        type:'number', values:[0,1,2,3,4], fix:'choice' },
     { key:'toastPos',       def:'bottom', type:'string', values:['bottom','top','center'], fix:'enum' },

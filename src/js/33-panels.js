@@ -45,6 +45,7 @@
      changes. */
   (function relocatePanels(){
     function moveInto(el, parent){ if(el && parent) parent.appendChild(el); }
+    moveInto($('shopSubtabs'), $('pane-shop'));
     moveInto($('shopUpgrades'), $('pane-shop'));
     moveInto($('shopOnce'), $('pane-shop'));
     moveInto($('beeCard'), $('pane-bee'));

@@ -165,6 +165,10 @@ if ('serviceWorker' in navigator) {
       </nav>
 
       <div class="tabpage" id="page-shop">
+        <div class="subtabs" id="shopSubtabs" aria-label="購入の切り替え">
+          <button type="button" data-shoptab="upg">通常強化</button>
+          <button type="button" data-shoptab="once">恵み</button>
+        </div>
         <div class="shop" id="shopUpgrades">
           <h2>森の恵み（通常強化）<button class="helpbtn" type="button" data-help="help-upgrades" aria-label="通常強化のヘルプ">？</button></h2>
           <p class="note">集めた「花のしずく」で何度でも育てられるわ。詳しくはヘルプへ。</p>
