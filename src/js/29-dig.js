@@ -1002,9 +1002,9 @@
     var f = digFilterStage.f;
     var h = '';
     if(digFilterStage.target === 'auto'){
-      h += '<p class="note" style="margin:0 0 4px;">掘れた瞬間に、条件に合う物をその場で分解ポイントに変えるわ。判定は新規入手の時だけ。残したい物には先に<b>保護</b>を付けておいて——保護中と装備中は、ここに合っても分解されないの。条件を何も有効にしなければ、自動分解は働かないわ。極性で「一致だけ残す」を選んだ時は、条件に合わない新着が全部その場で分解されるの。残したいレア度や効果は、条件に入れ忘れないでね。</p>';
+      h += '<p class="note" style="margin:0 0 4px;">掘れた瞬間に、条件に合う物をその場で分解ポイントに変えるわ。判定は新規入手の時だけ。残したい物には先に<b>保護</b>を付けておいて——保護中と装備中は、ここに合っても分解されないの。条件を何も有効にしなければ、自動分解は働かないわ。対象で「一致だけ残す」を選んだ時は、条件に合わない新着が全部その場で分解されるの。残したいレア度や効果は、条件に入れ忘れないでね。</p>';
     } else if(digFilterStage.target === 'select'){
-      h += '<p class="note" style="margin:0 0 4px;">条件を決めるだけでは選択は変わらないわ。「該当を全選択」を押した時に、極性で決めた対象——条件に合う物、または合わない物——がまとめて選択されるの。</p>';
+      h += '<p class="note" style="margin:0 0 4px;">条件を決めるだけでは選択は変わらないわ。「該当を全選択」を押した時に、対象で決めた側——条件に合う物、または合わない物——がまとめて選択されるの。</p>';
     } else {
       h += '<p class="note" style="margin:0 0 4px;">所持品の表示を絞り込むわ。条件は他のフィルターとは別々に覚えるの。</p>';
     }
@@ -1018,16 +1018,16 @@
        nothing in either polarity (see digFilterPicks). */
     var polMatchLabel, polExceptLabel;
     if(digFilterStage.target === 'auto'){
-      polMatchLabel = 'ブラックリスト（一致を分解）';
-      polExceptLabel = 'ホワイトリスト（一致だけ残す）';
+      polMatchLabel = '一致を分解';
+      polExceptLabel = '一致だけ残す';
     } else if(digFilterStage.target === 'select'){
-      polMatchLabel = 'ホワイトリスト（一致を全選択）';
-      polExceptLabel = 'ブラックリスト（一致以外を全選択）';
+      polMatchLabel = '一致を全選択';
+      polExceptLabel = '一致以外を全選択';
     } else {
-      polMatchLabel = 'ホワイトリスト（一致だけ表示）';
-      polExceptLabel = 'ブラックリスト（一致を隠す）';
+      polMatchLabel = '一致だけ表示';
+      polExceptLabel = '一致を隠す';
     }
-    h += '<div style="margin-top:12px;"><div style="font-weight:700;font-size:13.5px;">極性（リストの読み方）</div>'
+    h += '<div style="margin-top:12px;"><div style="font-weight:700;font-size:13.5px;">対象</div>'
       + '<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:4px;font-size:13px;">'
       + '<label><input type="radio" name="digFPolarity" data-fpol="match"' + (f.polarity === 'except' ? '' : ' checked') + '> ' + polMatchLabel + '</label>'
       + '<label><input type="radio" name="digFPolarity" data-fpol="except"' + (f.polarity === 'except' ? ' checked' : '') + '> ' + polExceptLabel + '</label></div></div>';
