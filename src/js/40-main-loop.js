@@ -27,6 +27,13 @@
        ticks above returned already, so the ceiling
        presentation's stopped span lands in neither clock. */
     state.stats.realPlaySeconds = (state.stats.realPlaySeconds || 0) + dt;
+    /* alpha.110: the ceiling re-arm clock (state.run.capArmT,
+       accumulated in the ceiling block below) reads this same
+       pre-scaling dt. The CD is a safety valve, so it must run
+       on real time: fed the scaled dt, the cheat's acceleration
+       would burn the 300s arm in 300/speed real seconds and
+       the valve would stop meaning anything. */
+    var dtReal = dt;
     /* β時間加速: while BetaCheat's speed is above ×1, the whole
        forest clock runs at that rate — the dt below is scaled
        for every dt-driven system, and every absolute-time
@@ -81,8 +88,12 @@
          once it stands buyable (see capRearmNeed in
          17-ceiling.js). This block only runs while no cap
          presentation stands, and frozen ticks returned above,
-         so the counter measures live play time only. */
-      if(state.run) state.run.capArmT = Math.min(CAP_REARM_S, (Number(state.run.capArmT) || 0) + dt);
+         so the counter measures live play time only.
+         alpha.110: the accumulation adds dtReal (the
+         pre-scaling dt captured at the top of the tick), not
+         the forest-clock dt — real time, per the safety-valve
+         ruling above. */
+      if(state.run) state.run.capArmT = Math.min(CAP_REARM_S, (Number(state.run.capArmT) || 0) + dtReal);
       if(state.stats && state.stats.primalBought && bnCmp(state.run.dew, CAP_BN) >= 0 && (state.run.capArmT || 0) >= capRearmNeed()) doCap();
     }
     var cst = critStage();
