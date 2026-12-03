@@ -43,15 +43,31 @@
      syncTaskbar() runs inside refresh() behind a signature guard,
      so the per-frame refresh costs nothing while no unlock state
      changes. */
+  /* ==== second-row menu tabs (alpha.112) ====
+     A drawer pane may declare a second row of menu tabs in
+     PANEL_SUBTABS: the entry names the pane's subtab bar element
+     and the settings key that persists the pane's selection (the
+     pane's own code owns reading and writing that key — the shop
+     reads/writes shopTab in 14-shop). relocatePanels() moves
+     every declared bar into the subtaskbar, a strip of the
+     taskbar stack parked directly above the first row, and
+     syncSubtaskbar() — driven by openPanel()/closePanelDrawer()
+     themselves, never by a toggle of its own — folds the strip
+     out exactly while a declaring pane is open and folds it away
+     the moment that pane closes or another pane takes over, with
+     the drawer's own transition. Panes without an entry never
+     raise the strip. (This replaces the alpha.109 drawer foot:
+     a strip inside the drawer, shown by its own display toggle.)
+     Future panes （果実園・鳥） join by adding one entry here and
+     a bar element of their own. */
+  var PANEL_SUBTABS = {
+    shop: { bar: 'shopSubtabs', setting: 'shopTab' }
+  };
   (function relocatePanels(){
     function moveInto(el, parent){ if(el && parent) parent.appendChild(el); }
-    /* alpha.109: the shop subtab bar lives in the drawer foot,
-       not inside the scrolling pane — the drawer ends right above
-       the fixed taskbar, so the bar stays pinned directly over
-       the first-level tabs (購入／蜂／…) however far the shop
-       list scrolls. syncDrawerFoot() shows it only while the
-       shop pane is the open one. */
-    moveInto($('shopSubtabs'), $('panelDrawerFoot'));
+    Object.keys(PANEL_SUBTABS).forEach(function(k){
+      moveInto($(PANEL_SUBTABS[k].bar), $('subtaskbarInner'));
+    });
     moveInto($('shopUpgrades'), $('pane-shop'));
     moveInto($('shopOnce'), $('pane-shop'));
     moveInto($('beeCard'), $('pane-bee'));
@@ -86,11 +102,24 @@
   var panelBackdropEl = $('panelBackdrop');
   var panelTitleEl = $('panelDrawerTitle');
   var panelBodyEl = $('panelDrawerBody');
-  var panelFootEl = $('panelDrawerFoot');
-  /* alpha.109: the drawer foot holds only the shop subtab bar,
-     so it is shown exactly while the shop pane is open. */
-  function syncDrawerFoot(key){
-    if(panelFootEl) panelFootEl.style.display = (key === 'shop') ? '' : 'none';
+  var subtaskbarEl = $('subtaskbar');
+  /* alpha.112: fold the menu's second row with the drawer. The
+     strip shows the open pane's declared subtab bar (and only
+     that one) while such a pane is open; any other pane — and
+     a closed drawer — folds it back behind the taskbar. The
+     drawer also carries .has-subtabs meanwhile, so its body
+     keeps clear of the strip (see 02-shell). */
+  function syncSubtaskbar(key){
+    var def = key ? PANEL_SUBTABS[key] : null;
+    Object.keys(PANEL_SUBTABS).forEach(function(k){
+      var bar = $(PANEL_SUBTABS[k].bar);
+      if(bar) bar.style.display = (def && PANEL_SUBTABS[k] === def) ? '' : 'none';
+    });
+    if(subtaskbarEl){
+      subtaskbarEl.classList.toggle('open', !!def);
+      subtaskbarEl.setAttribute('aria-hidden', def ? 'false' : 'true');
+    }
+    if(panelDrawerEl) panelDrawerEl.classList.toggle('has-subtabs', !!def);
   }
   function openPanel(key){
     if(!panelDrawerEl) return;
@@ -102,7 +131,7 @@
       btn.classList.toggle('active', on);
       btn.setAttribute('aria-expanded', on ? 'true' : 'false');
     });
-    syncDrawerFoot(key);
+    syncSubtaskbar(key);
     var pane = $('pane-' + key);
     if(pane && panelTitleEl) panelTitleEl.textContent = pane.getAttribute('data-title') || '';
     if(panelBodyEl) panelBodyEl.scrollTop = 0;
@@ -124,7 +153,7 @@
   function closePanelDrawer(){
     if(!panelDrawerEl) return;
     openPanelKey = null;
-    syncDrawerFoot(null);
+    syncSubtaskbar(null);
     panelDrawerEl.classList.remove('open');
     panelDrawerEl.setAttribute('aria-hidden', 'true');
     if(panelBackdropEl){ panelBackdropEl.classList.remove('open'); panelBackdropEl.setAttribute('aria-hidden', 'true'); }

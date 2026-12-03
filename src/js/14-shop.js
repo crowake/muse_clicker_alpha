@@ -7,9 +7,11 @@
      ascensions; applyShopTab only flips which of the two cards
      is shown inside pane-shop and marks the active button —
      both lists keep rendering exactly as before underneath.
-     alpha.109: the bar itself lives in the drawer foot, pinned
-     directly above the taskbar (see 33-panels); nothing here
-     depends on where the bar sits. */
+     alpha.109: the bar itself moved out of the pane, pinned
+     directly above the taskbar. alpha.112: it now lives in the
+     subtaskbar, the menu's second row, declared in PANEL_SUBTABS
+     (see 33-panels) and folded with the drawer itself; nothing
+     here depends on where the bar sits. */
   function shopTabNow(){ return state.settings.shopTab === 'once' ? 'once' : 'upg'; }
   function applyShopTab(){
     var t = shopTabNow();

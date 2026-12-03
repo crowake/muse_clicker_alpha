@@ -90,8 +90,15 @@ if ('serviceWorker' in navigator) {
       <div class="drawer-pane" id="pane-vine" data-title="巡る蔦"></div>
       <div class="drawer-pane" id="pane-asc" data-title="自然転輪"></div>
     </div>
-    <div class="drawer-foot" id="panelDrawerFoot" style="display:none;"></div>
   </aside>
+  <!-- alpha.112: the menu's second row. A drawer pane may declare
+       a subtab bar (PANEL_SUBTABS in 33-panels); the declared bar
+       is moved into this strip at startup, and the strip folds
+       out of the taskbar stack — directly above the first row —
+       exactly while that pane is open, folding away with it. -->
+  <div class="subtaskbar" id="subtaskbar" aria-hidden="true">
+    <div class="subtaskbar-inner" id="subtaskbarInner"></div>
+  </div>
   <nav class="taskbar" id="taskbar" aria-label="メニュー">
     <div class="taskbar-inner">
       <button type="button" class="task-btn" data-panel="shop" id="taskShop" aria-haspopup="true" aria-expanded="false">購入<span class="newcnt" id="newsCntShop"></span></button>
