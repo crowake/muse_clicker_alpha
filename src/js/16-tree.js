@@ -241,9 +241,16 @@
       var seed = 987654321;
       function rnd(){ seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }
       var WRAP = [-512, 0, 512];
-      for(var j = 0; j < 110; j++){
-        var bx = rnd() * 512, by = rnd() * 512, br = 30 + rnd() * 110;
-        var bc = rnd() < 0.55 ? 'rgba(0,0,0,0.30)' : 'rgba(158,168,158,0.10)';
+      /* alpha.111: more, smaller, softer blotches. The old mix
+         (110 blotches, light ones at 0.10 with radii to 140) let
+         a few big pale clouds dominate the tile, and at small
+         zooms their repetition read as wallpaper — visible now
+         that the same grain also fields the view outside the
+         world. No single blotch should be recognisable enough
+         to spot its own repeat. */
+      for(var j = 0; j < 190; j++){
+        var bx = rnd() * 512, by = rnd() * 512, br = 22 + rnd() * 78;
+        var bc = rnd() < 0.55 ? 'rgba(0,0,0,0.26)' : 'rgba(158,168,158,0.06)';
         for(var wx = 0; wx < 3; wx++) for(var wy = 0; wy < 3; wy++){
           var bg = g.createRadialGradient(bx + WRAP[wx], by + WRAP[wy], 0, bx + WRAP[wx], by + WRAP[wy], br);
           bg.addColorStop(0, bc);
@@ -401,10 +408,11 @@
     }
     if(!primalViewGrainSet) return;
     /* the fog's grain plane is anchored at the world origin with
-       a 512-unit tile; giving the view's background the same tile
-       at the pan scale, offset by the pan itself, makes the
-       plane continuous across the world's edge */
-    var t = Math.round(512 * ptreePan.s * 10) / 10;
+       a tile the size of the grain canvas; giving the view's
+       background the same tile at the pan scale, offset by the
+       pan itself, makes the plane continuous across the world's
+       edge */
+    var t = Math.round(primalFogGrain.width * ptreePan.s * 10) / 10;
     ptreeViewEl.style.backgroundSize = t + 'px ' + t + 'px';
     ptreeViewEl.style.backgroundPosition = ptreePan.x + 'px ' + ptreePan.y + 'px';
   }
