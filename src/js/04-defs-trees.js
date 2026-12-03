@@ -220,7 +220,7 @@
     { id:'m_cd1', name:'還帰の調律', cost:5, req:['m_core1'], desc:'自然転輪の間隔（クールダウン）が 10分 → 7分 に短縮される（第一層への還元）。' },
     { id:'m_cd2', name:'還帰の調律・改', cost:9, req:['m_cd1'], desc:'自然転輪の間隔が 7分 → 4分 に短縮される。' },
     { id:'m_cd3', name:'還帰の調律・極', cost:14, req:['m_cd2'], desc:'自然転輪の間隔が 4分 → 2分 に短縮される。還帰のリズムの到達点。' },
-    { id:'m_exp1', name:'指数の種', cost:5, req:['m_prod1'], desc:'生産指数 +0.008。' },
+    { id:'m_exp1', name:'指数の種', cost:5, req:['m_prod1'], desc:'生産指数 +0.008。', pts:[['breed', 2], ['primal', 1]] },
     { id:'m_prod2', name:'無秩序の心臓', cost:8, req:['m_prod1'], desc:'すべての生産 ×10^60。' },
     { id:'m_off1', name:'永眠の庭', cost:6, req:['m_core1'], desc:'オフライン進行の上限時間が 2 倍になる（第一層への還元）。' },
     { id:'m_exp2', name:'指数の実', cost:12, req:['m_exp1'], desc:'生産指数 +0.015。' },
@@ -335,7 +335,7 @@
     { id:'r_soft', name:'たゆたう芽', cost:3, desc:'規格見本（ソフトキャップ付き）：効果は対数+0.5 を境に、対数の尾を引いて緩やかに伸び続ける。効果：全生産の対数 +0.05／レベル。',
       repeat:{ cost:{ curve:'geo', base:3, ratio:1.6 }, effect:{ curve:'linear', per:0.05 }, softCap:{ knee:0.5, tail:0.25 } } },
     { id:'r_free', name:'果てなき芽', cost:1, desc:'規格見本（キャップなし）：上限なく、緩やかなコストで伸び続ける。効果：全生産の対数 +0.01／レベル。',
-      repeat:{ cost:{ curve:'geo', base:1, ratio:1.25 }, effect:{ curve:'linear', per:0.01 } } }
+      repeat:{ cost:{ curve:'geo', base:1, ratio:1.25 }, effect:{ curve:'linear', per:0.01 } }, pts:[['primal', 1]] }
   ];
   var PRIMAL_SAMPLE_BY_ID = {};
   PRIMAL_SAMPLE.forEach(function(n){ PRIMAL_SAMPLE_BY_ID[n.id] = n; });
@@ -367,7 +367,7 @@
     { id:'vn_s1', name:'触れる蔓', log:1, desc:'触れるたび、蔓がそっと伸びる。' },
     { id:'vn_m1', name:'伸びる指先', log:2, desc:'指先の届く場所が、少しずつ遠くなる。' },
     { id:'vn_s2', name:'絡む蔦', log:1, desc:'蔦同士が絡み合い、ひとつの流れになる。' },
-    { id:'vn_hub', name:'千手の蔓', mult:2, desc:'千の手が、森の隅々まで届く。' },
+    { id:'vn_hub', name:'千手の蔓', mult:2, desc:'千の手が、森の隅々まで届く。', pts:[['vine', 3]] },
     { id:'vn_f1', name:'指の森', log:3, desc:'指先の先に、また指が生える。' },
     { id:'vn_f2', name:'掴む蔦', mult:1.5, desc:'掴んだものは、もう離さない。' },
     { id:'vn_r1', name:'巡る指先', desc:'指先は巡り、巡るたびに森が育つ。効果：全生産の対数 +0.02／レベル。',
@@ -579,6 +579,27 @@
     au_link:{ req:['au_hub'], cost:50, x:1500, y:460, size:'S', dir:'auto' },
     m_prod3:{ req:['au_link'], cost:65, x:1500, y:270, size:'L', dir:'auto' },
   };
+  /* ---- Masked affinity points (alpha.108): the mechanism only ----
+     Every primal node MAY declare `pts`: a list of [category,
+     amount] pairs granted on purchase (per level, for repeatable
+     nodes). No declaration means no grant — omission is the norm,
+     and a node may name several categories (neutral nodes belong
+     to no single direction). The points accumulate per category in
+     stats.primalPts, across ascensions, and are MASKED data: no
+     screen, table or export view in the game displays them. Their
+     only reader is the band query primalPtsInBand (06-state.js),
+     which exists so future dialogue lines can key on "this
+     category is at least X and at most Y". Nothing in production,
+     unlocking or achievements ever reads them — progression does
+     not know they exist. Categories are the tree's own direction
+     identifiers (the `dir` values of PRIMAL_LAYOUT); the internal
+     scaffold behind the directions never appears in the game.
+     The declarations shipped in this build are the minimum set
+     that proves the mechanism (one single-category node, one
+     multi-category node, one repeatable node) and their amounts
+     are placeholders （仮置き） — the real amounts are decided
+     in the primal content phase. */
+  var PRIMAL_PT_CATS = ['primal', 'vine', 'soil', 'vine2', 'spirit', 'bird', 'bee', 'dig', 'breed', 'auto'];
   var PRIMAL = PRIMAL_ORDER.map(function(id){
     var src = MTREE_BY_ID[id] || PTREE_BY_ID[id] || PRIMAL_SAMPLE_BY_ID[id] || PRIMAL_EXTRA_BY_ID[id];
     var L = PRIMAL_LAYOUT[id];
@@ -587,6 +608,7 @@
     if(src.log) n.log = src.log;
     if(src.mult) n.mult = src.mult;
     if(src.repeat) n.repeat = src.repeat;
+    if(src.pts) n.pts = src.pts;
     return n;
   });
   var PRIMAL_BY_ID = {};

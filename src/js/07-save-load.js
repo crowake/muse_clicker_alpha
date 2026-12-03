@@ -543,6 +543,11 @@
       reconcileFruitBackup(d);
     }
     d.primalLv = sanitizePrimalLv(data.primalLv);
+    /* alpha.108: the masked primal affinity points ride the same
+       pipeline — known categories with finite positive values
+       only; a pre-alpha.108 save has no field and starts every
+       category at 0 (no retroactive credit). */
+    if(d.stats) d.stats.primalPts = sanitizePrimalPts(d.stats.primalPts);
     d.soil = sanitizeSoil(data.soil);
     d.bird = sanitizeBird(data.bird);
     d.bphase = sanitizeBPhase(data.bphase);

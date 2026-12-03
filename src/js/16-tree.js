@@ -501,6 +501,7 @@
     if((state.mystery || 0) < n.cost) return;
     state.mystery -= n.cost;
     state.primal[n.id] = true;
+    grantPrimalPts(n); /* alpha.108: masked affinity points, if the node declares any */
     if(n.id === 'ptree_entry' && !state.limitBroken){
       /* the limit break itself: the existing flag is the single
          source of truth, so the post-e250 blessing seal (which
@@ -537,6 +538,7 @@
     if((state.mystery || 0) < cost) return;
     state.mystery -= cost;
     state.primalLv[n.id] = lv + 1;
+    grantPrimalPts(n); /* alpha.108: masked affinity points, per level bought */
     if(lv === 0){
       state.primal[n.id] = true;
       say('原初掌握「' + n.name + '」が開いたわ。');

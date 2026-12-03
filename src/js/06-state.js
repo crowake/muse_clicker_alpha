@@ -1257,6 +1257,61 @@
     return out;
   }
   function primalLevel(id){ return (state.primalLv && state.primalLv[id]) || 0; }
+  /* Masked primal affinity points (alpha.108): stats.primalPts
+     maps a category (one of PRIMAL_PT_CATS — the primal tree's
+     direction identifiers) to a plain number of points, granted
+     by node purchases per the nodes' `pts` declarations
+     (04-defs-trees.js). The store lives in stats, so it survives
+     ascensions like every other lifetime record. Only known
+     categories with a finite positive value survive the sanitize;
+     anything else is dropped and reads as 0 — so a pre-alpha.108
+     save (no field at all) starts every category at 0 with no
+     retroactive credit, and a corrupt entry poisons nothing but
+     itself. The values are masked: nothing in the game renders
+     them anywhere. */
+  function sanitizePrimalPts(src){
+    var out = {};
+    if(!src || typeof src !== 'object') return out;
+    for(var k in src){
+      if(PRIMAL_PT_CATS.indexOf(k) < 0) continue;
+      var v = Number(src[k]);
+      if(!isFinite(v) || !(v > 0)) continue;
+      out[k] = v;
+    }
+    return out;
+  }
+  /* The current total for one category (0 when unrecorded or the
+     category is unknown). */
+  function primalPtsOf(cat){
+    var p = state.stats && state.stats.primalPts;
+    var v = p ? Number(p[cat]) : 0;
+    return (isFinite(v) && v > 0) ? v : 0;
+  }
+  /* The band query the dialogue side will read (alpha.108: the
+     API only — no line is wired to it yet). Either bound may be
+     omitted (null / undefined), in which case that side is open:
+     "this category is at least min and at most max". */
+  function primalPtsInBand(cat, min, max){
+    var v = primalPtsOf(cat);
+    if(min != null && v < min) return false;
+    if(max != null && v > max) return false;
+    return true;
+  }
+  /* Grant one purchase's declared points (buyPtreeNode /
+     buyPrimalRepeat call this after the purchase has settled).
+     Entries naming an unknown category or a non-positive /
+     non-finite amount are ignored, so a malformed declaration
+     can never write outside the category set. */
+  function grantPrimalPts(n){
+    if(!n || !n.pts || !state.stats) return;
+    if(!state.stats.primalPts) state.stats.primalPts = {};
+    n.pts.forEach(function(g){
+      if(!g) return;
+      var amt = Number(g[1]);
+      if(PRIMAL_PT_CATS.indexOf(g[0]) < 0 || !isFinite(amt) || !(amt > 0)) return;
+      state.stats.primalPts[g[0]] = primalPtsOf(g[0]) + amt;
+    });
+  }
   /* Sanitize for the cap-grant flag: run.capGranted can only stand
      legitimately on a save that bought 原初の恵み — it is set in the
      same breath as the grant and holds the forced-ascension modal's
@@ -1472,7 +1527,7 @@
       newsSeen: {},
       newsLog: [],
       run: { dew: { m:0, e:0 }, flowers: { m:0, e:0 }, capGranted: false },
-      stats: { totalClicks:{ m:0, e:0 }, manualClicks:{ m:0, e:0 }, totalDew:{ m:0, e:0 }, totalFlowers:{ m:0, e:0 }, ascensions:0, totalCores:0, playSeconds:0, realPlaySeconds:0, offlineSeconds:0, upgradesBought:0, maxOnceOwned:0, onceBought:0, caps:0, primalDiscovered:false, mysteryTotal:0, eventsSeen:0, alrauneSeen:0, maxRunDew:{ m:0, e:0 }, fruits:0, digMaxTier:0 },
+      stats: { totalClicks:{ m:0, e:0 }, manualClicks:{ m:0, e:0 }, totalDew:{ m:0, e:0 }, totalFlowers:{ m:0, e:0 }, ascensions:0, totalCores:0, playSeconds:0, realPlaySeconds:0, offlineSeconds:0, upgradesBought:0, maxOnceOwned:0, onceBought:0, caps:0, primalDiscovered:false, mysteryTotal:0, eventsSeen:0, alrauneSeen:0, maxRunDew:{ m:0, e:0 }, fruits:0, digMaxTier:0, primalPts: {} },
       settings: defaultSettings(),
       offlineReport: null,
       rev: 0,
