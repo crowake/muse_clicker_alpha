@@ -54,6 +54,44 @@
   var TREE = {};
   TREE_ROWS.forEach(function(r){ r.forEach(function(n){ TREE[n.id] = n; }); });
 
+  /* ---- Prerequisite modes: AND / OR (alpha.106) ----
+     How a node's `req` list gates its purchase is a DECLARATION,
+     not logic: every judgment site reads the mode through
+     reqModeOf / reqsMet below and never branches on the mode
+     itself, so flipping a tree (or one node) is a one-line edit
+     in the definitions and nothing else changes.
+       - 'and': every prerequisite must be owned (the historical
+         behaviour of every tree).
+       - 'or':  owning ANY ONE prerequisite is enough.
+     Priority: a node's own declaration wins over its tree's,
+     and a tree that declares nothing falls back to 'and'.
+       node:  reqMode: 'and' | 'or'   (on the node literal; for
+              PRIMAL nodes, on the PRIMAL_LAYOUT entry — the
+              layout merge carries it onto the node)
+       tree:  TREE_REQ_MODE (the root tree, below),
+              PRIMAL_REQ_MODE (the primal tree, declared beside
+              PRIMAL below)
+     Omission is the rule, not the exception: a node declares
+     reqMode ONLY where it departs from its tree's default, and
+     a tree declares its mode only where it departs from 'and'.
+     Today the root tree is AND throughout (declared explicitly
+     for clarity) and the primal tree is OR throughout (declared
+     at PRIMAL_REQ_MODE); no node anywhere overrides its tree. */
+  var TREE_REQ_MODE = 'and';
+  function reqModeOf(node, treeDefault){
+    if(node && (node.reqMode === 'or' || node.reqMode === 'and')) return node.reqMode;
+    if(treeDefault === 'or' || treeDefault === 'and') return treeDefault;
+    return 'and';
+  }
+  /* The one prerequisite judgment every call site shares:
+     ownedFn(id) reports ownership in the caller's own map. */
+  function reqsMet(node, treeDefault, ownedFn){
+    var req = (node && node.req) || [];
+    if(!req.length) return true;
+    if(reqModeOf(node, treeDefault) === 'or') return req.some(ownedFn);
+    return req.every(ownedFn);
+  }
+
   /* ---- Event nodes: NOT a separate tree. These nodes live inside
      the main ascension tree as the 「兆し」 branch sprouting from the
      root (see the merge into TREE_ROWS below), the same treatment as
@@ -308,6 +346,11 @@
      new members. Existing nodes keep their content in MTREE /
      PTREE / PRIMAL_SAMPLE above; everything's graph, price,
      position, size and direction live in PRIMAL_LAYOUT below.
+     Prerequisites follow the tree's declared mode (alpha.106):
+     PRIMAL_REQ_MODE is 'or' — any one road into a node opens it.
+     Every node in the current shape still names a single
+     prerequisite, so the declaration changes no behaviour yet;
+     it is the ground the multi-route design will stand on.
      Effects are placeholder-grade and deliberately weak
      (あけ, 2026-12-02): the generic log / mult fields fold into
      prodLogBoost like the ptree-origin nodes; four nodes wire a
@@ -427,6 +470,10 @@
      positions moved. `size` ('L' / 'M' / 'S') stays presentation
      only: render radius, hit area, label scale — and, from
      alpha.98, membership of the aura landmark class. */
+  /* The primal tree's prerequisite mode (alpha.106): OR — see
+     the declaration block at reqModeOf. A node departs from it
+     only by carrying reqMode on its PRIMAL_LAYOUT entry. */
+  var PRIMAL_REQ_MODE = 'or';
   var PRIMAL_ORDER = [
     'ptree_entry', 'm_seed', 'ptree_mid', 'ptree_deep', 'pr_s1', 'r_lin',
     'r_geo', 'r_dim', 'r_cap', 'r_soft', 'r_free', 'vn_s1',
@@ -536,6 +583,7 @@
     var src = MTREE_BY_ID[id] || PTREE_BY_ID[id] || PRIMAL_SAMPLE_BY_ID[id] || PRIMAL_EXTRA_BY_ID[id];
     var L = PRIMAL_LAYOUT[id];
     var n = { id: src.id, name: src.name, cost: L.cost, req: L.req.slice(), desc: src.desc, size: L.size, dir: L.dir };
+    if(L.reqMode) n.reqMode = L.reqMode;
     if(src.log) n.log = src.log;
     if(src.mult) n.mult = src.mult;
     if(src.repeat) n.repeat = src.repeat;

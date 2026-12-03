@@ -34,14 +34,18 @@
        horizon one landmark further (alpha.98). The automation
        hub is its own direction's first large, so its aura
        stands from the moment of the break, as designed.
-     - A visible node whose prerequisites are not all owned is
+     - A visible node whose prerequisites are not met is
        not rendered at all (alpha.93): the black fog mask (see
        rebuildPrimalFog) covers everything outside its clearings,
        and neither the node layer nor the mask may carry a marker
        at a hidden node's position — its name, effect, cost and
        even its location appear NOWHERE in the DOM.
      - A node whose prerequisites are met shows everything and
-       can be bought, exactly like the root tree. Repeatable
+       can be bought. "Met" follows the tree's declared mode
+       (alpha.106): this tree is OR (PRIMAL_REQ_MODE — any one
+       prerequisite owned), the root tree is AND (TREE_REQ_MODE
+       — all of them); the judgment itself is the shared reqsMet
+       in 04-defs-trees.js. Repeatable
        (level) nodes follow the same rules; owning one means
        level >= 1, and further levels are bought one at a time
        from the same detail panel. */
@@ -64,24 +68,50 @@
   }
   function fmtFxNum(v){ return String(Math.round(v * 1000) / 1000); }
   function repeatCapped(n){ return !!(n.repeat && n.repeat.maxLevel && primalLevel(n.id) >= n.repeat.maxLevel); }
-  /* Cheapest prerequisite path from the entry, own cost included:
-     a node's reqs are AND-gates for buying, but the fog measures
-     the cheapest road that reaches it. */
+  /* The road cost from the entry, own cost included — the fog's
+     frontier measure. The road a node demands follows its
+     declared prerequisite mode (alpha.106, PRIMAL_REQ_MODE):
+     under OR it is the CHEAPEST single route (the road set is
+     the cheapest prerequisite's road, plus the node itself);
+     under AND it is every prerequisite's road at once (the set
+     union, shared ancestors counted once). With the current
+     shape's single-prerequisite chains both readings coincide
+     with the historical cheapest-path numbers. */
   function ptreePathCost(id){
     var memo = {};
-    function cost(nid){
-      if(memo[nid] != null) return memo[nid];
+    function road(nid){
+      if(memo[nid]) return memo[nid];
       var n = PRIMAL_BY_ID[nid];
-      if(!n) return Infinity;
-      var base = 0;
+      if(!n) return null;
+      var set = {};
+      set[nid] = 1;
+      memo[nid] = set; /* set before expanding: a cyclic def would
+                          read the partial road instead of looping */
       if(n.req.length){
-        base = Infinity;
-        n.req.forEach(function(r){ var c = cost(r); if(c < base) base = c; });
+        if(reqModeOf(n, PRIMAL_REQ_MODE) === 'or'){
+          var best = null, bestCost = Infinity;
+          n.req.forEach(function(r){
+            var rs = road(r);
+            if(!rs) return;
+            var c = 0;
+            for(var k in rs) c += PRIMAL_BY_ID[k].cost;
+            if(c < bestCost){ bestCost = c; best = rs; }
+          });
+          if(best) for(var k2 in best) set[k2] = 1;
+        }else{
+          n.req.forEach(function(r){
+            var rs = road(r);
+            if(rs) for(var k in rs) set[k] = 1;
+          });
+        }
       }
-      memo[nid] = n.cost + base;
-      return memo[nid];
+      return set;
     }
-    return cost(id);
+    var rs = road(id);
+    if(!rs) return Infinity;
+    var total = 0;
+    for(var k in rs) total += PRIMAL_BY_ID[k].cost;
+    return total;
   }
   function ptreeNeighbors(id){
     var out = [];
@@ -152,7 +182,7 @@
   }
   function ptreeDispState(n){
     if(ptreeOwned(n.id)) return 'owned';
-    if(!n.req.every(function(r){ return ptreeOwned(r); })) return 'fogged';
+    if(!reqsMet(n, PRIMAL_REQ_MODE, function(r){ return ptreeOwned(r); })) return 'fogged';
     return (state.mystery || 0) >= n.cost ? 'ready' : 'short';
   }
   /* ---- Black fog (alpha.93): one mask layer over the tree ----
@@ -467,7 +497,7 @@
     if(n.repeat){ buyPrimalRepeat(n); return; }
     if(!state.primal) state.primal = {};
     if(state.primal[n.id]) return;
-    if(!n.req.every(function(r){ return state.primal[r]; })) return;
+    if(!reqsMet(n, PRIMAL_REQ_MODE, function(r){ return state.primal[r]; })) return;
     if((state.mystery || 0) < n.cost) return;
     state.mystery -= n.cost;
     state.primal[n.id] = true;
@@ -500,7 +530,7 @@
   function buyPrimalRepeat(n){
     if(!state.primal) state.primal = {};
     if(!state.primalLv) state.primalLv = {};
-    if(!n.req.every(function(r){ return state.primal[r]; })) return;
+    if(!reqsMet(n, PRIMAL_REQ_MODE, function(r){ return state.primal[r]; })) return;
     var lv = primalLevel(n.id);
     if(n.repeat.maxLevel && lv >= n.repeat.maxLevel) return;
     var cost = repeatCostAt(n, lv);
@@ -783,7 +813,7 @@
   var selectedNode = null;
   function treeNodeState(n){
     if(state.tree[n.id]) return 'owned';
-    if(!n.req.every(function(r){ return state.tree[r]; })) return 'locked';
+    if(!reqsMet(n, TREE_REQ_MODE, function(r){ return state.tree[r]; })) return 'locked';
     return state.cores >= n.cost ? 'ready' : 'short';
   }
   /* Every transitive prerequisite of a node — the road a bulk
@@ -885,7 +915,7 @@
        changed, so the 250ms refresh loop never churns the buttons. */
     var sigParts = [String(state.cores), String(selectedNode || '')];
     TREE_ROWS.forEach(function(rd){ rd.forEach(function(n){
-      sigParts.push(n.id + (state.tree[n.id] ? ':1' : ':0') + (n.req.every(function(r){ return state.tree[r]; }) ? 'r' : '') + (state.cores >= n.cost ? 'c' : '') + (nodeRevealed(n) ? 'v' : 'h') + (state.news && state.news['tree:' + n.id] ? 'n' : ''));
+      sigParts.push(n.id + (state.tree[n.id] ? ':1' : ':0') + (reqsMet(n, TREE_REQ_MODE, function(r){ return state.tree[r]; }) ? 'r' : '') + (state.cores >= n.cost ? 'c' : '') + (nodeRevealed(n) ? 'v' : 'h') + (state.news && state.news['tree:' + n.id] ? 'n' : ''));
     }); });
     var sig = sigParts.join('|');
     var nodesBox = $('treeNodes');
@@ -1111,7 +1141,7 @@
   });
   function buyNode(n){
     if(state.tree[n.id]) return;
-    if(!n.req.every(function(r){ return state.tree[r]; })) return;
+    if(!reqsMet(n, TREE_REQ_MODE, function(r){ return state.tree[r]; })) return;
     if(state.cores < n.cost) return;
     state.cores -= n.cost;
     state.tree[n.id] = true;
