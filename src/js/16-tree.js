@@ -269,6 +269,8 @@
   function rebuildPrimalFog(){
     var fog = $('ptreeFog');
     if(!fog) return;
+    drawPrimalGhost(); /* alpha.111: the motif under the fog, painted once */
+    syncPtreeViewGrain(); /* alpha.111: the same grain beyond the world's edge */
     if(!primalFogCanvas){
       primalFogCanvas = document.createElement('canvas');
       primalFogCanvas.className = 'ptree-fog-mask';
@@ -299,6 +301,102 @@
       ctx.beginPath(); ctx.arc(p.x, p.y, PRIMAL_FOG_R, 0, 6.2832); ctx.fill();
     });
     ctx.globalCompositeOperation = 'source-over';
+  }
+  /* ---- Ghost motif + beyond-the-edge grain (alpha.111,
+     presentation only) ----
+     Two pieces close the provisional look without touching any
+     state or rule:
+     (1) The inverted tree's ghost: a procedurally drawn tree
+     hanging from the top of the world, painted ONCE onto the
+     #ptreeGhost canvas under the links. It is a motif, not the
+     map — its branches follow no node and mark no position —
+     and the fog mask (z 3) lies over it like everything else,
+     so it reads only where the fog has cleared, faint and
+     ominous as designed （薄っすら）. Seeded, so it is the same
+     tree on every visit.
+     (2) The view outside the world wears the fog's own grain:
+     #ptreeView gets the grain tile as its background, with the
+     tile's size and phase driven by the pan transform (see
+     syncPtreeViewGrain), so the grain plane is CONTINUOUS
+     across the world's edge — panning to any edge no longer
+     finds the textured field ending against flat black. */
+  var primalGhostDrawn = false;
+  function drawPrimalGhost(){
+    if(primalGhostDrawn) return;
+    var cv = $('ptreeGhost');
+    if(!cv) return;
+    primalGhostDrawn = true;
+    var g = cv.getContext('2d');
+    if(!g) return;
+    var SC = cv.width / PRIMAL_WORLD.w; /* canvas is 750px for the 3000 world */
+    g.setTransform(SC, 0, 0, SC, 0, 0);
+    g.clearRect(0, 0, PRIMAL_WORLD.w, PRIMAL_WORLD.h);
+    var seed = 20261202;
+    function rnd(){ seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }
+    /* a breath of light behind the crown, so the branches have
+       something to be silhouetted against */
+    var glow = g.createRadialGradient(1500, 1250, 60, 1500, 1250, 1450);
+    glow.addColorStop(0, 'rgba(176,190,164,0.055)');
+    glow.addColorStop(1, 'rgba(176,190,164,0)');
+    g.fillStyle = glow;
+    g.fillRect(0, 0, PRIMAL_WORLD.w, PRIMAL_WORLD.h);
+    function segment(x, y, ang, len, wdt, depth){
+      var bend = (rnd() - 0.5) * 0.35;
+      var mx = x + Math.cos(ang + bend) * len * 0.55, my = y + Math.sin(ang + bend) * len * 0.55;
+      var ex = x + Math.cos(ang) * len, ey = y + Math.sin(ang) * len;
+      var a = 0.045 + 0.085 * (depth / 9);
+      g.lineCap = 'round';
+      g.strokeStyle = 'rgba(198,210,190,' + (a * 0.4) + ')';
+      g.lineWidth = wdt * 2.7;
+      g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(mx, my, ex, ey); g.stroke();
+      g.strokeStyle = 'rgba(206,216,196,' + a + ')';
+      g.lineWidth = wdt;
+      g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(mx, my, ex, ey); g.stroke();
+      if(depth <= 0 || len < 16) return;
+      var kids = depth > 5 ? 2 : (rnd() < 0.72 ? 2 : 3);
+      for(var i = 0; i < kids; i++){
+        var spread = (i - (kids - 1) / 2) * (0.34 + rnd() * 0.3) + (rnd() - 0.5) * 0.14;
+        segment(ex, ey, ang + spread, len * (0.7 + rnd() * 0.13), Math.max(0.8, wdt * 0.66), depth - 1);
+      }
+      if(rnd() < 0.4) segment(ex, ey, ang + (rnd() < 0.5 ? -1 : 1) * (0.55 + rnd() * 0.3), len * 0.45, Math.max(0.7, wdt * 0.5), depth - 2);
+    }
+    /* the crown grows DOWNWARD from a root flare near the top —
+       the inverted tree. Main limbs first, then the upward
+       rootlets that betray the inversion. */
+    segment(1500, 150, Math.PI / 2, 430, 26, 9);
+    segment(1500, 150, Math.PI / 2 - 0.38, 330, 15, 8);
+    segment(1500, 150, Math.PI / 2 + 0.38, 330, 15, 8);
+    for(var r = 0; r < 7; r++){
+      var ra = -Math.PI / 2 + (r - 3) * 0.3 + (rnd() - 0.5) * 0.12;
+      segment(1500, 150, ra, 110 + rnd() * 150, 5.5, 3);
+    }
+    /* spores / motes drifting in the lower crown */
+    for(var d = 0; d < 150; d++){
+      var dx = 300 + rnd() * 2400, dy = 1000 + rnd() * 1750;
+      g.fillStyle = 'rgba(200,212,192,' + (0.03 + rnd() * 0.05) + ')';
+      g.beginPath(); g.arc(dx, dy, 1.6 + rnd() * 3.2, 0, 6.2832); g.fill();
+    }
+  }
+  var primalViewGrainSet = false;
+  function syncPtreeViewGrain(){
+    if(!ptreeViewEl) return;
+    if(!primalViewGrainSet){
+      var probe = document.createElement('canvas').getContext('2d');
+      primalFogGrainPattern(probe); /* ensures the tile exists */
+      if(primalFogGrain){
+        try{ ptreeViewEl.style.backgroundImage = 'url("' + primalFogGrain.toDataURL() + '")'; }catch(e){}
+        ptreeViewEl.style.backgroundColor = '#050605';
+        primalViewGrainSet = true;
+      }
+    }
+    if(!primalViewGrainSet) return;
+    /* the fog's grain plane is anchored at the world origin with
+       a 512-unit tile; giving the view's background the same tile
+       at the pan scale, offset by the pan itself, makes the
+       plane continuous across the world's edge */
+    var t = Math.round(512 * ptreePan.s * 10) / 10;
+    ptreeViewEl.style.backgroundSize = t + 'px ' + t + 'px';
+    ptreeViewEl.style.backgroundPosition = ptreePan.x + 'px ' + ptreePan.y + 'px';
   }
   function renderPtreeCard(){
     var card = $('ptreeCard');
@@ -383,7 +481,7 @@
       /* size is presentation only (alpha.93): sz-l / sz-m / sz-s
          scale the glyph, the hit area and the label in the
          primal CSS; an unsized node renders as sz-m. */
-      b.className = 'tnode ' + st + ' sz-' + (n.size ? n.size.toLowerCase() : 'm') + (n.id === 'ptree_entry' ? ' key' : '') + (n.id === selectedPtree ? ' sel' : '');
+      b.className = 'tnode ' + st + ' sz-' + (n.size ? n.size.toLowerCase() : 'm') + ' dir-' + (n.dir || 'primal') + (n.id === 'ptree_entry' ? ' key' : '') + (n.id === selectedPtree ? ' sel' : '');
       b.setAttribute('aria-label', n.name);
       g.textContent = PRIMAL_GLYPH[n.id] || '✦';
       var l = document.createElement('span');
@@ -560,6 +658,7 @@
   var ptreeViewEl = $('ptreeView'), ptreeWorldEl = $('ptreeWorld');
   function applyPtreeTransform(){
     if(ptreeWorldEl) ptreeWorldEl.style.transform = 'translate(' + ptreePan.x + 'px,' + ptreePan.y + 'px) scale(' + ptreePan.s + ')';
+    syncPtreeViewGrain(); /* alpha.111: keep the beyond-edge grain on the same plane */
   }
   function clampPtreePan(){
     if(!ptreeViewEl) return;
