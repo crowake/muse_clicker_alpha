@@ -6,7 +6,10 @@
      06-state), so it persists across visits, reloads and
      ascensions; applyShopTab only flips which of the two cards
      is shown inside pane-shop and marks the active button —
-     both lists keep rendering exactly as before underneath. */
+     both lists keep rendering exactly as before underneath.
+     alpha.109: the bar itself lives in the drawer foot, pinned
+     directly above the taskbar (see 33-panels); nothing here
+     depends on where the bar sits. */
   function shopTabNow(){ return state.settings.shopTab === 'once' ? 'once' : 'upg'; }
   function applyShopTab(){
     var t = shopTabNow();

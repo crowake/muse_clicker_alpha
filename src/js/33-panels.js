@@ -45,7 +45,13 @@
      changes. */
   (function relocatePanels(){
     function moveInto(el, parent){ if(el && parent) parent.appendChild(el); }
-    moveInto($('shopSubtabs'), $('pane-shop'));
+    /* alpha.109: the shop subtab bar lives in the drawer foot,
+       not inside the scrolling pane — the drawer ends right above
+       the fixed taskbar, so the bar stays pinned directly over
+       the first-level tabs (購入／蜂／…) however far the shop
+       list scrolls. syncDrawerFoot() shows it only while the
+       shop pane is the open one. */
+    moveInto($('shopSubtabs'), $('panelDrawerFoot'));
     moveInto($('shopUpgrades'), $('pane-shop'));
     moveInto($('shopOnce'), $('pane-shop'));
     moveInto($('beeCard'), $('pane-bee'));
@@ -80,6 +86,12 @@
   var panelBackdropEl = $('panelBackdrop');
   var panelTitleEl = $('panelDrawerTitle');
   var panelBodyEl = $('panelDrawerBody');
+  var panelFootEl = $('panelDrawerFoot');
+  /* alpha.109: the drawer foot holds only the shop subtab bar,
+     so it is shown exactly while the shop pane is open. */
+  function syncDrawerFoot(key){
+    if(panelFootEl) panelFootEl.style.display = (key === 'shop') ? '' : 'none';
+  }
   function openPanel(key){
     if(!panelDrawerEl) return;
     if(openPanelKey === key && panelDrawerEl.classList.contains('open')){ closePanelDrawer(); return; }
@@ -90,6 +102,7 @@
       btn.classList.toggle('active', on);
       btn.setAttribute('aria-expanded', on ? 'true' : 'false');
     });
+    syncDrawerFoot(key);
     var pane = $('pane-' + key);
     if(pane && panelTitleEl) panelTitleEl.textContent = pane.getAttribute('data-title') || '';
     if(panelBodyEl) panelBodyEl.scrollTop = 0;
@@ -111,6 +124,7 @@
   function closePanelDrawer(){
     if(!panelDrawerEl) return;
     openPanelKey = null;
+    syncDrawerFoot(null);
     panelDrawerEl.classList.remove('open');
     panelDrawerEl.setAttribute('aria-hidden', 'true');
     if(panelBackdropEl){ panelBackdropEl.classList.remove('open'); panelBackdropEl.setAttribute('aria-hidden', 'true'); }
