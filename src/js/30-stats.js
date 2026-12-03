@@ -58,6 +58,11 @@
   function renderStats(){
     var rows = [
       ['総クリック数', fmt(state.stats.totalClicks)],
+      /* alpha.107: the player's own taps only (bee auto-taps and
+         offline settlement taps ride inside 総クリック数 but
+         never reach this counter — see 31-click.js). A plain
+         counter: nothing reads it back. */
+      ['手動タップ数', fmt(state.stats.manualClicks || BN_ZERO)],
       ['総生産量（累計しずく）', fmt(state.stats.totalDew)],
       ['この周回の生産量', fmt(state.run.dew)],
       ['咲かせた花（累計）', fmt(state.stats.totalFlowers)],
@@ -92,11 +97,12 @@
       ['花のごほうび', fmt(flowerBonus()) + ' しずく / 輪']
     ];
     /* Ceiling-related records join the table only after the first
-       forced ascension has actually happened. (Index 18: the two
-       real-time rows of alpha.102 sit above the splice point, so
-       the ceiling rows still land right after 上限突破.) */
+       forced ascension has actually happened. (Index 19: the two
+       real-time rows of alpha.102 and the manual-tap row of
+       alpha.107 sit above the splice point, so the ceiling rows
+       still land right after 上限突破.) */
     if(capRevealed()){
-      rows.splice(18, 0,
+      rows.splice(19, 0,
         ['天井到達回数', fmt(state.stats.caps || 0) + ' 回'],
         ['原初回帰', state.limitBroken ? '達成——天井を超えて生産できる' : '未達'],
         [state.limitBroken ? '原初の核（累計獲得）' : '謎の通貨（累計獲得）', fmt(state.stats.mysteryTotal || 0) + ' 個（所持 ' + fmt(state.mystery || 0) + ' 個）']);

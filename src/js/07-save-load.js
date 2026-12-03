@@ -447,6 +447,12 @@
     if(d.run) d.run.flowers = counterStockBN(d.run.flowers);
     if(d.stats){
       d.stats.totalClicks = counterStockBN(d.stats.totalClicks);
+      /* alpha.107: stats.manualClicks rides the same one-way BN
+         conversion. Saves written before alpha.107 have no such
+         field and land on BN zero — the counter starts at 0 with
+         no retroactive credit (the digMaxTier / realPlaySeconds
+         convention), and a corrupt value lands on zero too. */
+      d.stats.manualClicks = counterStockBN(d.stats.manualClicks);
       d.stats.totalFlowers = counterStockBN(d.stats.totalFlowers);
       /* alpha.84 (numeric-core Phase 3): the max-run record
          converts the same one-way way (maxRunStockBN,
