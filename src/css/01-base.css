@@ -82,8 +82,35 @@
   .fruit-orb .fruit-orb-name{font-size:11px;font-weight:700;color:#7a5410;line-height:1.2;pointer-events:none;white-space:nowrap;}
   @keyframes fruitSway{0%,100%{transform:rotate(-3.5deg);}50%{transform:rotate(3.5deg);}}
   @keyframes orbBob{0%,100%{transform:translateY(0) scale(1);}50%{transform:translateY(-7px) scale(1.05);}}
-  .bee-bar{display:flex;height:10px;border-radius:999px;overflow:hidden;background:var(--track);margin-bottom:4px;}
-  .bee-bar > div{height:100%;transition:width .3s ease;}
+  /* alpha.115: the shared progress bar (.pbar), formerly .bee-bar —
+     the class was born in the bee pane and quietly became the bar
+     of the soil, bird, vine2 and dig panes too, so it now carries
+     the honest name. The body stays plain by design (2026-12-04):
+     a pale track and a flat fill in the caller's hue. What the
+     fill gains is a translucent diagonal stripe overlay (its
+     ::after) that drifts toward the leading edge — the barber-
+     pole flow — animated on a composited transform, so a pane
+     full of bars costs no per-frame paint. The overlay is one
+     stripe period wider than the fill and loops over exactly
+     that distance (a 45deg repeating gradient with a 14px axial
+     period repeats horizontally every 14/sin45 = 19.8px).
+     .pbar-done is the completed state: the fill turns gold and
+     the flow stops, so a finished bar reads at a glance. The
+     achievement bars (.bigbar / .abar in 04-help.css) share the
+     same stripe overlay via the combined ::after rule below. */
+  .pbar{display:flex;height:10px;border-radius:999px;overflow:hidden;background:var(--track);margin-bottom:4px;}
+  .pbar > div{height:100%;transition:width .3s ease;position:relative;overflow:hidden;}
+  .pbar > div::after, .bigbar > div::after, .ach .abar > div::after{
+    content:"";position:absolute;top:0;bottom:0;left:0;width:calc(100% + 20px);
+    background:repeating-linear-gradient(45deg, rgba(255,255,255,.30) 0 7px, rgba(255,255,255,0) 7px 14px);
+    animation:pbarFlow 1.15s linear infinite;
+  }
+  @keyframes pbarFlow{from{transform:translateX(-19.8px);}to{transform:translateX(0);}}
+  .pbar.pbar-done > div{background-color:var(--gold-bright) !important;}
+  .pbar.pbar-done > div::after{animation:none;}
+  @media (prefers-reduced-motion: reduce){
+    .pbar > div::after, .bigbar > div::after, .ach .abar > div::after{animation:none;}
+  }
   .fruit-box{margin-top:16px;display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--card-line);border-radius:18px;padding:10px 10px 10px 18px;font-size:13.5px;max-width:400px;width:100%;justify-content:space-between;flex-wrap:wrap;}
   .fruit-box .btn{padding:7px 14px;flex:0 0 auto;}
   .fruit-box .fruit-btns{display:flex;gap:6px;flex-wrap:wrap;}
@@ -138,7 +165,7 @@
   .bird-row .bname{font-weight:700;font-size:14px;}
   .bird-row .btime{color:var(--ink-soft);font-size:12.5px;font-variant-numeric:tabular-nums;white-space:nowrap;}
   .bird-row .bjob{font-size:12.5px;color:var(--ink-soft);line-height:1.5;margin:2px 0 6px;}
-  .bird-row .bee-bar{margin-bottom:0;}
+  .bird-row .pbar{margin-bottom:0;}
   .bird-modal-sec{margin-bottom:14px;}
   .bird-modal-sec .bm-label{font-size:12.5px;font-weight:700;color:var(--ink-soft);margin-bottom:6px;}
 

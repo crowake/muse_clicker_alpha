@@ -478,9 +478,12 @@
         ? '<div class="sdesc v2prog">毎tick達成中</div>'
         : '<div class="sdesc v2prog">進み：' + (q.reqType === 'grow' ? v2NumBN(total) + ' m / ' + v2Num(rq) + ' m（総延長）' : v2NumBN(s.prog) + ' / ' + v2Num(rq)) + '</div>')
       + '<div class="sdesc v2reward">報酬：' + vine2RewardText(q) + '</div>'
+      /* alpha.115: the shared .pbar; a finished quest (and the
+         per-tick saturated state, whose bar is fixed full) wears
+         the .pbar-done look — gold, flow stopped */
       + (perTick
-        ? '<div class="bee-bar" style="margin-top:6px;"><div style="width:100%;background:var(--emerald);"></div></div>'
-        : '<div class="bee-bar" style="margin-top:6px;"><div style="width:' + pct.toFixed(1) + '%;background:var(--emerald);"></div></div>')
+        ? '<div class="pbar pbar-done" style="margin-top:6px;"><div style="width:100%;background:var(--emerald);"></div></div>'
+        : '<div class="pbar' + (s.st === 'done' ? ' pbar-done' : '') + '" style="margin-top:6px;"><div style="width:' + pct.toFixed(1) + '%;background:var(--emerald);"></div></div>')
       + '</div>';
     return h;
   }
@@ -529,9 +532,11 @@
           ? '<div class="sdesc v2prog">毎tick達成中</div>'
           : '<div class="sdesc v2prog">進み：' + v2NumBN(s.prog) + ' / ' + v2Num(vine2ReqOf(q)) + '</div>')
         + '<div class="sdesc v2reward">報酬：' + vine2RewardText(q) + '</div>'
+        /* alpha.115: the shared .pbar; the per-tick saturated
+           state (fixed full bar) wears the .pbar-done look */
         + (perTick
-          ? '<div class="bee-bar" style="margin-top:6px;"><div style="width:100%;background:var(--emerald);"></div></div>'
-          : '<div class="bee-bar" style="margin-top:6px;"><div style="width:' + pct.toFixed(1) + '%;background:var(--emerald);"></div></div>')
+          ? '<div class="pbar pbar-done" style="margin-top:6px;"><div style="width:100%;background:var(--emerald);"></div></div>'
+          : '<div class="pbar' + (s.st === 'done' ? ' pbar-done' : '') + '" style="margin-top:6px;"><div style="width:' + pct.toFixed(1) + '%;background:var(--emerald);"></div></div>')
         + '<div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:8px;"><span style="font-size:12.5px;font-weight:700;">負荷</span>';
       for(var t = 1; t <= 4; t++){
         var tq = famDef.tiers[t];

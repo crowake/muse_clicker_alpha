@@ -1199,7 +1199,7 @@
        refreshed by digVolatileSync on every pass — the values
        written here are only the first paint */
     h += '<p class="note" style="margin-bottom:4px;">調査の進み <b id="digProgTxt">' + digNumText(d.prog) + ' / ' + digNumText(req) + ' pt</b>（深さ' + tier + '）・調査速度 <b id="digRateTxt">' + digRateText() + ' pt/秒</b>（蔦 <span id="digStrandTxt">' + digStrandText() + '</span> 本 × ' + DIG_RATE + '）</p>';
-    h += '<div class="bee-bar" aria-hidden="true"><div id="digSurveyFill" style="width:' + pct.toFixed(1) + '%;background:#6b8f4e;"></div></div>';
+    h += '<div class="pbar" aria-hidden="true"><div id="digSurveyFill" style="width:' + pct.toFixed(1) + '%;background:#6b8f4e;"></div></div>';
     h += '<p class="note" style="margin:6px 0 0;">調査回数 <b id="digDugTxt">' + (d.totalDug || 0) + '</b>・発掘数 <b id="digFoundTxt">' + (d.totalFound || 0) + '</b>（琥珀と化石の合計）</p>';
     h += '<div id="digRecentBox">' + digRecentHtml() + '</div>';
     /* beta.63: harvest the depth input's live text BEFORE the

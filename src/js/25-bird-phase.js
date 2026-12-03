@@ -560,7 +560,7 @@
           var tm = document.createElement('span'); tm.className = 'btime';
           head.appendChild(nm); head.appendChild(tm);
           var jb = document.createElement('div'); jb.className = 'bjob';
-          var bar = document.createElement('div'); bar.className = 'bee-bar'; bar.setAttribute('aria-hidden', 'true');
+          var bar = document.createElement('div'); bar.className = 'pbar'; bar.setAttribute('aria-hidden', 'true');
           var fill = document.createElement('div'); fill.style.background = '#7ec3e8';
           bar.appendChild(fill);
           row.appendChild(head); row.appendChild(jb); row.appendChild(bar);
@@ -679,7 +679,7 @@
         '・次のレベルまで あと ' + fmtPt(remain) + 'pt' +
         '・直接改良は ' + seedCost + ' 個で即時（使う種：' + breedPayName() + (discount > 0 ? '・鳥の改良ポイント −' + discount : '') + '）';
       body.appendChild(nm); body.appendChild(ds);
-      var bar = document.createElement('div'); bar.className = 'bee-bar'; bar.setAttribute('aria-hidden', 'true');
+      var bar = document.createElement('div'); bar.className = 'pbar'; bar.setAttribute('aria-hidden', 'true');
       var fill = document.createElement('div'); fill.style.background = '#57b87e'; fill.style.width = (prog * 100).toFixed(1) + '%';
       bar.appendChild(fill);
       body.appendChild(bar);
