@@ -336,44 +336,54 @@
     /* a breath of light behind the crown, so the branches have
        something to be silhouetted against */
     var glow = g.createRadialGradient(1500, 1250, 60, 1500, 1250, 1450);
-    glow.addColorStop(0, 'rgba(176,190,164,0.055)');
+    glow.addColorStop(0, 'rgba(176,190,164,0.04)');
     glow.addColorStop(1, 'rgba(176,190,164,0)');
     g.fillStyle = glow;
     g.fillRect(0, 0, PRIMAL_WORLD.w, PRIMAL_WORLD.h);
-    function segment(x, y, ang, len, wdt, depth){
-      var bend = (rnd() - 0.5) * 0.35;
+    /* The strokes are kept VERY faint (core alpha at most ~0.06):
+       the motif must read as 薄っすら — a first full-strength
+       pass (alpha ~0.13, depth 9) rendered as a dense web that
+       covered the map, nothing like a ghost. Density, width and
+       spread were all cut with it, and the crown's angles are
+       pulled gently back toward straight-down so the silhouette
+       stays a tree's, not a dandelion's. */
+    function segment(x, y, ang, len, wdt, depth, down){
+      var bend = (rnd() - 0.5) * 0.3;
       var mx = x + Math.cos(ang + bend) * len * 0.55, my = y + Math.sin(ang + bend) * len * 0.55;
       var ex = x + Math.cos(ang) * len, ey = y + Math.sin(ang) * len;
-      var a = 0.045 + 0.085 * (depth / 9);
+      var a = 0.016 + 0.04 * (depth / 8);
       g.lineCap = 'round';
-      g.strokeStyle = 'rgba(198,210,190,' + (a * 0.4) + ')';
-      g.lineWidth = wdt * 2.7;
+      g.strokeStyle = 'rgba(198,210,190,' + (a * 0.3) + ')';
+      g.lineWidth = wdt * 2.4;
       g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(mx, my, ex, ey); g.stroke();
       g.strokeStyle = 'rgba(206,216,196,' + a + ')';
       g.lineWidth = wdt;
       g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(mx, my, ex, ey); g.stroke();
       if(depth <= 0 || len < 16) return;
-      var kids = depth > 5 ? 2 : (rnd() < 0.72 ? 2 : 3);
+      var kids = depth > 4 ? 2 : (rnd() < 0.6 ? 2 : 3);
       for(var i = 0; i < kids; i++){
-        var spread = (i - (kids - 1) / 2) * (0.34 + rnd() * 0.3) + (rnd() - 0.5) * 0.14;
-        segment(ex, ey, ang + spread, len * (0.7 + rnd() * 0.13), Math.max(0.8, wdt * 0.66), depth - 1);
+        var spread = (i - (kids - 1) / 2) * (0.24 + rnd() * 0.22) + (rnd() - 0.5) * 0.12;
+        var na = ang + spread;
+        if(down) na += (Math.PI / 2 - na) * 0.10; /* gravity: stay a tree */
+        segment(ex, ey, na, len * (0.7 + rnd() * 0.13), Math.max(0.7, wdt * 0.6), depth - 1, down);
       }
-      if(rnd() < 0.4) segment(ex, ey, ang + (rnd() < 0.5 ? -1 : 1) * (0.55 + rnd() * 0.3), len * 0.45, Math.max(0.7, wdt * 0.5), depth - 2);
+      if(depth >= 3 && rnd() < 0.25) segment(ex, ey, ang + (rnd() < 0.5 ? -1 : 1) * (0.5 + rnd() * 0.25), len * 0.42, Math.max(0.6, wdt * 0.45), depth - 2, down);
     }
     /* the crown grows DOWNWARD from a root flare near the top —
        the inverted tree. Main limbs first, then the upward
-       rootlets that betray the inversion. */
-    segment(1500, 150, Math.PI / 2, 430, 26, 9);
-    segment(1500, 150, Math.PI / 2 - 0.38, 330, 15, 8);
-    segment(1500, 150, Math.PI / 2 + 0.38, 330, 15, 8);
+       rootlets that betray the inversion (their origins fanned
+       a little so the strokes do not stack at one point). */
+    segment(1500, 150, Math.PI / 2, 380, 15, 8, true);
+    segment(1478, 150, Math.PI / 2 - 0.34, 300, 9.5, 7, true);
+    segment(1522, 150, Math.PI / 2 + 0.34, 300, 9.5, 7, true);
     for(var r = 0; r < 7; r++){
       var ra = -Math.PI / 2 + (r - 3) * 0.3 + (rnd() - 0.5) * 0.12;
-      segment(1500, 150, ra, 110 + rnd() * 150, 5.5, 3);
+      segment(1500 + (r - 3) * 16, 152, ra, 100 + rnd() * 140, 3.6, 3, false);
     }
     /* spores / motes drifting in the lower crown */
     for(var d = 0; d < 150; d++){
       var dx = 300 + rnd() * 2400, dy = 1000 + rnd() * 1750;
-      g.fillStyle = 'rgba(200,212,192,' + (0.03 + rnd() * 0.05) + ')';
+      g.fillStyle = 'rgba(200,212,192,' + (0.02 + rnd() * 0.028) + ')';
       g.beginPath(); g.arc(dx, dy, 1.6 + rnd() * 3.2, 0, 6.2832); g.fill();
     }
   }
