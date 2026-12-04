@@ -100,9 +100,11 @@
      same stripe overlay via the combined ::after rule below.
      alpha.123 adds the third state, .pbar-sat (vine2 quest
      bars only): the fill stays full and a band of light
-     sweeps it left to right in a loop. Both animations read
-     their delay from the --pbar-delay custom property
-     (default 0s): a pane that rebuilds its bars as HTML —
+     sweeps it left to right in a loop (alpha.124: over the
+     same stripes — see the .pbar-sat note below). The
+     animations read their delays from the --pbar-delay /
+     --pbar-sat-delay custom properties (default 0s): a
+     pane that rebuilds its bars as HTML —
      the vine2 panel rebuilds at most once a second — stamps
      each new fill with the phase the replaced node had
      reached, so the motion continues across rebuilds as if
@@ -134,25 +136,34 @@
   .pbar.pbar-plain > div::after{display:none;}
   .pbar.pbar-done > div{background-color:var(--gold-bright) !important;}
   .pbar.pbar-done > div::after{animation:none;}
-  /* alpha.123: the saturated state. The ::after overlay
-     becomes a single band of light — a soft-edged gradient
-     45% of the fill wide — sweeping the full bar left to
-     right and looping. translateX is relative to the
-     band's own width, so -115% parks it just off the left
-     edge and +235% just off the right. The fill keeps the
+  /* alpha.123: the saturated state — a band of light
+     sweeping the full bar left to right and looping.
+     alpha.124 (user decision, 2026-12-04): the stripes are
+     UNIFORM across every progress-bar state, so the sat
+     fill keeps the shared ::after stripe flow like any
+     in-progress bar, and the light band rides OVER it on
+     ::before (z-index lifts the band above the stripes).
+     The states then read: in progress = stripes flow;
+     saturated = stripes flow + the band sweeps; done =
+     gold, both still. translateX is relative to the band's
+     own width, so -115% parks it just off the left edge
+     and +235% just off the right. The fill keeps the
      caller's hue (the vine2 rows pass emerald): gold is
      .pbar-done's word for finished, and a saturated quest
      is the opposite of finished — it is completing on
-     every tick. Composited transform, like the stripes. */
-  .pbar.pbar-sat > div::after{
-    width:45%;
+     every tick. The sweep reads its phase from
+     --pbar-sat-delay, the stripes from --pbar-delay, so
+     the vine panel's phase keeper can stamp both.
+     Composited transforms, like the stripes. */
+  .pbar.pbar-sat > div::before{
+    content:"";position:absolute;top:0;bottom:0;left:0;width:45%;z-index:1;
     background:linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,.65) 50%, rgba(255,255,255,0) 100%);
     animation:pbarSatSweep 1.6s linear infinite;
-    animation-delay:var(--pbar-delay, 0s);
+    animation-delay:var(--pbar-sat-delay, 0s);
   }
   @keyframes pbarSatSweep{from{transform:translateX(-115%);}to{transform:translateX(235%);}}
   @media (prefers-reduced-motion: reduce){
-    .pbar > div::after, .bigbar > div::after, .ach .abar > div::after, .pbar.pbar-sat > div::after{animation:none;}
+    .pbar > div::after, .bigbar > div::after, .ach .abar > div::after, .pbar.pbar-sat > div::before{animation:none;}
   }
   .fruit-box{margin-top:16px;display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--card-line);border-radius:18px;padding:10px 10px 10px 18px;font-size:13.5px;max-width:400px;width:100%;justify-content:space-between;flex-wrap:wrap;}
   .fruit-box .btn{padding:7px 14px;flex:0 0 auto;}

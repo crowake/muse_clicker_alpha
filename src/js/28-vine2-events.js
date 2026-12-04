@@ -799,7 +799,11 @@
   var PBAR_FLOW_PERIOD = 1.15, PBAR_SAT_PERIOD = 1.6;
   var v2BarPhaseFlow = 0, v2BarPhaseSat = 0;
   function v2FlowDelay(){ return '--pbar-delay:-' + v2BarPhaseFlow.toFixed(3) + 's;'; }
-  function v2SatDelay(){ return '--pbar-delay:-' + v2BarPhaseSat.toFixed(3) + 's;'; }
+  /* alpha.124: a saturated fill now carries BOTH motions —
+     the uniform stripes (flow phase, like every progress
+     bar) and the light-band sweep over them (sat phase) —
+     so its stamp writes both custom properties. */
+  function v2SatDelay(){ return '--pbar-delay:-' + v2BarPhaseFlow.toFixed(3) + 's;--pbar-sat-delay:-' + v2BarPhaseSat.toFixed(3) + 's;'; }
   function vine2QuestRow(q){
     var s = vine2QuestState(q.id);
     var total = vine2Total();
@@ -873,9 +877,10 @@
          the .pbar-done look — gold, flow stopped. alpha.123:
          the per-tick saturated state has its own state class,
          .pbar-sat — a fixed full bar in the caller's hue
-         with a band of light sweeping it in a loop. Both
-         fills carry the --pbar-delay phase stamp so their
-         animations survive this panel's rebuilds */
+         with a band of light sweeping it in a loop (alpha.124:
+         over the uniform stripes; the sat stamp carries both
+         phase properties). The fills carry the phase stamps
+         so their animations survive this panel's rebuilds */
       + (perTick
         ? '<div class="pbar pbar-sat" style="margin-top:6px;"><div style="width:100%;background:var(--emerald);' + v2SatDelay() + '"></div></div>'
         : '<div class="pbar' + (s.st === 'done' ? ' pbar-done' : '') + '" style="margin-top:6px;"><div style="width:' + pct.toFixed(1) + '%;background:var(--emerald);' + v2FlowDelay() + '"></div></div>')
