@@ -686,10 +686,25 @@
      (read before the completion's own depth grant lands):
      growth(d) = 20000 x 1.5^(d - 1), the continuation of the
      old one-time grants (oq15: 20000 at depth 1, oq16: 30000 at
-     depth 2). PROVISIONAL. */
+     depth 2). PROVISIONAL.
+     alpha.122: the grant is a BN now. As a plain double the
+     formula overflowed to Infinity at depth 1728 (20000 x
+     1.5^1727 ~= 1.716e308 is the last finite step): the toast
+     printed "+Infinitym" while bnFromNumber dropped the
+     Infinity to zero on the state side, so the grant silently
+     paid nothing from depth 1728 on. Same prescription as
+     alpha.90's digReqBN: on the whole finite range the BN is
+     built FROM the double, so the reward is the old value at
+     BN precision; past the ceiling it is composed in log space
+     from the same formula (log10(20000 x 1.5^(d-1)) =
+     log10(20000) + (d-1) x log10(1.5)) and never materialises
+     as a double. The formula itself is unchanged, and depth
+     stays uncapped by design. */
   function vine2RootsGrowth(depth){
     var d = Math.max(1, Math.floor(Number(depth) || 1));
-    return Math.round(20000 * Math.pow(1.5, d - 1));
+    var dbl = Math.round(20000 * Math.pow(1.5, d - 1));
+    if(isFinite(dbl)) return bnFromNumber(dbl);
+    return bnFromLog10(Math.log10(20000) + (d - 1) * Math.log10(1.5));
   }
   /* Checkbox participation (STAGE 4 revision): a quest occupies
      a parallel slot only while it is CHECKED (st 'prog' + on).
@@ -1017,7 +1032,19 @@
      is granted exactly as before either way. */
   function v2QuestNotifyOn(){ return state.settings.questNotify !== false; }
   function v2FindNotifyOn(){ return state.settings.ntFind !== false; }
-  function v2QuestToastHtml(x){ return 'クエスト達成 <b>' + x.name + '</b>' + (x.growth ? '（蔦の成長 +' + x.growth + 'm）' : '') + (x.cycleLog ? '（輪の恵み 生産対数 +' + x.cycleLog + '）' : '') + (x.depth ? '（発掘の深さ +' + x.depth + '）' : ''); }
+  /* alpha.122: a notice's growth component may arrive as a
+     plain number (definition rewards, the offline bank's
+     totals) or as a BN (roots1's depth-priced grant); both
+     render through fmt from the BN, so a value past the
+     double ceiling prints as the amount actually priced
+     instead of the old raw-double text ("+Infinitym" past
+     depth 1728, exponential notation in the finite range). */
+  function v2NoticeGrowth(x){
+    if(!x || !x.growth) return '';
+    var g = toBN(x.growth);
+    return g.m ? '（蔦の成長 +' + fmt(g) + 'm）' : '';
+  }
+  function v2QuestToastHtml(x){ return 'クエスト達成 <b>' + x.name + '</b>' + v2NoticeGrowth(x) + (x.cycleLog ? '（輪の恵み 生産対数 +' + x.cycleLog + '）' : '') + (x.depth ? '（発掘の深さ +' + x.depth + '）' : ''); }
   function v2BatchEnd(){
     if(v2BatchDepth > 0) v2BatchDepth--;
     if(v2BatchDepth > 0 || !v2BatchQuests) return;
@@ -1026,9 +1053,9 @@
     if(!v2QuestNotifyOn()) qs = [];
     if(qs.length === 1) toast(v2QuestToastHtml(qs[0]));
     else if(qs.length > 1){
-      var gSum = 0, cSum = 0, dSum = 0;
-      qs.forEach(function(x){ gSum += x.growth || 0; cSum += x.cycleLog || 0; dSum += x.depth || 0; });
-      toast('<b>クエストを ' + qs.length + ' つ達成</b>' + (gSum ? '（蔦の成長 +' + gSum + 'm）' : '') + (cSum ? '（輪の恵み 生産対数 +' + cSum + '）' : '') + (dSum ? '（発掘の深さ +' + dSum + '）' : ''));
+      var gSum = BN_ZERO, cSum = 0, dSum = 0;
+      qs.forEach(function(x){ gSum = bnAdd(gSum, toBN(x.growth || 0)); cSum += x.cycleLog || 0; dSum += x.depth || 0; });
+      toast('<b>クエストを ' + qs.length + ' つ達成</b>' + (gSum.m ? '（蔦の成長 +' + fmt(gSum) + 'm）' : '') + (cSum ? '（輪の恵み 生産対数 +' + cSum + '）' : '') + (dSum ? '（発掘の深さ +' + dSum + '）' : ''));
     }
     if(finds === 1) toast(findHtml);
     else if(finds > 1) toast('<b>発掘で ' + finds + ' 件の発見</b>があったわ');
@@ -1092,9 +1119,12 @@
     /* beta.51: roots1's growth grant is priced by the depth held
        BEFORE this completion's own depth grant lands */
     var rootsDepthBefore = (q.dynReq === 'roots') ? digDepth() : 0;
-    var rootsGrowth = (q.dynReq === 'roots') ? vine2RootsGrowth(rootsDepthBefore) : 0;
+    /* alpha.122: a BN (see vine2RootsGrowth), null for every
+       other quest; the rm scaling goes through bnMulNum so a
+       grant past the double ceiling lands in full */
+    var rootsGrowth = (q.dynReq === 'roots') ? vine2RootsGrowth(rootsDepthBefore) : null;
     if(r.growth) v2.growth = bnAdd(v2.growth || BN_ZERO, bnFromNumber(r.growth * rm));
-    if(rootsGrowth) v2.growth = bnAdd(v2.growth || BN_ZERO, bnFromNumber(rootsGrowth * rm));
+    if(rootsGrowth) v2.growth = bnAdd(v2.growth || BN_ZERO, rm === 1 ? rootsGrowth : bnMulNum(rootsGrowth, rm));
     /* beta.14: an environment-family repeatable (q.layer set)
        banks its envLog ladder into that family's OWN layer
        accumulation instead of the generic pool. Every other

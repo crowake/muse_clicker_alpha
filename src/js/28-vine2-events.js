@@ -688,8 +688,12 @@
     if(r.growth) parts.push('成長 +' + v2Int(r.growth) + 'm');
     /* beta.51: roots1's growth grant is priced by the current
        depth (the value a completion right now would pay), and a
-       depth grant renders as its own component */
-    if(q && q.dynReq === 'roots') parts.push('成長 +' + v2Int(vine2RootsGrowth(digDepth())) + 'm');
+       depth grant renders as its own component.
+       alpha.122: the grant is a BN (see vine2RootsGrowth) and
+       renders through v2IntBN — the old v2Int read the double
+       form, which past depth 1728 was Infinity and printed as
+       "成長 +0m" while the grant itself was still priced. */
+    if(q && q.dynReq === 'roots') parts.push('成長 +' + v2IntBN(vine2RootsGrowth(digDepth())) + 'm');
     if(r.depth) parts.push('発掘の深さ +' + r.depth);
     /* beta.51: mq8's card carries the excavation opening as a
        reward line (the opening itself is derived from mq8's
