@@ -600,6 +600,17 @@
   }
   /* ---- vine2 panel rendering (inside the vine card) ---- */
   var vine2Sig = '';
+  /* alpha.126: the panel builds into three persistent parts —
+     head (title / summary / running strip / buff line / skill
+     choosers), tab body (the selected quest list), foot (event
+     history / owned skills / records) — and each part's
+     innerHTML is reassigned only when that part's string
+     actually changed. A subtab switch therefore rebuilds the
+     quest list alone: the common parts keep their DOM nodes,
+     so a pending skill choice or the running strip is never
+     disturbed by switching. The caches hold the last string
+     assigned to each part (null = nothing assigned yet). */
+  var vine2HeadHtml = null, vine2BodyHtml = null, vine2FootHtml = null;
   /* beta.25: full-rebuild throttle for this panel. The sig check
      in renderVine2 still decides WHAT changed; this timestamp
      decides WHEN the automatic path (the 250ms refresh loop) may
@@ -1027,10 +1038,54 @@
     if(!rows) return '';
     return '<div style="margin-bottom:10px;"><div style="font-weight:700;font-size:13px;color:var(--emerald-deep);margin-bottom:2px;">実行中</div>' + rows + '</div>';
   }
+  /* alpha.126: the vine pane's subtabs （メイン／繰り返し／
+     一回限り）, declared in PANEL_SUBTABS (33-panels) and
+     persisted as the settings key vine2Tab — the shopTab
+     pattern. The selection only steers which quest list the
+     tab body shows; the common parts (running strip, growth /
+     milestone / skill header) stay outside the tabs. Until
+     the side lists unlock (mq5 done) the effective tab is
+     always メイン and the other two buttons stay hidden, the
+     same "never name a hidden layer" rule the taskbar itself
+     follows. */
+  function vine2TabNow(){
+    if(!vine2SideUnlocked()) return 'main';
+    var t = state.settings.vine2Tab;
+    return (t === 'repeat' || t === 'once') ? t : 'main';
+  }
+  function applyVine2Tab(){
+    var bar = $('vine2Subtabs');
+    if(!bar) return;
+    var t = vine2TabNow(), side = vine2SideUnlocked();
+    bar.querySelectorAll('button[data-v2tab]').forEach(function(b){
+      var v = b.getAttribute('data-v2tab');
+      var on = v === t;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      if(v !== 'main') b.style.display = side ? '' : 'none';
+    });
+  }
+  (function initVine2Subtabs(){
+    var bar = $('vine2Subtabs');
+    if(!bar) return;
+    bar.querySelectorAll('button[data-v2tab]').forEach(function(b){
+      b.addEventListener('click', function(){
+        var v = b.getAttribute('data-v2tab');
+        setSetting('vine2Tab', (v === 'repeat' || v === 'once') ? v : 'main');
+        applyVine2Tab();
+        /* a player-driven render, like the card's own controls:
+           rebuild at once, throttle or not (28's renderVine2
+           keeps the common parts' nodes — see the part caches) */
+        vine2Sig = '';
+        renderVine(true);
+        saveGame(true);
+      });
+    });
+  })();
   function renderVine2(force){
     var box = $('vine2Box');
     if(!box) return;
-    if(!vineUnlocked()){ box.style.display = 'none'; vine2Sig = ''; vine2LastBuildAt = 0; return; }
+    if(!vineUnlocked()){ box.style.display = 'none'; vine2Sig = ''; vine2LastBuildAt = 0; vine2HeadHtml = vine2BodyHtml = vine2FootHtml = null; return; }
     box.style.display = '';
     var v2 = vine2();
     vine2TapSync();
@@ -1049,6 +1104,10 @@
       main ? main.id : 'none', vine2SideUnlocked() ? 1 : 0, Math.round((v2.questPow || 0) * 1000),
       v2.evtBuff ? (v2.evtBuff.kind + ':' + v2.evtBuff.mult + ':' + Math.max(0, Math.ceil((v2.evtBuff.until - Date.now()) / 1000))) : 'nobuff',
       (v2.evtHistory || []).map(function(hx){ return hx.text; }).join('~'), Math.floor(v2.evtTimer || 0), Math.floor(v2.evtNext || 0)];
+    /* alpha.126: the effective subtab is part of the signature,
+       so a tab switch (or the side unlocking, which changes the
+       effective tab) rebuilds even when nothing else moved. */
+    sigParts.push('tab:' + vine2TabNow());
     VINE_QUESTS.forEach(function(q){
       var s = v2.quests && v2.quests[q.id];
       if(s) sigParts.push(q.id + ':' + s.st + ':' + v2NumBN(s.prog) + ':' + (s.w || 1) + ':' + (s.on ? 1 : 0) + ':' + (s.count || 0) + ':' + Math.ceil(s.cd || 0));
@@ -1077,104 +1136,125 @@
     }
     vine2Sig = sig;
     vine2LastBuildAt = Date.now();
-    var h = '';
-    h += '<div style="border-top:1px dashed var(--card-line);margin-top:12px;padding-top:12px;">'
-      + '<h3 style="font-family:\'Kaisei Decol\',serif;font-size:16px;margin:0 0 6px;color:var(--emerald-deep);">蔦の巡り（重みの割り振りとクエスト）</h3>'
+    /* alpha.126: the three parts are built separately (see the
+       part caches above) — head and foot are common to every
+       tab, only the body follows the selected subtab. */
+    var tab = vine2TabNow();
+    var hHead = '', hBody = '', hFoot = '';
+    hHead += '<h3 style="font-family:\'Kaisei Decol\',serif;font-size:16px;margin:0 0 6px;color:var(--emerald-deep);">蔦の巡り（重みの割り振りとクエスト）</h3>'
       + '<p class="note v2sum" style="margin-bottom:8px;">総延長 <b>' + v2NumBN(total) + ' m</b>（本数 <b>' + v2IntBN(strands) + ' 本</b>／配分中 ' + v2IntBN(wT > 0 ? strands : BN_ZERO) + ' 本・未配分 ' + v2IntBN(wT > 0 ? BN_ZERO : strands) + ' 本）・成長速度 ' + (Math.round(vine2GrowthRate(false) * 1000) / 1000) + ' m/秒・兆しの力 ' + (v2.eventPower || 0) + ((v2.rewardPow || 0) > 0 ? '・繰り返し報酬 ×' + (Math.round(vine2RewardMult() * 100) / 100) : '') + '・並列枠 ' + vine2ProgCount() + ' / ' + vine2ParallelMax() + '</p>'
       + '<p class="note" style="margin-bottom:8px;">チェックしたクエストだけが並列枠を使って本数を受け取るわ。詳しくはヘルプへ。</p>';
-    h += vine2RunList();
+    hHead += vine2RunList();
     /* beta.20: the buff line keeps its slot even while no buff is
        active (invisible placeholder), so a buff starting or expiring
        no longer pushes everything below it up or down. */
     if(v2.evtBuff && v2.evtBuff.until > Date.now()){
-      h += '<p class="note v2evt" style="margin-bottom:8px;">出来事の追い風：<b>' + (VINE2_EVT_BUFF_LABEL[v2.evtBuff.kind] || 'バフ') + ' ×' + v2.evtBuff.mult + '</b>（あと約 ' + Math.max(0, Math.ceil((v2.evtBuff.until - Date.now()) / 1000)) + ' 秒）</p>';
+      hHead += '<p class="note v2evt" style="margin-bottom:8px;">出来事の追い風：<b>' + (VINE2_EVT_BUFF_LABEL[v2.evtBuff.kind] || 'バフ') + ' ×' + v2.evtBuff.mult + '</b>（あと約 ' + Math.max(0, Math.ceil((v2.evtBuff.until - Date.now()) / 1000)) + ' 秒）</p>';
     }else{
-      h += '<p class="note v2evt off" style="margin-bottom:8px;" aria-hidden="true">　</p>';
+      hHead += '<p class="note v2evt off" style="margin-bottom:8px;" aria-hidden="true">　</p>';
     }
     if(v2.pendingSkill && v2.pendingSkill.length){
-      h += '<div style="border:1.5px solid var(--gold-bright);border-radius:12px;padding:10px 12px;margin-bottom:10px;">'
+      hHead += '<div style="border:1.5px solid var(--gold-bright);border-radius:12px;padding:10px 12px;margin-bottom:10px;">'
         + '<div style="font-weight:700;margin-bottom:4px;">蔦が育ったわ。新しい力を1つ選んで。</div>'
         + '<div style="display:flex;flex-direction:column;gap:6px;">';
       v2.pendingSkill.forEach(function(id){
         var sd = VINE_SKILL_BY_ID[id];
-        if(sd) h += '<button type="button" data-v2act="skill" data-v2id="' + id + '" style="font-family:inherit;text-align:left;font-size:13.5px;font-weight:700;padding:9px 12px;border-radius:10px;border:1px solid var(--card-line);background:var(--bg);color:var(--ink);cursor:pointer;">' + sd.name + ' <span style="color:var(--gold);font-weight:700;">' + sd.desc + '</span></button>';
+        if(sd) hHead += '<button type="button" data-v2act="skill" data-v2id="' + id + '" style="font-family:inherit;text-align:left;font-size:13.5px;font-weight:700;padding:9px 12px;border-radius:10px;border:1px solid var(--card-line);background:var(--bg);color:var(--ink);cursor:pointer;">' + sd.name + ' <span style="color:var(--gold);font-weight:700;">' + sd.desc + '</span></button>';
       });
-      h += '</div></div>';
+      hHead += '</div></div>';
     }
     if(v2.bonusSkill && v2.bonusSkill.length){
-      h += '<div style="border:1.5px solid var(--gold-bright);border-radius:12px;padding:10px 12px;margin-bottom:10px;">'
+      hHead += '<div style="border:1.5px solid var(--gold-bright);border-radius:12px;padding:10px 12px;margin-bottom:10px;">'
         + '<div style="font-weight:700;margin-bottom:4px;">新しい芽吹きの力よ。1つ選んで。</div>'
         + '<div style="display:flex;flex-direction:column;gap:6px;">';
       v2.bonusSkill.forEach(function(id){
         var sd = VINE_SKILL_BY_ID[id];
-        if(sd) h += '<button type="button" data-v2act="skill" data-v2id="' + id + '" style="font-family:inherit;text-align:left;font-size:13.5px;font-weight:700;padding:9px 12px;border-radius:10px;border:1px solid var(--card-line);background:var(--bg);color:var(--ink);cursor:pointer;">' + sd.name + ' <span style="color:var(--gold);font-weight:700;">' + sd.desc + '</span></button>';
+        if(sd) hHead += '<button type="button" data-v2act="skill" data-v2id="' + id + '" style="font-family:inherit;text-align:left;font-size:13.5px;font-weight:700;padding:9px 12px;border-radius:10px;border:1px solid var(--card-line);background:var(--bg);color:var(--ink);cursor:pointer;">' + sd.name + ' <span style="color:var(--gold);font-weight:700;">' + sd.desc + '</span></button>';
       });
-      h += '</div></div>';
+      hHead += '</div></div>';
     }
-    h += v2SectionHead('main', 'メインクエスト', 'font-weight:700;font-size:13px;color:var(--ink-soft);margin-bottom:6px;');
-    if(!vine2Collapsed('main')){
-      if(main){
-        h += vine2QuestRow(main);
-      }else{
-        h += '<p class="note">メインクエストは今のところ全部達成したわ。……気配の先は、また新しい巡りで。</p>';
+    if(tab === 'main'){
+      hBody += v2SectionHead('main', 'メインクエスト', 'font-weight:700;font-size:13px;color:var(--ink-soft);margin-bottom:6px;');
+      if(!vine2Collapsed('main')){
+        if(main){
+          hBody += vine2QuestRow(main);
+        }else{
+          hBody += '<p class="note">メインクエストは今のところ全部達成したわ。……気配の先は、また新しい巡りで。</p>';
+        }
       }
     }
     if(vine2SideUnlocked()){
-      if(vine2ProgCount() >= vine2ParallelMax()) h += '<p class="note" style="margin-top:8px;">並列枠がいっぱいよ（' + vine2ParallelMax() + ' 件まで同時進行）。どれかのチェックを外すか達成すると、また入れられるわ。</p>';
-      h += '<div style="font-weight:700;font-size:13px;color:var(--ink-soft);margin:12px 0 6px;">繰り返しクエスト</div>';
-      /* beta.18: the load (tier) unlock conditions, stated once
-         for every family — gate quest names are pulled from the
-         quest definitions so they can never drift from the data */
-      h += '<p class="note" style="margin-bottom:8px;">負荷Ⅱはメインクエスト『' + (VINE_QUEST_BY_ID[VINE2_TIER_GATE[2]] ? VINE_QUEST_BY_ID[VINE2_TIER_GATE[2]].name : '') + '』、Ⅲは『' + (VINE_QUEST_BY_ID[VINE2_TIER_GATE[3]] ? VINE_QUEST_BY_ID[VINE2_TIER_GATE[3]].name : '') + '』、Ⅳは『' + (VINE_QUEST_BY_ID[VINE2_TIER_GATE[4]] ? VINE_QUEST_BY_ID[VINE2_TIER_GATE[4]].name : '') + '』達成で解放（全カテゴリ共通）</p>';
-      /* direction -> family -> tier, family name as the heading */
-      var V2_DIRS = [['env','環境バフ系'], ['self','蔦の力系'], ['evt','イベント強化系']];
-      V2_DIRS.forEach(function(dpair){
-        h += '<div style="font-weight:700;font-size:13px;color:var(--emerald-deep);margin:10px 0 4px;">' + dpair[1] + '</div>';
-        /* beta.15: one frame per family — the frame itself is
-           the family's row (its header carries the family name
-           and the collapse toggle under the same key as before) */
-        VINE2_FAMILIES.forEach(function(famDef){ if(famDef.dir === dpair[0]) h += vine2FrameRow(famDef); });
-      });
-      /* STAGE 4: the cycle capstone appears under its own
-         heading once MQ15 has closed the wheel (before that it
-         is neither shown nor startable) */
-      var cycRows = '';
-      VINE_QUESTS.forEach(function(q){ if(q.kind === 'repeat' && q.dir === 'cycle' && vine2QuestVisible(q)) cycRows += vine2QuestRow(q); });
-      if(cycRows){
-        h += v2SectionHead('cycle', '循環（閉じた輪）', 'font-weight:700;font-size:13px;color:var(--emerald-deep);margin:10px 0 4px;');
-        if(!vine2Collapsed('cycle')) h += '<p class="note" style="margin-bottom:6px;">輪の恵み <b>+' + (Math.round((v2.cycleLog || 0) * 10) / 10) + '</b>（生産対数）・輪が閉じた回数 <b>' + (v2.cycleTurns || 0) + ' 回</b>。輪を回すたび、恵みが少しずつ積み上がるわ。</p>' + cycRows;
+      if(tab === 'repeat'){
+        if(vine2ProgCount() >= vine2ParallelMax()) hBody += '<p class="note" style="margin-top:8px;">並列枠がいっぱいよ（' + vine2ParallelMax() + ' 件まで同時進行）。どれかのチェックを外すか達成すると、また入れられるわ。</p>';
+        hBody += '<div style="font-weight:700;font-size:13px;color:var(--ink-soft);margin:12px 0 6px;">繰り返しクエスト</div>';
+        /* beta.18: the load (tier) unlock conditions, stated once
+           for every family — gate quest names are pulled from the
+           quest definitions so they can never drift from the data */
+        hBody += '<p class="note" style="margin-bottom:8px;">負荷Ⅱはメインクエスト『' + (VINE_QUEST_BY_ID[VINE2_TIER_GATE[2]] ? VINE_QUEST_BY_ID[VINE2_TIER_GATE[2]].name : '') + '』、Ⅲは『' + (VINE_QUEST_BY_ID[VINE2_TIER_GATE[3]] ? VINE_QUEST_BY_ID[VINE2_TIER_GATE[3]].name : '') + '』、Ⅳは『' + (VINE_QUEST_BY_ID[VINE2_TIER_GATE[4]] ? VINE_QUEST_BY_ID[VINE2_TIER_GATE[4]].name : '') + '』達成で解放（全カテゴリ共通）</p>';
+        /* direction -> family -> tier, family name as the heading */
+        var V2_DIRS = [['env','環境バフ系'], ['self','蔦の力系'], ['evt','イベント強化系']];
+        V2_DIRS.forEach(function(dpair){
+          hBody += '<div style="font-weight:700;font-size:13px;color:var(--emerald-deep);margin:10px 0 4px;">' + dpair[1] + '</div>';
+          /* beta.15: one frame per family — the frame itself is
+             the family's row (its header carries the family name
+             and the collapse toggle under the same key as before) */
+          VINE2_FAMILIES.forEach(function(famDef){ if(famDef.dir === dpair[0]) hBody += vine2FrameRow(famDef); });
+        });
+        /* STAGE 4: the cycle capstone appears under its own
+           heading once MQ15 has closed the wheel (before that it
+           is neither shown nor startable) */
+        var cycRows = '';
+        VINE_QUESTS.forEach(function(q){ if(q.kind === 'repeat' && q.dir === 'cycle' && vine2QuestVisible(q)) cycRows += vine2QuestRow(q); });
+        if(cycRows){
+          hBody += v2SectionHead('cycle', '循環（閉じた輪）', 'font-weight:700;font-size:13px;color:var(--emerald-deep);margin:10px 0 4px;');
+          if(!vine2Collapsed('cycle')) hBody += '<p class="note" style="margin-bottom:6px;">輪の恵み <b>+' + (Math.round((v2.cycleLog || 0) * 10) / 10) + '</b>（生産対数）・輪が閉じた回数 <b>' + (v2.cycleTurns || 0) + ' 回</b>。輪を回すたび、恵みが少しずつ積み上がるわ。</p>' + cycRows;
+        }
+        /* beta.51: the root-digging repeatable gets its own
+           section once excavation is open (before that it is
+           neither shown nor startable). Frameless like the cycle
+           capstone: no load tiers, its requirement climbs with
+           its own completion count. */
+        var rootRows = '';
+        VINE_QUESTS.forEach(function(q){ if(q.kind === 'repeat' && q.dir === 'roots' && vine2QuestVisible(q)) rootRows += vine2QuestRow(q); });
+        if(rootRows){
+          hBody += v2SectionHead('roots', '根の発掘', 'font-weight:700;font-size:13px;color:var(--emerald-deep);margin:10px 0 4px;');
+          if(!vine2Collapsed('roots')) hBody += '<p class="note" style="margin-bottom:6px;">発掘の深さは今 <b>' + digDepth() + '</b> 段。根を伸ばすたびに1段ずつ深くなって、上限はないわ。</p>' + rootRows;
+        }
       }
-      /* beta.51: the root-digging repeatable gets its own
-         section once excavation is open (before that it is
-         neither shown nor startable). Frameless like the cycle
-         capstone: no load tiers, its requirement climbs with
-         its own completion count. */
-      var rootRows = '';
-      VINE_QUESTS.forEach(function(q){ if(q.kind === 'repeat' && q.dir === 'roots' && vine2QuestVisible(q)) rootRows += vine2QuestRow(q); });
-      if(rootRows){
-        h += v2SectionHead('roots', '根の発掘', 'font-weight:700;font-size:13px;color:var(--emerald-deep);margin:10px 0 4px;');
-        if(!vine2Collapsed('roots')) h += '<p class="note" style="margin-bottom:6px;">発掘の深さは今 <b>' + digDepth() + '</b> 段。根を伸ばすたびに1段ずつ深くなって、上限はないわ。</p>' + rootRows;
+      if(tab === 'once'){
+        hBody += v2SectionHead('once', '一回限りクエスト', 'font-weight:700;font-size:13px;color:var(--ink-soft);margin:12px 0 6px;');
+        if(!vine2Collapsed('once')) VINE_QUESTS.forEach(function(q){ if(q.kind === 'once' && vine2QuestState(q.id).st !== 'done' && vine2QuestVisible(q)) hBody += vine2QuestRow(q); });
       }
-      h += v2SectionHead('once', '一回限りクエスト', 'font-weight:700;font-size:13px;color:var(--ink-soft);margin:12px 0 6px;');
-      if(!vine2Collapsed('once')) VINE_QUESTS.forEach(function(q){ if(q.kind === 'once' && vine2QuestState(q.id).st !== 'done' && vine2QuestVisible(q)) h += vine2QuestRow(q); });
     }
     if(v2.evtHistory && v2.evtHistory.length){
-      h += '<div style="font-weight:700;font-size:13px;color:var(--ink-soft);margin:12px 0 6px;">最近の出来事</div>'
+      hFoot += '<div style="font-weight:700;font-size:13px;color:var(--ink-soft);margin:12px 0 6px;">最近の出来事</div>'
         + '<p class="note">' + v2.evtHistory.map(function(hx){ return hx.text; }).join('<br>') + '</p>';
     }
     var ownedSkills = VINE_SKILLS.filter(function(s3){ return sk[s3.id]; });
     if(ownedSkills.length){
-      h += '<div style="font-weight:700;font-size:13px;color:var(--ink-soft);margin:12px 0 6px;">所持スキル</div>'
+      hFoot += '<div style="font-weight:700;font-size:13px;color:var(--ink-soft);margin:12px 0 6px;">所持スキル</div>'
         + '<p class="note">' + ownedSkills.map(function(s3){ return s3.name + '（' + s3.desc + '）'; }).join(' ・ ') + '</p>';
     }
     if(v2.oqFlags && v2.oqFlags.records){
-      h += '<div style="font-weight:700;font-size:13px;color:var(--ink-soft);margin:12px 0 6px;">巡りの記録</div>'
+      hFoot += '<div style="font-weight:700;font-size:13px;color:var(--ink-soft);margin:12px 0 6px;">巡りの記録</div>'
         + '<p class="note">総延長 ' + v2NumBN(total) + ' m ・ 総成長 ' + v2NumBN(v2.growth || BN_ZERO) + ' m ・ 達成クエスト数 ' + vine2DoneCount() + ' ・ 兆しの力 ' + (v2.eventPower || 0) + ' ・ 環境の積み上げ（生産対数）+' + (Math.round((v2.envLog || 0) * 10) / 10)
         + ((vine2LayerLog('flower') + vine2LayerLog('bee') + vine2LayerLog('bird') + vine2LayerLog('seed') + vine2LayerLog('soil')) > 0 ? ' ・ 層別の積み上げ（生産対数）花 +' + (Math.round(vine2LayerLog('flower') * 1000) / 1000) + '／蜂 +' + (Math.round(vine2LayerLog('bee') * 1000) / 1000) + '／鳥 +' + (Math.round(vine2LayerLog('bird') * 1000) / 1000) + '／種 +' + (Math.round(vine2LayerLog('seed') * 1000) / 1000) + '／土壌 +' + (Math.round(vine2LayerLog('soil') * 1000) / 1000) : '')
         + ((v2.cycleTurns || 0) > 0 ? ' ・ 輪の恵み：輪は ' + v2.cycleTurns + ' 回まわり、生産対数 +' + (Math.round((v2.cycleLog || 0) * 10) / 10) : '') + '</p>';
     }
-    h += '</div>';
-    box.innerHTML = h;
+    /* alpha.126: the three parts live in persistent containers
+       inside the box; a part's innerHTML is reassigned only
+       when its string changed, so a subtab switch rebuilds the
+       quest list alone and the common parts keep their nodes. */
+    var v2HeadEl = $('vine2Head'), v2BodyEl = $('vine2TabBody'), v2FootEl = $('vine2Foot');
+    if(!v2HeadEl || !v2BodyEl || !v2FootEl){
+      box.innerHTML = '<div style="border-top:1px dashed var(--card-line);margin-top:12px;padding-top:12px;"><div id="vine2Head"></div><div id="vine2TabBody"></div><div id="vine2Foot"></div></div>';
+      v2HeadEl = $('vine2Head'); v2BodyEl = $('vine2TabBody'); v2FootEl = $('vine2Foot');
+      vine2HeadHtml = vine2BodyHtml = vine2FootHtml = null;
+    }
+    if(hHead !== vine2HeadHtml){ v2HeadEl.innerHTML = hHead; vine2HeadHtml = hHead; }
+    if(hBody !== vine2BodyHtml){ v2BodyEl.innerHTML = hBody; vine2BodyHtml = hBody; }
+    if(hFoot !== vine2FootHtml){ v2FootEl.innerHTML = hFoot; vine2FootHtml = hFoot; }
+    applyVine2Tab();
   }
   /* β verification hook (same pattern as window.__MUSE_COST__):
      lets the headless harness drive and read the vine2 system.

@@ -58,10 +58,12 @@
      the drawer's own transition. Panes without an entry never
      raise the strip. (This replaces the alpha.109 drawer foot:
      a strip inside the drawer, shown by its own display toggle.)
-     Future panes （果実園・鳥） join by adding one entry here and
+     The vine pane joined in alpha.126 (bar vine2Subtabs, key
+     vine2Tab, owned by 28-vine2-events); future panes （果実園・鳥） join by adding one entry here and
      a bar element of their own. */
   var PANEL_SUBTABS = {
-    shop: { bar: 'shopSubtabs', setting: 'shopTab' }
+    shop: { bar: 'shopSubtabs', setting: 'shopTab' },
+    vine: { bar: 'vine2Subtabs', setting: 'vine2Tab' }
   };
   (function relocatePanels(){
     function moveInto(el, parent){ if(el && parent) parent.appendChild(el); }
