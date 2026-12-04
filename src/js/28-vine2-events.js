@@ -238,26 +238,114 @@
     vine2CheckMilestones();
     v2BatchEnd();
   }
-  function vine2OfflineGrow(sec){
-    if(!vineUnlocked() || !(sec > 0)) return;
+  /* alpha.118: one offline work step — the work half of
+     vine2Tick over a chunk of at most one hour, minus the parts
+     that must never run offline: the random events (they simply
+     do not fire offline, as before) and the excavation (the
+     caller accrues it beside the step, below). The runaway
+     guard is the tick's own, carried over per chunk: each quest
+     is visited once per chunk, a repeatable's completion resets
+     its prog to zero, so no quest can complete more than once
+     per chunk and any overflow past the requirement is
+     discarded — the growth a completion banks can thicken the
+     strands later chunks hand out, never refire the same quest
+     inside the chunk that paid it. */
+  function vine2OfflineWorkStep(dt){
     var v2 = vine2();
-    /* the whole offline settlement is ONE batching unit, and it
-       never advances work quests at all — only growth and the
-       excavation accrue — so no repeatable can complete more
-       than the single grow-type completion here */
+    var qm = vine2QuestMult();
+    for(var i = 0; i < VINE_QUESTS.length; i++){
+      var q = VINE_QUESTS[i];
+      var s = v2.quests && v2.quests[q.id];
+      /* framed repeatables: only the frame's selected load,
+         exactly as in the tick */
+      if(!vine2QuestActive(q)) continue;
+      /* a tier locked by main-quest progress does not advance */
+      if(vine2TierLocked(q)) continue;
+      if(q.reqType === 'grow'){
+        if(bnCmp(vine2TotalBN(), bnFromNumber(vine2ReqOf(q))) >= 0) vine2CompleteQuest(q);
+      }else{
+        var effStrands = vine2QuestStrands(q.id);
+        /* the same BN progress composition as the tick (main
+           quests convert at VINE2_MAIN_PROG_MULT) */
+        if(bnCmp(effStrands, BN_ZERO) > 0) s.prog = bnAdd(toBN(s.prog), bnMulNum(effStrands, dt * qm * (q.kind === 'main' ? VINE2_MAIN_PROG_MULT : 1)));
+        if(bnCmp(toBN(s.prog), bnFromNumber(vine2ReqOf(q))) >= 0) vine2CompleteQuest(q);
+      }
+    }
+  }
+  function vine2OfflineGrow(sec){
+    if(!vineUnlocked() || !(sec > 0)) return null;
+    var v2 = vine2();
+    /* alpha.118: the offline settlement now settles the work
+       quests in full, on the bee path's shape — a finite loop
+       of chunks of at most one hour (36-offline.js), re-reading
+       the live state every chunk, so a main completed in one
+       chunk unlocks (and auto-checks) the next main for the
+       chunks after it, a tier gate lifted mid-absence starts
+       paying out, and questPow banked early lifts the quest
+       rate of the rest. The whole settlement stays ONE batching
+       unit, so every completion lands in the single summary
+       toast at the end.
+       Two parts deliberately keep their pre-alpha.118 shape:
+       - the base growth lands as ONE addition up front, at the
+         offline rate read once — the exact historical line.
+         Adding it per chunk instead would change the survey
+         total below (the survey reads the live strand count,
+         and the historical settlement surveyed the whole span
+         at the post-growth count), so growth and survey keep
+         matching the old settlement bit for bit wherever no
+         quest completes; quest work then runs on that same
+         post-growth strand count from the first chunk, the
+         convention the survey always used.
+       - events never fire offline (unchanged rule).
+       Returns the quest summary the offline report renders
+       ({ quests, growth, cycleLog, depth }) or null when no
+       quest completed. */
+    var growthBefore = { m: (v2.growth || BN_ZERO).m || 0, e: (v2.growth || BN_ZERO).e || 0 };
+    var doneBefore = vine2DoneCount();
+    var cycleBefore = v2.cycleLog || 0;
+    var depthBefore = digDepth();
+    var hitsBefore = v2.milestonesHit || 0;
     v2BatchBegin();
     vine2TapSync();
-    v2.growth = bnAdd(v2.growth || BN_ZERO, bnFromNumber(vine2GrowthRate(true) * sec));
-    /* STAGE 3: excavation also surveys offline, over the same
-       capped span the caller already applied (provisional) */
-    digSurveyAccrue(sec);
-    VINE_QUESTS.forEach(function(q){
-      if(q.reqType !== 'grow') return;
-      var s = v2.quests && v2.quests[q.id];
-      if(s && vine2QuestActive(q) && bnCmp(vine2TotalBN(), bnFromNumber(vine2ReqOf(q))) >= 0) vine2CompleteQuest(q);
-    });
-    vine2CheckMilestones();
+    /* the current main's one-time auto-check attempt, as the
+       tick makes it (a no-op once attempted, as there) */
+    vine2TryAutoCheckMain();
+    var baseRate = vine2GrowthRate(true);
+    if(baseRate > 0) v2.growth = bnAdd(v2.growth || BN_ZERO, bnFromNumber(baseRate * sec));
+    var remaining = sec;
+    while(remaining > 0){
+      var chunk = Math.min(3600, remaining);
+      remaining -= chunk;
+      vine2OfflineWorkStep(chunk);
+      /* STAGE 3: excavation also surveys offline, over the same
+         capped span the caller already applied (provisional) —
+         now accrued chunk by chunk beside the work, so finds
+         land inside the same batch */
+      digSurveyAccrue(chunk);
+      vine2CheckMilestones();
+    }
     v2BatchEnd();
+    var completions = vine2DoneCount() - doneBefore;
+    if(completions <= 0) return null;
+    /* the growth the completions themselves paid: the growth
+       delta minus the base addition above and minus any
+       milestone fallback (+500 m per milestone whose skill
+       pool was empty — that growth is the milestone's, not a
+       quest reward). Milestones consumed by a pending choice
+       are not counted in milestonesHit until the player picks,
+       so the hit delta is exactly the fallback count. */
+    var rewardGrowth = bnSub(v2.growth || BN_ZERO, growthBefore);
+    if(baseRate > 0) rewardGrowth = bnSub(rewardGrowth, bnFromNumber(baseRate * sec));
+    var fallback = (v2.milestonesHit || 0) - hitsBefore;
+    if(fallback > 0) rewardGrowth = bnSub(rewardGrowth, bnFromNumber(500 * fallback));
+    var rgNum = bnNumCapped(rewardGrowth, 1e15);
+    if(!(rgNum > 0)) rgNum = 0;
+    return {
+      quests: completions,
+      growth: Math.round(rgNum * 10) / 10,
+      cycleLog: Math.max(0, (v2.cycleLog || 0) - cycleBefore),
+      depth: Math.max(0, digDepth() - depthBefore)
+    };
   }
   function vine2DoneCount(){
     var n = 0, qs = vine2().quests || {};
