@@ -246,18 +246,29 @@ if ('serviceWorker' in navigator) {
         </div>
         <div class="shop" id="soilCard" style="display:none;">
           <h2>土壌<button class="helpbtn" type="button" data-help="help-soil" aria-label="土壌のヘルプ">？</button><span class="newtag" id="soilNew" style="display:none;">新規</span></h2>
-          <div id="digBox" style="display:none;">
-            <h3 style="font-family:'Kaisei Decol',serif;font-size:16px;margin:2px 0 6px;color:var(--emerald-deep);">発掘（根の調査）<button class="helpbtn" type="button" data-help="help-dig" aria-label="発掘と装備のヘルプ">？</button></h3>
-            <div id="digBody"></div>
+          <div class="subtabs" id="soilSubtabs" aria-label="土壌の切り替え">
+            <button type="button" data-soiltab="soil">土壌</button>
+            <button type="button" data-soiltab="dig">発掘</button>
+            <button type="button" data-soiltab="equip">装備</button>
           </div>
-          <div id="equipBox" style="display:none;">
-            <h3 style="font-family:'Kaisei Decol',serif;font-size:16px;margin:14px 0 6px;color:var(--emerald-deep);">装備</h3>
-            <div id="equipBody"></div>
+          <div id="soilSecSoil">
+            <p class="note" data-named>土は時間そのもので育つわ（タップでも生産でも早められない）。詳しくはヘルプへ。</p>
+            <p class="note" id="soilSummary" style="margin-bottom:6px;"></p>
+            <div class="pbar" aria-hidden="true"><div id="soilBar" style="background:#8a6d3b;"></div></div>
+            <p class="note" id="soilBoostInfo" style="margin-bottom:0;"></p>
           </div>
-          <p class="note" data-named>土は時間そのもので育つわ（タップでも生産でも早められない）。詳しくはヘルプへ。</p>
-          <p class="note" id="soilSummary" style="margin-bottom:6px;"></p>
-          <div class="pbar" aria-hidden="true"><div id="soilBar" style="background:#8a6d3b;"></div></div>
-          <p class="note" id="soilBoostInfo" style="margin-bottom:0;"></p>
+          <div id="soilSecDig">
+            <div id="digBox" style="display:none;">
+              <h3 style="font-family:'Kaisei Decol',serif;font-size:16px;margin:2px 0 6px;color:var(--emerald-deep);">発掘（根の調査）<button class="helpbtn" type="button" data-help="help-dig" aria-label="発掘と装備のヘルプ">？</button></h3>
+              <div id="digBody"></div>
+            </div>
+          </div>
+          <div id="soilSecEquip">
+            <div id="equipBox" style="display:none;">
+              <h3 style="font-family:'Kaisei Decol',serif;font-size:16px;margin:14px 0 6px;color:var(--emerald-deep);">装備</h3>
+              <div id="equipBody"></div>
+            </div>
+          </div>
         </div>
         <div class="shop" id="birdCard" style="display:none;">
           <h2>鳥たち<button class="helpbtn" type="button" data-help="help-bird" aria-label="鳥たちのヘルプ">？</button><span class="newtag" id="birdNew" style="display:none;">新規</span></h2>

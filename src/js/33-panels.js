@@ -68,7 +68,8 @@
     shop: { bar: 'shopSubtabs', setting: 'shopTab' },
     vine: { bar: 'vine2Subtabs', setting: 'vine2Tab' },
     fruit: { bar: 'fruitSubtabs', setting: 'fruitTab' },
-    bird: { bar: 'birdSubtabs', setting: 'birdTab' }
+    bird: { bar: 'birdSubtabs', setting: 'birdTab' },
+    soil: { bar: 'soilSubtabs', setting: 'soilTab' }
   };
   (function relocatePanels(){
     function moveInto(el, parent){ if(el && parent) parent.appendChild(el); }

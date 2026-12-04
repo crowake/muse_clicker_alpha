@@ -1500,6 +1500,11 @@
        ('work' = ワーク / 'breed' = 品種改良). Sanitizes to
        'work' on old saves. Display only. */
     { key:'birdTab',        def:'work',   type:'string', values:['work','breed'], fix:'enum' },
+    /* alpha.128: the soil pane's remembered subtab, same mould
+       ('soil' = 土壌 / 'dig' = 発掘 / 'equip' = 装備).
+       Sanitizes to 'soil' on old saves — the section the pane
+       has always opened with. Display only. */
+    { key:'soilTab',        def:'soil',   type:'string', values:['soil','dig','equip'], fix:'enum' },
     { key:'breedPay',       def:'base',   type:'string', values:['base','sp','mix'], fix:'enum' },
     { key:'toastLines',     def:0,        type:'number', values:[0,1,2,3,4], fix:'choice' },
     { key:'toastPos',       def:'bottom', type:'string', values:['bottom','top','center'], fix:'enum' },
