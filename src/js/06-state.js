@@ -1489,6 +1489,17 @@
        sanitizes to 'main' via the enum fix. Display only —
        no quest state reads or writes this key. */
     { key:'vine2Tab',       def:'main',   type:'string', values:['main','repeat','once'], fix:'enum' },
+    /* alpha.127: the orchard pane's remembered subtab, in the
+       shopTab mould ('plots' = 区画 / 'stock' = 所持種 /
+       'passive' = パッシブ). The pane reopens on the section
+       the player last looked at; an old save without the key
+       sanitizes to 'plots' via the enum fix — the field-first
+       order the pane has always opened with. Display only. */
+    { key:'fruitTab',       def:'plots',  type:'string', values:['plots','stock','passive'], fix:'enum' },
+    /* alpha.127: the bird pane's remembered subtab, same mould
+       ('work' = ワーク / 'breed' = 品種改良). Sanitizes to
+       'work' on old saves. Display only. */
+    { key:'birdTab',        def:'work',   type:'string', values:['work','breed'], fix:'enum' },
     { key:'breedPay',       def:'base',   type:'string', values:['base','sp','mix'], fix:'enum' },
     { key:'toastLines',     def:0,        type:'number', values:[0,1,2,3,4], fix:'choice' },
     { key:'toastPos',       def:'bottom', type:'string', values:['bottom','top','center'], fix:'enum' },

@@ -82,6 +82,11 @@ if ('serviceWorker' in navigator) {
         <div class="shop">
           <h2>果実園<button class="helpbtn" type="button" data-help="help-fruit" aria-label="果実と種のヘルプ">？</button></h2>
           <p class="note">株は成熟してから15分ごとに実を実らせるわ。収穫と植え付けはここでできるの。詳しくはヘルプへ。</p>
+          <div class="subtabs" id="fruitSubtabs" aria-label="果実園の切り替え">
+            <button type="button" data-fruittab="plots">区画</button>
+            <button type="button" data-fruittab="stock">所持種</button>
+            <button type="button" data-fruittab="passive">パッシブ</button>
+          </div>
           <div id="fruitPaneSlot"></div>
           <div class="garden-manage" id="gardenManage"></div>
         </div>
@@ -259,6 +264,10 @@ if ('serviceWorker' in navigator) {
           <p class="note">鳥は果実の種を遠くへ運び、遠方の株を植えるわ。詳しくはヘルプへ。</p>
           <p class="note" id="birdSummary" style="margin-bottom:6px;"></p>
           <p class="note" id="birdBoostInfo" style="margin-bottom:0;"></p>
+          <div class="subtabs" id="birdSubtabs" aria-label="鳥たちの切り替え">
+            <button type="button" data-birdtab="work">ワーク</button>
+            <button type="button" data-birdtab="breed">品種改良</button>
+          </div>
           <div class="bird-phase" id="birdJobsBox">
             <h3>鳥たち一人ひとり</h3>
             <p class="note" style="margin-bottom:6px;">鳥は1羽につき、1つの仕事だけを任せられるわ。詳しくはヘルプへ。</p>

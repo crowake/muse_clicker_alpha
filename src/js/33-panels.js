@@ -59,11 +59,16 @@
      raise the strip. (This replaces the alpha.109 drawer foot:
      a strip inside the drawer, shown by its own display toggle.)
      The vine pane joined in alpha.126 (bar vine2Subtabs, key
-     vine2Tab, owned by 28-vine2-events); future panes （果実園・鳥） join by adding one entry here and
-     a bar element of their own. */
+     vine2Tab, owned by 28-vine2-events); the orchard and the
+     birds joined in alpha.127 (bars fruitSubtabs / birdSubtabs,
+     keys fruitTab / birdTab, owned by 22-fruit-garden /
+     24-birds) — each by adding one entry here and a bar element
+     of their own, no mechanism changes. */
   var PANEL_SUBTABS = {
     shop: { bar: 'shopSubtabs', setting: 'shopTab' },
-    vine: { bar: 'vine2Subtabs', setting: 'vine2Tab' }
+    vine: { bar: 'vine2Subtabs', setting: 'vine2Tab' },
+    fruit: { bar: 'fruitSubtabs', setting: 'fruitTab' },
+    bird: { bar: 'birdSubtabs', setting: 'birdTab' }
   };
   (function relocatePanels(){
     function moveInto(el, parent){ if(el && parent) parent.appendChild(el); }

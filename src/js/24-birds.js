@@ -177,6 +177,40 @@
     else if(birdsFloor < cap * BIRD_PHRASE_HYST_RATIO) birdPhraseGathering = true;
     return birdPhraseGathering;
   }
+  /* alpha.127: the bird pane's subtabs （ワーク／品種改良）,
+     declared in PANEL_SUBTABS (33-panels) and persisted as
+     the settings key birdTab — the shopTab pattern. The
+     selection only flips which of the two standing boxes
+     (birdJobsBox / breedBox) is shown; the pane's summary
+     lines above them (birdSummary — with the alpha.97
+     hysteresis phrase — and birdBoostInfo) are the common
+     header and stay outside the tabs. Both lists keep
+     rendering underneath exactly as before, so work done
+     while its tab is hidden is already reflected when the
+     player switches over. */
+  function birdTabNow(){ return state.settings.birdTab === 'breed' ? 'breed' : 'work'; }
+  function applyBirdTab(){
+    var t = birdTabNow();
+    var jobs = $('birdJobsBox'), breed = $('breedBox'), bar = $('birdSubtabs');
+    if(jobs) jobs.style.display = (t === 'work') ? '' : 'none';
+    if(breed) breed.style.display = (t === 'breed') ? '' : 'none';
+    if(bar) bar.querySelectorAll('button[data-birdtab]').forEach(function(b){
+      var on = b.getAttribute('data-birdtab') === t;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+  (function initBirdSubtabs(){
+    var bar = $('birdSubtabs');
+    if(!bar) return;
+    bar.querySelectorAll('button[data-birdtab]').forEach(function(b){
+      b.addEventListener('click', function(){
+        setSetting('birdTab', b.getAttribute('data-birdtab') === 'breed' ? 'breed' : 'work');
+        applyBirdTab();
+        saveGame(true);
+      });
+    });
+  })();
   function renderBird(force){
     var card = $('birdCard');
     if(!card) return;
@@ -185,6 +219,7 @@
     var tile = $('statBirdTile');
     if(tile) tile.style.display = unl ? '' : 'none';
     if(!unl) return;
+    applyBirdTab();
     var b = state.bird;
     $('stSong').textContent = fmt(bnFloor(b.song || BN_ZERO));
     var birdPaneVis = !!force || paneOpen('bird');
