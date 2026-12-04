@@ -537,6 +537,28 @@
       v2.chan[layer][cd.id] = (Number(v2.chan[layer][cd.id]) || 0) + inc;
     });
   }
+  /* alpha.121: the same spread, banked n times at once for the
+     offline settlement's aggregated repeatable completions.
+     The per-completion share is identical every round (the
+     caller freezes the reward multiplier for the segment), so
+     multiplying the per-completion increments by n is exact —
+     including the pow10Sat channel conversion, which is applied
+     per completion here, NOT once to the summed total. */
+  function vine2ApplyEnvRewardN(layer, total, n){
+    if(!(n > 0)) return;
+    var v2 = vine2();
+    var defs = VINE2_CHAN_DEFS[layer] || [];
+    var cnt = 1 + defs.length;
+    var share = total / cnt;
+    if(!v2.layerLog || typeof v2.layerLog !== 'object') v2.layerLog = { flower:0, bee:0, bird:0, seed:0, soil:0 };
+    v2.layerLog[layer] = (Number(v2.layerLog[layer]) || 0) + share * n;
+    if(!v2.chan || typeof v2.chan !== 'object') v2.chan = defaultVine2().chan;
+    if(!v2.chan[layer] || typeof v2.chan[layer] !== 'object') v2.chan[layer] = {};
+    defs.forEach(function(cd){
+      var inc = (cd.kind === 'steps') ? share / SOIL_LOG_PER_STEP : pow10Sat(share) - 1;
+      v2.chan[layer][cd.id] = (Number(v2.chan[layer][cd.id]) || 0) + inc * n;
+    });
+  }
   /* beta.14 quest-section collapse: vine2.collapsed maps a
      section key to true while collapsed; a missing key means
      expanded (the default). Purely visual — the tick, the
@@ -1020,6 +1042,19 @@
     if(!v2FindNotifyOn()) return;
     if(v2BatchDepth > 0 && v2BatchQuests){ v2BatchFinds++; v2BatchFindHtml = html; return; }
     toast(html);
+  }
+  /* alpha.121: the bulk sibling of v2FindNotify, for the
+     offline excavation's bulk find conversion — n finds enter
+     the open batch's find count at once (the batch flush renders
+     the same 件 summary as for individually converted finds). */
+  function v2FindNotifyBulk(n){
+    if(!(n > 0) || !v2FindNotifyOn()) return;
+    if(v2BatchDepth > 0 && v2BatchQuests){
+      v2BatchFinds += n;
+      if(!v2BatchFindHtml) v2BatchFindHtml = '発掘で発見があったわ';
+      return;
+    }
+    toast('<b>発掘で ' + fmt(n) + ' 件の発見</b>があったわ');
   }
   /* beta.19 (PROVISIONAL): the repeat-quest reward multiplier.
      陽だまりへ伸びる banks the raw stack into vine2.rewardPow;

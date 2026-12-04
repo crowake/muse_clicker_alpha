@@ -506,6 +506,115 @@
     if(!digUnlocked() || !(dt > 0)) return;
     digSurveyAccrue(dt);
   }
+  /* alpha.121: the offline half of the finds conversion.
+     Online, digTick accrues every nominal tick and each
+     accrual converts at most 50 finds, so an hour online
+     converts at most 50 x 14,400. The historical offline
+     settlement accrued per chunk but converted only through
+     that accrual's own single pass — 50 finds per hour —
+     leaving the rest of the progress unconverted on the
+     player's return (the parity measurement, 2026-12-04:
+     3,600 finds converted against the online branch's
+     47,875,111 over 72h). This settles a chunk the online
+     way: accrue the chunk (whose own pass converts its first
+     50), then keep converting until the chunk's
+     tick-equivalent allowance is spent or the progress runs
+     out. The first finds of the settlement go through the
+     real digGrantFind path (real items fill the inventory as
+     they would online); past a plain-count bound the
+     remainder converts in bulk at the tier's expectations
+     (digBulkConvertFinds). A hidden tab converts nothing,
+     exactly as digProcessFinds already refuses there — the
+     accrued progress simply stays for the next pass. */
+  var DIG_OFFLINE_INDIVIDUAL = 1000; /* real grants per chunk before bulk conversion */
+  function digOfflineSettle(sec){
+    if(!digUnlocked() || !(sec > 0)) return;
+    var d = dig();
+    var allowance = 50 * Math.round(sec / 0.25);
+    var before = d.totalDug || 0;
+    digSurveyAccrue(sec);
+    var converted = (d.totalDug || 0) - before;
+    if(typeof document !== 'undefined' && document.hidden) return;
+    var individual = converted;
+    v2BatchBegin();
+    while(converted < allowance){
+      var req = digReqBN(d.tier || 1);
+      d.prog = toBN(d.prog);
+      if(bnCmp(d.prog, req) < 0) break;
+      if(individual < DIG_OFFLINE_INDIVIDUAL){
+        var b2 = d.totalDug || 0;
+        digProcessFinds();
+        var made = (d.totalDug || 0) - b2;
+        if(made <= 0) break;
+        converted += made;
+        individual += made;
+        continue;
+      }
+      var avail = digFloorDivCapped(d.prog, req, allowance - converted);
+      if(avail <= 0) break;
+      digBulkConvertFinds(avail);
+      converted += avail;
+    }
+    v2BatchEnd();
+  }
+  /* floor(a / b) for BNs, capped: returns cap when the true
+     quotient is at least cap. Log-space estimate, corrected
+     exactly against BN comparisons. */
+  function digFloorDivCapped(a, b, cap){
+    if(bnCmp(bnMulNum(b, cap), a) <= 0) return cap;
+    var q = Math.floor(Math.pow(10, bnLog10(a) - bnLog10(b)));
+    if(!(q >= 0)) q = 0;
+    if(q > cap) q = cap;
+    var guard = 0;
+    while(q < cap && bnCmp(bnMulNum(b, q + 1), a) <= 0 && guard++ < 8) q++;
+    while(q > 0 && bnCmp(bnMulNum(b, q), a) > 0 && guard++ < 16) q--;
+    return q;
+  }
+  /* Bulk conversion of n finds at the current tier, at the
+     exact expectations of the real draw: the kind split from
+     digFindWFor; seeds at their mean count (2 per find) and
+     the real type distribution (half 'all', else uniform
+     over the unlocked pool); items at the mean dismantle
+     yield — the rarity expectation over DIG_RARITY_W
+     truncated at the current cap, times the level
+     expectation over the tier's band, times 2 (the yield
+     formula itself). By the time bulk conversion runs, the
+     chunk's individual path has already filled the inventory
+     the way online play would; what remains would convert
+     to points at the item cap or through the auto-dismantle
+     filter, so the bulk books item finds as points. The
+     conversion count itself (totalDug) is exact; seeds,
+     points and totalFound are expectations — over the
+     counts involved, the real draw's own spread around them
+     is far below one part in a thousand. */
+  function digBulkConvertFinds(n){
+    var d = dig();
+    var t = digTierN(d.tier || 1);
+    d.prog = bnSub(toBN(d.prog), bnMulNum(digReqBN(t), n));
+    var w = digFindWFor(t);
+    var tot = w.seed + w.amber + w.fossil;
+    var seedFinds = n * (w.seed / tot);
+    var itemFinds = n * ((w.amber + w.fossil) / tot);
+    if(seedFinds > 0){
+      var seeds = seedFinds * 2;
+      addSeedStock('all', Math.round(seeds * 0.5));
+      var pool = seedPoolTypes();
+      for(var i = 0; i < pool.length; i++) addSeedStock(pool[i], Math.round(seeds * 0.5 / pool.length));
+    }
+    var itemCount = Math.round(itemFinds);
+    if(itemCount > 0){
+      var cap = digRarityCap(), wsum = 0, esum = 0;
+      for(var ri = 0; ri <= cap && ri < DIG_RARITY_W.length; ri++){ wsum += DIG_RARITY_W[ri]; esum += (ri + 1) * DIG_RARITY_W[ri]; }
+      var eYield = (esum / wsum) * (t + 3.5) * 2;
+      d.points = (Number(d.points) || 0) + Math.round(itemFinds * eYield);
+      d.totalFound = (d.totalFound || 0) + itemCount;
+      v2FindNotifyBulk(itemCount);
+    }
+    d.totalDug = (d.totalDug || 0) + n;
+    if(state.stats && t > (state.stats.digMaxTier || 0)) state.stats.digMaxTier = t;
+    digNoteFind('発掘で ' + n + ' 件の発見があった');
+    digSig = '';
+  }
   function digSetTier(t){
     var d = dig();
     d.tier = Math.min(digTierMax(), Math.max(1, Math.floor(Number(t) || 1)));

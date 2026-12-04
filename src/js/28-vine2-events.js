@@ -238,121 +238,270 @@
     vine2CheckMilestones();
     v2BatchEnd();
   }
-  /* alpha.120: one offline work step — the work half of
-     vine2Tick over a chunk of at most one hour, minus the parts
-     that must never run offline: the random events (they simply
-     do not fire offline, as before) and the excavation (the
-     caller accrues it beside the step, below).
-     The chunk is settled the way the bees settle theirs
-     (36-offline.js): the supply is fixed from the state at the
-     chunk's start, and everything the chunk's own completions
-     bank — growth, the Pow stacks, a lifted tier gate, the next
-     main's auto-check — only starts paying from the NEXT chunk,
-     so the settlement accelerates hour by hour instead of
-     compounding inside a single hour.
-     Concretely, at the chunk's start this step snapshots the
-     quest multiplier and, for every quest that is active and
-     unlocked at that moment, its strand share; a work quest's
-     budget for the chunk is that share over the chunk's
-     seconds, composed exactly as the tick composes one tick's
-     progress (main quests convert at VINE2_MAIN_PROG_MULT).
-     The budget then settles against the quest's kept progress:
-     a repeatable completes as many rounds as the two cover —
-     alpha.118's one-completion-per-chunk cap is gone (あけ's
-     correction 2026-12-04: settle each hour in full) — the
-     overflow past the last round CARRIES into the next round
-     instead of being discarded (the tick discards only one
-     tick's worth, a sliver; discarding a whole hour's surplus
-     would not be the same game), and whatever is left under
-     the requirement stays as progress, as it does between
-     ticks. A main or one-time quest still completes at most
-     once — it is done then — and a quest that only becomes
-     active mid-chunk (the next main, a freshly ungated tier)
-     holds no budget until the next chunk, the bee settlement's
-     rule. Grow-type quests judge against the chunk-start total
-     for the same reason (the base growth for the whole absence
-     has already landed before the first chunk, so nothing is
-     lost by it).
-     Safety valves, not design caps: a repeatable's rounds in a
-     chunk are bounded by its budget over its requirement,
-     which is finite for any finite supply — but two absurd
-     states could still spin: a budget so large the round count
-     is astronomical, and a BN subtraction that stops shrinking
-     the remainder once the requirement falls below the
-     mantissa's reach. The round guards below (per quest per
-     chunk, and one for the whole settlement) plus the
-     stagnation break keep every settlement finite; a tripped
-     guard leaves the unspent remainder as progress (a state
-     the game already keeps — an over-requirement progress is
-     drained by later chunks, later settlements and online
-     ticks), and the trip count rides the settlement's result
-     so verification can prove the valves stay shut in real
+  /* alpha.121: the offline work settlement, rebuilt to match
+     the online processing BY CALCULATION （あけ's decision
+     2026-12-04: the online processing is the spec — the
+     offline settlement must land where the online one lands).
+     The parity measurement behind the decision (2026-12-04)
+     showed alpha.120's hour-frozen settlement overshooting
+     the online result by up to x33 on active saves: online, a
+     quest completes at most once per nominal tick (dt =
+     0.25s, 14,400 ticks an hour), the completing tick's
+     overflow is discarded, and every reward lands the moment
+     it is earned, so strands and multipliers compound inside
+     the hour. alpha.120 froze the supply for the whole hour
+     and carried overflow across rounds — a different game in
+     both directions.
+     The settlement now walks the absence in SEGMENTS of at
+     most VINE2_OFFLINE_SEG_TICKS nominal ticks (60s), and
+     inside a segment settles each quest in the tick's own
+     order with the tick's own arithmetic, in closed form:
+     - the quest multiplier is read once per segment (the
+       tick reads it once per tick);
+     - a work quest's per-tick inflow is its strand share
+       read live at its turn — completions banked by earlier
+       quests in the same segment already grow it, as they do
+       inside a tick;
+     - a repeatable's completions over the segment follow the
+       tick recurrence exactly (add the inflow, complete
+       once, discard the overflow) — solved in closed form,
+       never iterated round by round, and banked in aggregate
+       with every per-completion add applied N times at once;
+     - a main / one-time quest completes through the real
+       vine2CompleteQuest at its calculated completion tick:
+       the segment ends there, so the next segment re-reads
+       participation, weights and tier gates in the new
+       state, as the following tick would;
+     - roots1 （根を伸ばす） keeps real completions (its
+       requirement climbs with its own count and its growth
+       grant is priced by the current depth), jumping between
+       completions in closed form;
+     - grow-type quests judge against the live total at each
+       segment boundary.
+     What stays approximated, and which way it leans:
+     - within a segment a quest's inflow is frozen at its
+       turn's strand count, so the growth its own completions
+       bank during the segment only feeds its inflow from the
+       next segment (online: from the next tick) — the
+       offline side lags by at most one segment (60s) of
+       compounding;
+     - quests after a completing main in the segment's order
+       settle their completion tick at the pre-completion
+       shares (online: post-completion) — one tick's worth;
+     - the rewardPow family's own multiplier is evaluated at
+       the segment's midpoint (its completions move it as
+       they bank); other quests read it at their turn, as the
+       tick reads it at each completion.
+     Events still never fire offline, and the excavation now
+     converts its finds at the online rate beside the work
+     (digOfflineSettle, 29-dig.js).
+     The one remaining iteration is roots1's real completions;
+     the valve below counts ONLY those calls and is a true
+     emergency bound — roots1's ladder makes its completion
+     count grow like the square root of the work done, so
+     real-play saves stay far under it at any absence the
+     offline cap allows (72h). A trip leaves roots1's
+     progress as it stands and rides the settlement's result
+     so verification can prove the valve stays shut in real
      play. */
-  var VINE2_OFFLINE_ROUND_GUARD = 1000000; /* rounds per quest per chunk — safety valve */
-  var VINE2_OFFLINE_TOTAL_GUARD = 4000000; /* rounds per settlement — safety valve */
-  var v2OfflineRounds = 0, v2OfflineGuardTrips = 0;
-  function vine2OfflineWorkStep(dt){
+  var VINE2_OFFLINE_SEG_TICKS = 240; /* nominal ticks per segment (60s) */
+  var VINE2_OFFLINE_ROOTS_GUARD = 4000000; /* real roots1 completions per settlement — emergency valve */
+  var v2OfflineRounds = 0, v2OfflineGuardTrips = 0, v2OfflineRootsCalls = 0;
+  /* The smallest q in [1, maxQ] with den * q >= num (both
+     BN), given den * maxQ >= num. Log-space estimate,
+     corrected exactly against BN comparisons. */
+  function v2OffCeilDiv(num, den, maxQ){
+    var q = Math.ceil(Math.pow(10, bnLog10(num) - bnLog10(den)));
+    if(!(q >= 1)) q = 1;
+    if(q > maxQ) q = maxQ;
+    var guard = 0;
+    while(q < maxQ && bnCmp(bnMulNum(den, q), num) < 0 && guard++ < 8) q++;
+    while(q > 1 && bnCmp(bnMulNum(den, q - 1), num) >= 0 && guard++ < 16) q--;
+    return q;
+  }
+  /* The tick recurrence of one repeatable over T ticks with
+     a frozen per-tick inflow, in closed form: each tick adds
+     the inflow; on reaching the requirement the quest
+     completes ONCE and its progress resets to zero (the
+     completing tick's overflow is discarded, exactly as the
+     tick discards it). Returns { n, prog }: the completion
+     count and the kept remainder. */
+  function v2OffRepeatSpan(prog, inflow, reqBN, T){
+    var p = toBN(prog);
+    var n = 0;
+    if(!(T > 0)) return { n:0, prog:p };
+    if(bnCmp(p, reqBN) >= 0){
+      /* a kept over-requirement progress completes on the
+         first tick (the tick adds, then judges) */
+      n = 1; p = BN_ZERO; T -= 1;
+      if(T <= 0) return { n:n, prog:p };
+    }
+    if(bnCmp(inflow, BN_ZERO) <= 0) return { n:n, prog:p };
+    var need = bnSub(reqBN, p);
+    if(bnCmp(bnMulNum(inflow, T), need) < 0) return { n:n, prog:bnAdd(p, bnMulNum(inflow, T)) };
+    var k1 = v2OffCeilDiv(need, inflow, T);
+    n += 1; T -= k1; p = BN_ZERO;
+    if(T <= 0) return { n:n, prog:p };
+    if(bnCmp(bnMulNum(inflow, T), reqBN) < 0) return { n:n, prog:bnMulNum(inflow, T) };
+    var k = v2OffCeilDiv(reqBN, inflow, T);
+    n += Math.floor(T / k);
+    return { n:n, prog:bnMulNum(inflow, T % k) };
+  }
+  /* N completions of one repeatable, banked at once:
+     vine2CompleteQuest's repeatable path with every
+     per-completion add applied N times. rm is the reward
+     multiplier read at the quest's turn (the caller passes
+     the midpoint value for the rewardPow family itself).
+     The batch entry carries the segment's totals in the same
+     (definition, unscaled) fields v2QuestNotify banks per
+     completion, so the summary toast totals are unchanged. */
+  function vine2OfflineBankRepeat(q, s, N, rm){
+    if(!(N > 0)) return;
     var v2 = vine2();
-    if(v2OfflineRounds >= VINE2_OFFLINE_TOTAL_GUARD) return;
-    /* ---- freeze the chunk's supply at its start ---- */
+    var r = q.reward || {};
+    var effRm = (q.dir !== 'cycle') ? rm : 1;
+    if(r.growth) v2.growth = bnAdd(v2.growth || BN_ZERO, bnFromNumber(r.growth * effRm * N));
+    if(r.envLog){
+      if(q.layer) vine2ApplyEnvRewardN(q.layer, r.envLog * effRm, N);
+      else v2.envLog = (v2.envLog || 0) + r.envLog * effRm * N;
+    }
+    if(r.selfPow) v2.selfPow = (v2.selfPow || 0) + r.selfPow * effRm * N;
+    if(r.questPow) v2.questPow = (v2.questPow || 0) + r.questPow * effRm * N;
+    if(r.retPow) v2.retPow = (v2.retPow || 0) + r.retPow * effRm * N;
+    if(r.rewardPow) v2.rewardPow = (v2.rewardPow || 0) + r.rewardPow * effRm * N;
+    if(r.eventPower) v2.eventPower = (v2.eventPower || 0) + r.eventPower * effRm * N;
+    if(r.evtBoost){
+      if(!v2.evtBoost || typeof v2.evtBoost !== 'object') v2.evtBoost = {};
+      for(var bk in r.evtBoost) v2.evtBoost[bk] = (Number(v2.evtBoost[bk]) || 0) + r.evtBoost[bk] * effRm * N;
+    }
+    if(r.cycleLog) v2.cycleLog = (v2.cycleLog || 0) + r.cycleLog * effRm * N;
+    if(r.cycleTurn) v2.cycleTurns = (v2.cycleTurns || 0) + r.cycleTurn * N;
+    s.count = (s.count || 0) + N;
+    v2OfflineRounds += N;
+    if(v2BatchDepth > 0 && v2BatchQuests && v2FindNotifyOn()){
+      v2BatchQuests.push({ name:q.name, growth:(r.growth || 0) * N, cycleLog:(r.cycleLog || 0) * N, depth:(r.depth || 0) * N });
+    }
+    vine2CheckMilestones();
+  }
+  /* roots1 （根を伸ばす）, settled with real completions: its
+     requirement climbs with its own count and its growth
+     grant is priced by the current depth, so neither can be
+     aggregated — but the ticks BETWEEN completions still
+     jump in closed form. */
+  function vine2OfflineRoots(q, s, inflow, T){
+    var left = T;
+    while(left > 0){
+      if(v2OfflineRootsCalls >= VINE2_OFFLINE_ROOTS_GUARD){ v2OfflineGuardTrips++; return; }
+      var reqBN = bnFromNumber(vine2ReqOf(q));
+      var p = toBN(s.prog);
+      if(bnCmp(p, reqBN) >= 0){
+        vine2CompleteQuest(q);
+        v2OfflineRounds++;
+        v2OfflineRootsCalls++;
+        left -= 1;
+        continue;
+      }
+      if(bnCmp(inflow, BN_ZERO) <= 0) return;
+      var need = bnSub(reqBN, p);
+      if(bnCmp(bnMulNum(inflow, left), need) < 0){ s.prog = bnAdd(p, bnMulNum(inflow, left)); return; }
+      var k = v2OffCeilDiv(need, inflow, left);
+      s.prog = bnAdd(p, bnMulNum(inflow, k));
+      left -= k;
+      vine2CompleteQuest(q);
+      v2OfflineRounds++;
+      v2OfflineRootsCalls++;
+    }
+  }
+  /* One segment of the work settlement: up to
+     VINE2_OFFLINE_SEG_TICKS nominal ticks. Returns the
+     ticks consumed — fewer than asked when a main /
+     one-time quest completed mid-segment (the segment ends
+     at that tick), zero when a grow-type quest completed at
+     its boundary. */
+  function vine2OfflineSegment(T){
+    var v2 = vine2();
+    var gi, gq;
+    for(gi = 0; gi < VINE_QUESTS.length; gi++){
+      gq = VINE_QUESTS[gi];
+      if(gq.reqType !== 'grow') continue;
+      if(!vine2QuestActive(gq) || vine2TierLocked(gq)) continue;
+      if(bnCmp(vine2TotalBN(), bnFromNumber(vine2ReqOf(gq))) >= 0){ vine2CompleteQuest(gq); return 0; }
+    }
     var qm = vine2QuestMult();
-    var total0 = vine2TotalBN();
+    /* plan: at the segment's start, the earliest main /
+       one-time completion tick (the inflow there is the
+       planning value; the settle pass re-reads each quest's
+       inflow at its turn) */
     var jobs = [];
+    var earliest = Infinity, earliestJob = null;
     for(var i = 0; i < VINE_QUESTS.length; i++){
       var q = VINE_QUESTS[i];
-      /* framed repeatables: only the frame's selected load,
-         exactly as in the tick */
+      if(q.reqType === 'grow') continue;
       if(!vine2QuestActive(q)) continue;
-      /* a tier locked by main-quest progress at the chunk's
-         start does not advance in this chunk */
       if(vine2TierLocked(q)) continue;
       var s = v2.quests && v2.quests[q.id];
       if(!s) continue;
-      if(q.reqType === 'grow'){ jobs.push({ q:q, s:s, grow:true }); continue; }
-      var effStrands = vine2QuestStrands(q.id);
-      /* the same BN budget composition as the tick's progress
-         (main quests convert at VINE2_MAIN_PROG_MULT) */
-      var budget = bnCmp(effStrands, BN_ZERO) > 0
-        ? bnMulNum(effStrands, dt * qm * (q.kind === 'main' ? VINE2_MAIN_PROG_MULT : 1))
+      var strands = vine2QuestStrands(q.id);
+      var a = bnCmp(strands, BN_ZERO) > 0
+        ? bnMulNum(strands, 0.25 * qm * (q.kind === 'main' ? VINE2_MAIN_PROG_MULT : 1))
         : BN_ZERO;
-      jobs.push({ q:q, s:s, budget:budget });
+      var job = { q:q, s:s, a:a, k1:Infinity };
+      if(q.kind !== 'repeat'){
+        var reqBN0 = bnFromNumber(vine2ReqOf(q));
+        var p0 = toBN(s.prog);
+        if(bnCmp(p0, reqBN0) >= 0) job.k1 = 1;
+        else if(bnCmp(a, BN_ZERO) > 0){
+          var need0 = bnSub(reqBN0, p0);
+          if(bnCmp(bnMulNum(a, T), need0) >= 0) job.k1 = v2OffCeilDiv(need0, a, T);
+        }
+        if(job.k1 < earliest){ earliest = job.k1; earliestJob = job; }
+      }
+      jobs.push(job);
     }
-    /* ---- settle the frozen supply, quest by quest ---- */
+    var segTicks = (earliest === Infinity) ? T : Math.min(T, earliest);
+    /* settle, in the tick's quest order */
     for(var j = 0; j < jobs.length; j++){
-      var job = jobs[j], qq = job.q, ss = job.s;
-      if(job.grow){
-        if(bnCmp(total0, bnFromNumber(vine2ReqOf(qq))) >= 0) vine2CompleteQuest(qq);
+      var jb = jobs[j], qq = jb.q, ss = jb.s;
+      var strandsNow = vine2QuestStrands(qq.id);
+      var aNow = bnCmp(strandsNow, BN_ZERO) > 0
+        ? bnMulNum(strandsNow, 0.25 * qm * (qq.kind === 'main' ? VINE2_MAIN_PROG_MULT : 1))
+        : BN_ZERO;
+      if(qq.id === 'roots1'){ vine2OfflineRoots(qq, ss, aNow, segTicks); continue; }
+      if(qq.kind === 'repeat'){
+        var span = v2OffRepeatSpan(ss.prog, aNow, bnFromNumber(vine2ReqOf(qq)), segTicks);
+        if(span.n > 0){
+          var rm = vine2RewardMult();
+          if(qq.reward && qq.reward.rewardPow){
+            /* the family's own completions move the reward
+               multiplier as they bank — read it at the
+               segment's midpoint instead of its start */
+            var midX = Math.max(0, (v2.rewardPow || 0) + 0.5 * span.n * qq.reward.rewardPow * rm);
+            rm = 1 + midX / (1 + midX / VINE2_REWARD_CAP);
+          }
+          vine2OfflineBankRepeat(qq, ss, span.n, rm);
+        }
+        ss.prog = span.prog;
+        ss.cd = 0;
         continue;
       }
-      var avail = bnAdd(toBN(ss.prog), job.budget);
-      var req = vine2ReqOf(qq);
-      var doneAny = false, rounds = 0;
-      while(req > 0 && bnCmp(avail, bnFromNumber(req)) >= 0){
-        vine2CompleteQuest(qq);
-        doneAny = true;
-        if(qq.kind !== 'repeat') break;
-        v2OfflineRounds++; rounds++;
-        var rest = bnSub(avail, bnFromNumber(req));
-        if(bnCmp(rest, avail) >= 0 || rounds >= VINE2_OFFLINE_ROUND_GUARD || v2OfflineRounds >= VINE2_OFFLINE_TOTAL_GUARD){
-          /* stagnation (the requirement fell under the BN
-             mantissa's reach) or a safety valve tripped: keep
-             the unspent remainder as progress and stop this
-             quest for this chunk */
-          v2OfflineGuardTrips++;
-          avail = rest;
-          break;
-        }
-        avail = rest;
-        /* roots1's requirement climbs with its own count —
-           re-read it for the next round, as the tick does */
-        req = vine2ReqOf(qq);
-      }
-      /* a completed main / one-time quest keeps the prog its
-         completion left (the full requirement); everything
-         else — an untouched quest, a repeatable between
-         rounds — takes the settled remainder as its progress */
-      if(!doneAny || qq.kind === 'repeat') ss.prog = avail;
-      if(v2OfflineRounds >= VINE2_OFFLINE_TOTAL_GUARD) break;
+      if(jb === earliestJob) continue; /* completes below, through the real path */
+      ss.prog = bnAdd(toBN(ss.prog), bnMulNum(aNow, segTicks));
+    }
+    if(earliestJob) vine2CompleteQuest(earliestJob.q);
+    vine2CheckMilestones();
+    return segTicks;
+  }
+  function vine2OfflineWorkStep(dt){
+    var ticksLeft = Math.round(dt / 0.25);
+    /* segments consume at least one tick each, except a
+       grow-type completion, which consumes none but advances
+       the state — the iteration bound below is the pure
+       emergency stop for a state that somehow never advances */
+    var guard = ticksLeft + 4096;
+    while(ticksLeft > 0){
+      if(guard-- <= 0){ v2OfflineGuardTrips++; break; }
+      var used = vine2OfflineSegment(Math.min(VINE2_OFFLINE_SEG_TICKS, ticksLeft));
+      if(used > 0) ticksLeft -= used;
     }
   }
   function vine2OfflineGrow(sec){
@@ -380,10 +529,12 @@
          post-growth strand count from the first chunk, the
          convention the survey always used.
        - events never fire offline (unchanged rule).
-       alpha.120: each chunk's work step now settles its hour
-       in full against the supply frozen at the chunk's start
-       (see vine2OfflineWorkStep) — the loop's shape is
-       unchanged, only the step's insides moved.
+       alpha.121: each chunk's work step now reproduces the
+       nominal online tick processing of its hour by
+       calculation (see vine2OfflineWorkStep above) — the
+       loop's shape is unchanged, only the step's insides
+       moved, and the excavation beside it converts its finds
+       at the online rate (digOfflineSettle).
        Returns the quest summary the offline report renders
        ({ quests, growth, cycleLog, depth }) or null when no
        quest completed. The extra guardTrips field is not
@@ -391,6 +542,7 @@
        safety valves never trip in real play. */
     v2OfflineRounds = 0;
     v2OfflineGuardTrips = 0;
+    v2OfflineRootsCalls = 0;
     var growthBefore = { m: (v2.growth || BN_ZERO).m || 0, e: (v2.growth || BN_ZERO).e || 0 };
     var doneBefore = vine2DoneCount();
     var cycleBefore = v2.cycleLog || 0;
@@ -411,8 +563,10 @@
       /* STAGE 3: excavation also surveys offline, over the same
          capped span the caller already applied (provisional) —
          now accrued chunk by chunk beside the work, so finds
-         land inside the same batch */
-      digSurveyAccrue(chunk);
+         land inside the same batch. alpha.121: the chunk's
+         finds convert at the online rate (50 per nominal
+         tick), not just the accrual call's own 50 */
+      digOfflineSettle(chunk);
       vine2CheckMilestones();
     }
     v2BatchEnd();
