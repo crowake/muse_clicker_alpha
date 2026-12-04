@@ -1139,6 +1139,30 @@
        (the dig section itself stays inside the soil pane; the
        soil tab carries the 新規 badge until it is opened) */
     if(q.id === 'mq8') say('土の下で、根が何か硬いものに触れたわ。……化石と、琥珀。土壌で、根の発掘が始まるわ');
+    /* alpha.119: main-quest weight inheritance (あけ's decision
+       2026-12-04). A quest's weight is its own persistent value
+       and completion never resets it (see the else branch above),
+       but the main line is a single spine: the next main starts
+       from the final weight of the main that just completed, so
+       the player's settled split survives the hand-off instead of
+       silently returning to 1 on every new main. The write lands
+       only while the next main is still 'avail' (untouched): a
+       main becomes startable — and its weight allocatable, which
+       needs participation — only once it is the current main,
+       i.e. after this completion, so this can never overwrite a
+       value the player set on that quest itself. Chaining is
+       automatic: whatever value the next main holds when IT
+       completes is what the following main inherits. Every
+       completion path (online tick, the alpha.118 offline
+       settlement, the debug complete hook) funnels through this
+       function, so the inheritance applies uniformly. */
+    if(q.kind === 'main'){
+      var nxtM = vine2CurrentMain();
+      if(nxtM && nxtM.id !== q.id){
+        var nsM = vine2QuestState(nxtM.id);
+        if(nsM.st === 'avail') nsM.w = Math.max(1, Math.round(s.w || 1));
+      }
+    }
     /* beta.11: completing a main makes the next main available —
        that unlock moment gets its single auto-check attempt now,
        while the slot state is exactly what the completion left */
