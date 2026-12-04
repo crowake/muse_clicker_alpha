@@ -199,36 +199,33 @@ if ('serviceWorker' in navigator) {
           <div class="pbar" aria-hidden="true"><div id="beeBar_gather" style="background:#c9a227;"></div><div id="beeBar_pollinate" style="background:#e58bb1;"></div><div id="beeBar_auto" style="background:#5b8fd6;"></div></div>
           <div id="beeJobs">
             <div class="setrow">
-              <div><div class="sname">採蜜 <span id="beePct_gather">0</span>%（<span id="beeN_gather">0</span> 匹）</div><div class="sdesc">花を訪れて蜂蜜を集める仕事。蜂蜜は「捧げる」ことで力になる。</div></div>
+              <div><div class="sname">採蜜 重み <span id="beeW_gather">0</span>（実効 <span id="beeShare_gather">0</span>%・<span id="beeN_gather">0</span> 匹）</div><div class="sdesc">花を訪れて蜂蜜を集める仕事。蜂蜜は「捧げる」ことで力になる。</div></div>
               <div class="seg">
-                <button type="button" data-job="gather" data-act="min">min</button>
+                <button type="button" data-job="gather" data-act="zero">0</button>
                 <button type="button" data-job="gather" data-act="-10">−10</button>
                 <button type="button" data-job="gather" data-act="-1">−1</button>
                 <button type="button" data-job="gather" data-act="1">＋1</button>
                 <button type="button" data-job="gather" data-act="10">＋10</button>
-                <button type="button" data-job="gather" data-act="max">max</button>
               </div>
             </div>
             <div class="setrow">
-              <div><div class="sname">受粉 <span id="beePct_pollinate">0</span>%（<span id="beeN_pollinate">0</span> 匹）</div><div class="sdesc">花を受粉させて「受粉した花」にする仕事。蓄えは生産を押し上げ、果実園の実りにもなる。</div></div>
+              <div><div class="sname">受粉 重み <span id="beeW_pollinate">0</span>（実効 <span id="beeShare_pollinate">0</span>%・<span id="beeN_pollinate">0</span> 匹）</div><div class="sdesc">花を受粉させて「受粉した花」にする仕事。蓄えは生産を押し上げ、果実園の実りにもなる。</div></div>
               <div class="seg">
-                <button type="button" data-job="pollinate" data-act="min">min</button>
+                <button type="button" data-job="pollinate" data-act="zero">0</button>
                 <button type="button" data-job="pollinate" data-act="-10">−10</button>
                 <button type="button" data-job="pollinate" data-act="-1">−1</button>
                 <button type="button" data-job="pollinate" data-act="1">＋1</button>
                 <button type="button" data-job="pollinate" data-act="10">＋10</button>
-                <button type="button" data-job="pollinate" data-act="max">max</button>
               </div>
             </div>
             <div class="setrow">
-              <div><div class="sname">オートクリック <span id="beePct_auto">0</span>%（<span id="beeN_auto">0</span> 匹）</div><div class="sdesc">割り振った蜂が水晶玉を自動でタップしてくれる仕事。蜂が増えるのは仕事ではなく、花に集まる自然な増え方になった。</div></div>
+              <div><div class="sname">オートクリック 重み <span id="beeW_auto">0</span>（実効 <span id="beeShare_auto">0</span>%・<span id="beeN_auto">0</span> 匹）</div><div class="sdesc">割り振った蜂が水晶玉を自動でタップしてくれる仕事。蜂が増えるのは仕事ではなく、花に集まる自然な増え方になった。</div></div>
               <div class="seg">
-                <button type="button" data-job="auto" data-act="min">min</button>
+                <button type="button" data-job="auto" data-act="zero">0</button>
                 <button type="button" data-job="auto" data-act="-10">−10</button>
                 <button type="button" data-job="auto" data-act="-1">−1</button>
                 <button type="button" data-job="auto" data-act="1">＋1</button>
                 <button type="button" data-job="auto" data-act="10">＋10</button>
-                <button type="button" data-job="auto" data-act="max">max</button>
               </div>
             </div>
           </div>
@@ -698,7 +695,7 @@ if ('serviceWorker' in navigator) {
             <div class="help-word">
               <button type="button" class="help-word-head" aria-expanded="false">仕事の配分</button>
               <div class="help-word-body">
-                <p class="note"><b>仕事の配分</b>：配分は<b>割合（合計100%）</b>で決めるの。蜂が何匹に増えても、割合のまま自動で按分されるから、個数を数え直す手間はないわ。各仕事には <b>max</b>（その仕事に全振り）と <b>min</b>（0にする）のボタンもあるの。仕事は3つ。<b>採蜜</b>は花を訪れて蜂蜜を集め、<b>受粉</b>は花を「受粉した花」に変え、<b>オートクリック</b>は割り振った蜂が水晶玉を自動でタップしてくれる（1タップの実りがそのまま入って、蔦も少し伸びるわ）。採蜜と受粉は咲いた花を訪ねることで進むから、咲いた花が多いほど仕事量も増える。運ではなく、蓄積と配分で必ず進む仕組みよ。</p>
+                <p class="note"><b>仕事の配分</b>：配分は<b>重み</b>で決めるの（巡る蔦のクエストと同じ方式）。各仕事に重みを付けると、蜂の頭数は重みの割合で自動で按分されるから、蜂が何匹に増えても個数を数え直す手間はないわ。重みは1つ変えても他の仕事の重みには触れないし、合計を100に合わせる必要もないの。各仕事の行には、重みから割り出される<b>実効の割合</b>と実際の匹数が表示されるわ。<b>重み0</b>の仕事には1匹も配られず、全部の重みを0にすると蜂はどの仕事にも就かないの。仕事は3つ。<b>採蜜</b>は花を訪れて蜂蜜を集め、<b>受粉</b>は花を「受粉した花」に変え、<b>オートクリック</b>は割り振った蜂が水晶玉を自動でタップしてくれる（1タップの実りがそのまま入って、蔦も少し伸びるわ）。採蜜と受粉は咲いた花を訪ねることで進むから、咲いた花が多いほど仕事量も増える。運ではなく、蓄積と配分で必ず進む仕組みよ。</p>
               </div>
             </div>
             <div class="help-word">

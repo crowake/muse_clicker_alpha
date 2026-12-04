@@ -41,9 +41,9 @@
        honey return to the forest. What persists is the permanent
        side — the lifetime offered total, the swarm fields, and the
        lifetime pollinated total (which keeps widening the bloom
-       stream in the next run via bloomMult). The allocation ratio
-       needs no handling here at all: it lives in state.beeCfg,
-       outside this reset target, so it is kept structurally. */
+       stream in the next run via bloomMult). The allocation weights
+       need no handling here at all: they live in state.beeCfg,
+       outside this reset target, so they are kept structurally. */
     if(state.bee){
       var bOff = state.bee.offered || BN_ZERO, bFld = state.bee.fields || {}, bSw = state.bee.swarms || 0, bLife = state.bee.lifePollinated || BN_ZERO;
       state.bee = defaultBee();

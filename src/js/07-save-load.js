@@ -530,7 +530,7 @@
     /* the bee garden is merged through its sanitizer instead: the
        nested alloc / fields objects are deep-copied and every
        number coerced, so no saved field can be lost to a shallow
-       merge or a stale nested shape. The job-split percentages
+       merge or a stale nested shape. The job-split weights
        ride separately in d.beeCfg (sanitizeBeeCfg migrates them
        out of their legacy in-garden homes) */
     /* achievement IDs: convert any legacy index IDs to the stable

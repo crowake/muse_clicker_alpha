@@ -112,11 +112,12 @@
     if(state.bee && (beeUnlocked() || bnCmp(state.bee.offered || BN_ZERO, BN_ZERO) > 0 || beeFieldCount() > 0)){
       syncBeeAlloc();
       var ba = state.bee.alloc || { gather:0, pollinate:0, auto:0 };
-      var bp2 = beeAllocPct();
+      var bw2 = beeAllocW();
+      var bs2 = beeAllocShares();
       var oLog2 = 1.55 * bnLog10p1(state.bee.offered || BN_ZERO);
       rows.push(
         ['ミツバチ（巣・蜂の数）', (state.bee.hives || 1) + ' 巣／' + fmt(Math.floor(state.bee.bees || 0)) + ' 匹（受け入れ容量 ' + fmt(beeEffCap()) + ' 匹）'],
-        ['仕事の配分（割合）', '採蜜 ' + (bp2.gather || 0) + '%（' + fmt(ba.gather || 0) + ' 匹）・受粉 ' + (bp2.pollinate || 0) + '%（' + fmt(ba.pollinate || 0) + ' 匹）・オートクリック ' + (bp2.auto || 0) + '%（' + fmt(ba.auto || 0) + ' 匹）'],
+        ['仕事の配分（重み）', '採蜜 重み' + (bw2.gather || 0) + '（実効 ' + beeShareText(bs2.gather || 0) + '%・' + fmt(ba.gather || 0) + ' 匹）・受粉 重み' + (bw2.pollinate || 0) + '（実効 ' + beeShareText(bs2.pollinate || 0) + '%・' + fmt(ba.pollinate || 0) + ' 匹）・オートクリック 重み' + (bw2.auto || 0) + '（実効 ' + beeShareText(bs2.auto || 0) + '%・' + fmt(ba.auto || 0) + ' 匹）'],
         ['受粉した花', fmt(bnFloor(state.bee.pollinated || BN_ZERO)) + ' 輪（未受粉 ' + fmt(bnFloor(state.bee.unpollinated || BN_ZERO)) + ' 輪）'],
         ['蜂蜜／捧げた累計', fmt(bnFloor(state.bee.honey || BN_ZERO)) + ' 個／' + fmt(bnFloor(state.bee.offered || BN_ZERO)) + ' 個（常駐ブースト 全生産 ×' + fmtMultCoreBN(bnFromLog10(oLog2)) + '）'],
         ['分蜂・分野', fmt(state.bee.swarms || 0) + ' 回／分野 ' + beeFieldCount() + ' / ' + BEE_FIELDS.length]

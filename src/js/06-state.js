@@ -31,17 +31,39 @@
     if(typeof v === 'object') return typeof v.m === 'number' && isFinite(v.m) && isFinite(Number(v.e));
     return isFinite(Number(v));
   }
-  /* The bee job-split percentages are a PLAYER SETTING, so they are
+  /* The bee job-split weights are a PLAYER SETTING, so they are
      kept OUTSIDE state.bee — the per-run garden ascension resets —
      in the permanent-side state.beeCfg, the same separation the
      birds' job settings get with state.bphase. Ascension never
      touches beeCfg, so the split survives structurally instead of
      being rescued and restored at every reset. */
-  function defaultBeeCfg(){ return { allocPct:{ gather:5, pollinate:5, auto:90 } }; }
-  /* Percentages are the source of truth for the job split (they must
-     be integers summing to exactly 100); state.bee.alloc holds the
-     derived head counts, apportioned from the percentages — see
-     beeAllocCounts / syncBeeAlloc. fixPct repairs any drift. */
+  function defaultBeeCfg(){ return { allocW:{ gather:5, pollinate:5, auto:90 } }; }
+  /* alpha.117: WEIGHTS are the source of truth for the job split —
+     the same scheme as the vine quests' frame weights. Each job
+     carries an integer weight (0 = no bees assigned to it); the
+     head counts in state.bee.alloc are apportioned by the weight
+     ratio — see beeAllocCounts / syncBeeAlloc. There is no sum to
+     keep at 100: changing one job's weight never rewrites the
+     others. fixWeights coerces a saved weights object; the ceiling
+     is a corruption guard only (the steppers move ±1 / ±10, so no
+     play path comes near it). */
+  var BEE_W_MAX = 1000000000;
+  function fixWeights(w){
+    var jobs = ['gather','pollinate','auto'];
+    var out = {};
+    jobs.forEach(function(j){
+      var v = Math.round(Number(w && w[j]) || 0);
+      if(!isFinite(v) || v < 0) v = 0;
+      if(v > BEE_W_MAX) v = BEE_W_MAX;
+      out[j] = v;
+    });
+    return out;
+  }
+  /* Legacy (pre-alpha.117) percentage normalizer, kept ONLY for
+     the one-time migration in sanitizeBeeCfg: a percentage split
+     read through fixPct reproduces exactly the split the old
+     build would have applied, and copying its numbers over as
+     weights preserves the apportionment one-for-one. */
   function fixPct(p){
     var jobs = ['gather','pollinate','auto'];
     var out = {}, sum = 0;
@@ -59,7 +81,7 @@
   }
   /* Sanitize a saved bee object: coerce every numeric field and
      deep-copy the nested alloc / fields objects. The job-split
-     percentages no longer live here — sanitizeBeeCfg owns them
+     weights no longer live here — sanitizeBeeCfg owns them
      (and their migration) now. */
   function sanitizeBee(src){
     var b = defaultBee();
@@ -94,30 +116,45 @@
     }
     return b;
   }
-  /* Sanitize the bee job-split config (state.beeCfg), migrating the
-     percentages out of their legacy homes. Priority: (a) a valid
-     saved beeCfg.allocPct, (b) the old in-garden bee.allocPct,
-     (c) the even older count-based bee.alloc (converted the same
-     way the pre-split sanitizeBee did), (d) the default split.
-     "Valid" means an object whose three jobs sum to more than 0;
-     whatever wins is normalized through fixPct. */
+  /* Sanitize the bee job-split config (state.beeCfg), migrating
+     the split out of its legacy homes into weights (alpha.117).
+     Priority: (a) a saved beeCfg.allocW — the current form; mere
+     PRESENCE decides, because all-zero weights are a legitimate
+     setting in the weight scheme (no job gets any bees), so no
+     sum test applies; (b) a legacy beeCfg.allocPct; (c) the older
+     in-garden bee.allocPct; (d) the even older count-based
+     bee.alloc (converted the same way the pre-split sanitizeBee
+     did); (e) the default split. A legacy percentage split is
+     normalized through fixPct — exactly the split the old build
+     would have applied — and its numbers are copied over as
+     weights (50/30/20 -> weights 50/30/20), so the apportioned
+     head counts are identical before and after the migration.
+     The migration is one-time in effect: the sanitized config
+     carries allocW only, so the next save drops allocPct for
+     good; the legacy read paths below stay for old saves and
+     backups. */
   function sanitizeBeeCfg(cfgSrc, beeSrc){
     var cfg = defaultBeeCfg();
+    var w = (cfgSrc && typeof cfgSrc === 'object') ? cfgSrc.allocW : null;
+    if(w && typeof w === 'object'){
+      cfg.allocW = fixWeights(w);
+      return cfg;
+    }
     var p = (cfgSrc && typeof cfgSrc === 'object') ? cfgSrc.allocPct : null;
     if(p && typeof p === 'object' && ((Number(p.gather) || 0) + (Number(p.pollinate) || 0) + (Number(p.auto) || 0)) > 0){
-      cfg.allocPct = fixPct(p);
+      cfg.allocW = fixPct(p);
       return cfg;
     }
     var bp = (beeSrc && typeof beeSrc === 'object') ? beeSrc.allocPct : null;
     if(bp && typeof bp === 'object' && ((Number(bp.gather) || 0) + (Number(bp.pollinate) || 0) + (Number(bp.auto) || 0)) > 0){
-      cfg.allocPct = fixPct(bp);
+      cfg.allocW = fixPct(bp);
       return cfg;
     }
     var ac = (beeSrc && typeof beeSrc === 'object') ? beeSrc.alloc : null;
     if(ac && typeof ac === 'object' && ((Number(ac.gather) || 0) + (Number(ac.pollinate) || 0)) > 0){
       var g = Number(ac.gather) || 0, pl = Number(ac.pollinate) || 0, tt = g + pl;
       var gp = Math.round(100 * g / tt);
-      cfg.allocPct = { gather: gp, pollinate: 100 - gp, auto: 0 };
+      cfg.allocW = { gather: gp, pollinate: 100 - gp, auto: 0 };
     }
     return cfg;
   }
