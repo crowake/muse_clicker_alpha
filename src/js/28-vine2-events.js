@@ -748,6 +748,58 @@
        is the same >= the old double comparison made, in BN */
     return bnCmp(bnMulNum(vine2QuestStrands(q.id), vine2QuestMult() * 0.25), bnFromNumber(rq)) >= 0;
   }
+  /* alpha.123: the saturation display latch. vine2PerTickDone
+     above is the instantaneous arithmetic judgement; rendered
+     raw, a quest whose inflow hovers at its requirement would
+     flip its row between the plain progress readout and the
+     saturated branch on successive rebuilds. The latch adds
+     the bee / bird deadband (alpha.95 / .97, there a single
+     flag): ENTER on the plain condition (one tick's inflow
+     covers the whole requirement) and RELEASE only when the
+     inflow falls below V2_SAT_HYST_RATIO of the requirement.
+     Runtime-only — a module-level map keyed by quest id,
+     never written to the save; on load it starts unjudged
+     and the first render applies the plain condition.
+     Display only, exactly like the judgement it wraps:
+     nothing here feeds back into progression, rewards or
+     counts. A quest that stops being eligible (unchecked,
+     tier switched away, locked) releases the latch at once,
+     so re-entry always goes through the plain condition. */
+  var V2_SAT_HYST_RATIO = 0.9;
+  var v2SatLatch = {};
+  function vine2Saturated(q){
+    if(!q || q.kind !== 'repeat' || q.reqType !== 'work') return false;
+    var rq = vine2ReqOf(q);
+    if(!(rq > 0) || vine2TierLocked(q) || !vine2QuestActive(q)){ v2SatLatch[q.id] = false; return false; }
+    var inflow = bnMulNum(vine2QuestStrands(q.id), vine2QuestMult() * 0.25);
+    if(v2SatLatch[q.id]){
+      if(bnCmp(inflow, bnFromNumber(rq * V2_SAT_HYST_RATIO)) < 0) v2SatLatch[q.id] = false;
+    }else if(bnCmp(inflow, bnFromNumber(rq)) >= 0){
+      v2SatLatch[q.id] = true;
+    }
+    return !!v2SatLatch[q.id];
+  }
+  /* alpha.123: the bar animation phases. This panel rebuilds
+     its HTML at most once a second (beta.25) and in active
+     play the signature changes every second, so a quest
+     bar's DOM node lives about a second — and every swap
+     restarts the fill's CSS animation from phase zero. The
+     stripe cycle (1.15s) never even completed once, and the
+     drift snapped back on every rebuild: on a loaded device
+     the bars read as static (the other .pbar panes update
+     their bars in place, so theirs run uninterrupted). The
+     keeper below advances two phase counters — stripes and
+     the saturation sweep — by the time since the previous
+     build, and renderVine2 stamps each new fill with the
+     phase its predecessor had reached via the --pbar-delay
+     custom property (see .pbar in 01-base.css). The motion
+     then continues across rebuilds as if the node had never
+     been swapped. Display only; the counters live and die
+     with the page. */
+  var PBAR_FLOW_PERIOD = 1.15, PBAR_SAT_PERIOD = 1.6;
+  var v2BarPhaseFlow = 0, v2BarPhaseSat = 0;
+  function v2FlowDelay(){ return '--pbar-delay:-' + v2BarPhaseFlow.toFixed(3) + 's;'; }
+  function v2SatDelay(){ return '--pbar-delay:-' + v2BarPhaseSat.toFixed(3) + 's;'; }
   function vine2QuestRow(q){
     var s = vine2QuestState(q.id);
     var total = vine2Total();
@@ -765,8 +817,9 @@
     var tierGate = vine2TierGateQuest(q);
     var tierLocked = !!tierGate && vine2QuestState(tierGate).st !== 'done';
     /* beta.25: dedicated rendering while this quest completes
-       on every tick (see vine2PerTickDone) */
-    var perTick = !tierLocked && vine2PerTickDone(q);
+       on every tick (see vine2PerTickDone; alpha.123 judges
+       it through the vine2Saturated latch) */
+    var perTick = !tierLocked && vine2Saturated(q);
     /* Checkbox participation (beta.13 layout): the box sits at
        the head of the row, before the quest name, with no text
        label — the box itself carries the meaning. It IS the
@@ -816,12 +869,16 @@
         ? '<div class="sdesc v2prog">毎tick達成中</div>'
         : '<div class="sdesc v2prog">進み：' + (q.reqType === 'grow' ? v2NumBN(total) + ' m / ' + v2Num(rq) + ' m（総延長）' : v2NumBN(s.prog) + ' / ' + v2Num(rq)) + '</div>')
       + '<div class="sdesc v2reward">報酬：' + vine2RewardText(q) + '</div>'
-      /* alpha.115: the shared .pbar; a finished quest (and the
-         per-tick saturated state, whose bar is fixed full) wears
-         the .pbar-done look — gold, flow stopped */
+      /* alpha.115: the shared .pbar; a finished quest wears
+         the .pbar-done look — gold, flow stopped. alpha.123:
+         the per-tick saturated state has its own state class,
+         .pbar-sat — a fixed full bar in the caller's hue
+         with a band of light sweeping it in a loop. Both
+         fills carry the --pbar-delay phase stamp so their
+         animations survive this panel's rebuilds */
       + (perTick
-        ? '<div class="pbar pbar-done" style="margin-top:6px;"><div style="width:100%;background:var(--emerald);"></div></div>'
-        : '<div class="pbar' + (s.st === 'done' ? ' pbar-done' : '') + '" style="margin-top:6px;"><div style="width:' + pct.toFixed(1) + '%;background:var(--emerald);"></div></div>')
+        ? '<div class="pbar pbar-sat" style="margin-top:6px;"><div style="width:100%;background:var(--emerald);' + v2SatDelay() + '"></div></div>'
+        : '<div class="pbar' + (s.st === 'done' ? ' pbar-done' : '') + '" style="margin-top:6px;"><div style="width:' + pct.toFixed(1) + '%;background:var(--emerald);' + v2FlowDelay() + '"></div></div>')
       + '</div>';
     return h;
   }
@@ -852,8 +909,9 @@
     var cur = v2CurBN(s.prog, vine2ReqOf(q));
     var pct = v2PctBN(cur, vine2ReqOf(q));
     /* beta.25: dedicated rendering while the selected load
-       completes on every tick (see vine2PerTickDone) */
-    var perTick = !tierLocked && vine2PerTickDone(q);
+       completes on every tick (see vine2PerTickDone;
+       alpha.123 judges it through the vine2Saturated latch) */
+    var perTick = !tierLocked && vine2Saturated(q);
     var checkHtml = '<input type="checkbox" data-v2act="fcheck" data-v2fam="' + famDef.fam + '"' + (fr.on ? ' checked' : '') + ' aria-label="クエストを進める" style="flex:0 0 auto;width:17px;height:17px;margin-top:2px;accent-color:var(--emerald);cursor:pointer;">';
     var h = '<div class="seed-row" style="align-items:flex-start;flex-wrap:wrap;' + (tierLocked && fr.on ? 'opacity:.55;' : '') + '">'
       + '<div style="display:flex;align-items:flex-start;gap:8px;width:100%;">' + checkHtml
@@ -870,11 +928,15 @@
           ? '<div class="sdesc v2prog">毎tick達成中</div>'
           : '<div class="sdesc v2prog">進み：' + v2NumBN(s.prog) + ' / ' + v2Num(vine2ReqOf(q)) + '</div>')
         + '<div class="sdesc v2reward">報酬：' + vine2RewardText(q) + '</div>'
-        /* alpha.115: the shared .pbar; the per-tick saturated
-           state (fixed full bar) wears the .pbar-done look */
+        /* alpha.115: the shared .pbar; a finished quest wears
+           the .pbar-done look. alpha.123: the per-tick
+           saturated state wears .pbar-sat instead — a fixed
+           full bar with a band of light sweeping it in a
+           loop — and both fills carry the --pbar-delay
+           phase stamp (see vine2QuestRow) */
         + (perTick
-          ? '<div class="pbar pbar-done" style="margin-top:6px;"><div style="width:100%;background:var(--emerald);"></div></div>'
-          : '<div class="pbar' + (s.st === 'done' ? ' pbar-done' : '') + '" style="margin-top:6px;"><div style="width:' + pct.toFixed(1) + '%;background:var(--emerald);"></div></div>')
+          ? '<div class="pbar pbar-sat" style="margin-top:6px;"><div style="width:100%;background:var(--emerald);' + v2SatDelay() + '"></div></div>'
+          : '<div class="pbar' + (s.st === 'done' ? ' pbar-done' : '') + '" style="margin-top:6px;"><div style="width:' + pct.toFixed(1) + '%;background:var(--emerald);' + v2FlowDelay() + '"></div></div>')
         + '<div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:8px;"><span style="font-size:12.5px;font-weight:700;">負荷</span>';
       for(var t = 1; t <= 4; t++){
         var tq = famDef.tiers[t];
@@ -999,6 +1061,15 @@
        rebuilds from the latest state. A forced render (player
        action, via renderVine(true)) ignores the window. */
     if(!force && vine2LastBuildAt && Date.now() - vine2LastBuildAt < 1000) return;
+    /* alpha.123: a build is now certain — advance the bar
+       phases by the time since the previous build, so the
+       fills built below pick their animations up where the
+       replaced nodes had reached (see v2BarPhaseFlow) */
+    if(vine2LastBuildAt){
+      var v2BuildElapsed = (Date.now() - vine2LastBuildAt) / 1000;
+      v2BarPhaseFlow = (v2BarPhaseFlow + v2BuildElapsed) % PBAR_FLOW_PERIOD;
+      v2BarPhaseSat = (v2BarPhaseSat + v2BuildElapsed) % PBAR_SAT_PERIOD;
+    }
     vine2Sig = sig;
     vine2LastBuildAt = Date.now();
     var h = '';
@@ -1156,6 +1227,11 @@
        roots1's depth-priced growth grant, for the harness */
     reqOf: function(id){ var q = VINE_QUEST_BY_ID[id]; return q ? vine2ReqOf(q) : null; },
     rootsGrowth: function(depth){ return vine2RootsGrowth(depth); },
+    /* alpha.123: the plain per-tick judgement and the
+       latched saturation state behind the quest bars, for
+       the harness */
+    perTickDone: function(id){ var q = VINE_QUEST_BY_ID[id]; return q ? vine2PerTickDone(q) : false; },
+    saturated: function(id){ var q = VINE_QUEST_BY_ID[id]; return q ? vine2Saturated(q) : false; },
     quests: VINE_QUEST_BY_ID,
     questList: VINE_QUESTS,
     cycle: function(){ var v2 = vine2(); return { log: v2.cycleLog || 0, turns: v2.cycleTurns || 0 }; },
