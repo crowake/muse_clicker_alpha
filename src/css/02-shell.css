@@ -70,6 +70,13 @@
      so nothing hidden is ever named here. The panels keep their
      original DOM and behaviour; init moves them into the drawer
      panes (see the taskbar script section). */
+  /* alpha.124: --taskbar-h below is only the pre-JS estimate for
+     the first paint. The taskbar's real height is content-made
+     (padding + font line-height) and varies by device; the
+     panels script measures the bar itself and rewrites this
+     var with the measured px (see syncTaskbarHeight in
+     33-panels), so the drawer / backdrop / subtaskbar bottoms
+     track the real bar instead of this guess. */
   :root{ --taskbar-h: calc(62px + env(safe-area-inset-bottom)); --subtab-h: 54px; }
   body{ padding-bottom: calc(var(--taskbar-h) + 14px); }
   .taskbar{position:fixed;left:0;right:0;bottom:0;z-index:96;background:var(--card);border-top:1px solid var(--card-line);box-shadow:0 -8px 24px rgba(29,92,56,.14);padding:8px 10px calc(8px + env(safe-area-inset-bottom));}

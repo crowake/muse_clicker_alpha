@@ -108,7 +108,18 @@
      reached, so the motion continues across rebuilds as if
      the node had never been swapped. Panes that update
      their bars in place never set the property and are
-     untouched. */
+     untouched.
+     alpha.124: the bars split by MEANING (user decision,
+     2026-12-04). Progress bars — vine2 quests, achievements,
+     soil's next layer, bird jobs, breed progress, the dig
+     survey — advance toward a threshold, so they own the
+     motion vocabulary: the stripe flow and the states (sat /
+     done). Ratio bars show a proportion of this moment (the
+     bee composition bar: three segments whose widths are the
+     jobs' current shares) — nothing in them advances or
+     completes, so they wear .pbar-plain and drop the overlay
+     entirely: a flowing ratio bar would claim a progress
+     that is not happening. */
   .pbar{display:flex;height:10px;border-radius:999px;overflow:hidden;background:var(--track);margin-bottom:4px;}
   .pbar > div{height:100%;transition:width .3s ease;position:relative;overflow:hidden;}
   .pbar > div::after, .bigbar > div::after, .ach .abar > div::after{
@@ -118,6 +129,9 @@
     animation-delay:var(--pbar-delay, 0s);
   }
   @keyframes pbarFlow{from{transform:translateX(-19.8px);}to{transform:translateX(0);}}
+  /* alpha.124: ratio bars are plain — no stripe overlay at
+     all (see the split-by-meaning note above). */
+  .pbar.pbar-plain > div::after{display:none;}
   .pbar.pbar-done > div{background-color:var(--gold-bright) !important;}
   .pbar.pbar-done > div::after{animation:none;}
   /* alpha.123: the saturated state. The ::after overlay

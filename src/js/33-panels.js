@@ -103,6 +103,37 @@
   var panelTitleEl = $('panelDrawerTitle');
   var panelBodyEl = $('panelDrawerBody');
   var subtaskbarEl = $('subtaskbar');
+  /* alpha.124: measure the taskbar, don't estimate it. The
+     drawer, backdrop and subtaskbar all bottom out at
+     var(--taskbar-h), which CSS can only fill with a guessed
+     constant (62px + safe-area) — but the bar's real height is
+     made by its content (padding + the buttons' font
+     line-height) and drifts by device: where the real bar is
+     SHORTER than the guess, an unpainted band was left above
+     it with the main screen showing straight through (no
+     backdrop, no drawer — nothing paints that strip); where
+     TALLER, the stack overlapped the bar and a drawer's last
+     rows could slide underneath it for good. So: read the
+     bar's own offsetHeight (it already includes its
+     safe-area padding) into the var, and keep it in step —
+     a ResizeObserver on the bar catches font loads, button
+     shows/hides and orientation-driven relayouts, resize /
+     orientationchange / fonts.ready re-measure as belts and
+     braces. The CSS value remains only as the pre-JS
+     first-paint fallback. */
+  var taskbarEl = $('taskbar');
+  function syncTaskbarHeight(){
+    if(!taskbarEl) return;
+    var h = taskbarEl.offsetHeight;
+    if(h > 0) document.documentElement.style.setProperty('--taskbar-h', h + 'px');
+  }
+  if(taskbarEl){
+    syncTaskbarHeight();
+    if(window.ResizeObserver){ try{ new ResizeObserver(syncTaskbarHeight).observe(taskbarEl); }catch(e){} }
+    window.addEventListener('resize', syncTaskbarHeight);
+    window.addEventListener('orientationchange', syncTaskbarHeight);
+    if(document.fonts && document.fonts.ready && document.fonts.ready.then) document.fonts.ready.then(syncTaskbarHeight);
+  }
   /* alpha.112: fold the menu's second row with the drawer. The
      strip shows the open pane's declared subtab bar (and only
      that one) while such a pane is open; any other pane — and
