@@ -66,14 +66,14 @@
   .br-fruit{--bc:#c2482b;} .br-bird{--bc:#3d8ab5;} .br-time{--bc:#5f7fa6;}
   .br-soil{--bc:#8a5a28;} .br-grove{--bc:#6d9426;} .br-bargain{--bc:#a87f14;}
   .br-gift{--bc:#a34d7d;} .br-herald{--bc:#bf4a3a;} .br-ev{--bc:#7a5fc0;}
-  .br-vine{--bc:#4f9c38;}
+  .br-vine{--bc:#4f9c38;} .br-bee{--bc:#c2700a;}
   @media (prefers-color-scheme: dark){
     .br-prod{--bc:#5cb87f;} .br-exp{--bc:#8ba6e8;} .br-tap{--bc:#f0a04a;}
     .br-link{--bc:#ec8a63;} .br-auto{--bc:#4fc4a5;} .br-flower{--bc:#ec8fb6;}
     .br-fruit{--bc:#ec8a68;} .br-bird{--bc:#74bce4;} .br-time{--bc:#96b2d8;}
     .br-soil{--bc:#d0a35f;} .br-grove{--bc:#a9cc5e;} .br-bargain{--bc:#e3c565;}
     .br-gift{--bc:#d68fb8;} .br-herald{--bc:#ec8a76;} .br-ev{--bc:#b09ae8;}
-    .br-vine{--bc:#8fce74;}
+    .br-vine{--bc:#8fce74;} .br-bee{--bc:#f2a93b;}
   }
   .tnode .tglyph{position:relative;}
   .tnode .tglyph svg.ticon{width:27px;height:27px;flex:0 0 auto;color:var(--bc,var(--ink-soft));}

@@ -560,6 +560,7 @@
     migrateCeilAbolition(d);
     migrateSoilV1(d);
     migrateHumusV1(d);
+    migrateFlockV1(d);
     migratePrimalDiscovery(d);
     migratePrimalUnification(d, data);
     sanitizeCapGranted(d);

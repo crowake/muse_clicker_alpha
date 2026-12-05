@@ -1557,6 +1557,25 @@
     d.vine2.chan.soil.steps = 0;
     if(d.soil) delete d.soil.preGrantLog;
   }
+  /* One-time migration for the flock move (alpha.134): the
+     bird-band blessings 群れを呼ぶ声 (flockcall, e170) and
+     群れを呼ぶ声・弐 (flockcall2, e210) are abolished, and the
+     +1 work bird each granted is now the root-tree nodes
+     bd_flock1 / bd_flock2. A save that had bought either
+     blessing in its current run is granted the matching node,
+     so the working flock never shrinks in the move (the count
+     reads the tree now — see birdIndividualCount). The stored
+     once.flockcall flags are left in place, inert: the
+     blessings no longer exist to read them, and the count no
+     longer does either. Idempotent via the migFlockV1 flag,
+     exactly like migCeilRefundV1. */
+  function migrateFlockV1(d){
+    if(!d || d.migFlockV1) return;
+    d.migFlockV1 = true;
+    if(!d.once || !d.tree) return;
+    if(d.once.flockcall) d.tree.bd_flock1 = true;
+    if(d.once.flockcall2) d.tree.bd_flock2 = true;
+  }
   /* ================= settings schema =================
      The single registry of the player settings: every key, its
      default, its type and its allowed values are declared HERE

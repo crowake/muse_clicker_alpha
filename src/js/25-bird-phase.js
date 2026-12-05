@@ -233,9 +233,12 @@
        運んだ種 20個  -> birds +1 / 40個 -> breed yield 2
        80個 -> birds +1, breed interval stage 1 (4 min)
        150個 -> birds +1, grove return 3 / 300個 -> return 4
-       群れを呼ぶ声 (e170帯) -> birds +1 / 速翼の恵み (e186)
-       -> interval stage 2 (3 min) / 豊穣の翼 (e193) -> yield 3
-       群れを呼ぶ声・弐 (e210帯) -> birds +1                      */
+       速翼の恵み (e186) -> interval stage 2 (3 min) /
+       豊穣の翼 (e193) -> yield 3
+       群れを呼ぶ声 (tree bd_flock1) -> birds +1 /
+       群れを呼ぶ声・弐 (tree bd_flock2) -> birds +1
+       (alpha.134: the two 群れを呼ぶ声 were bird-band blessings
+       until alpha.133; they are root-tree nodes now)              */
   function bpAchOn(id){ return !!(state.ach && state.ach[id]); }
   function improveEffMult(){
     var n = 0;
@@ -274,17 +277,21 @@
     return BIRD_GROVE_SEED_RETURN;
   }
   /* The working flock: birds that can hold a job. 2 at unlock,
-     +3 from the carried-seed ladder, +1 per 群れを呼ぶ声
-     blessing — 7 in practice (one future slot stays unreleased,
-     so the structural ceiling is 8). */
+     +3 from the carried-seed ladder, +1 per 群れを呼ぶ声 tree
+     node (bd_flock1 / bd_flock2 — root-tree nodes since
+     alpha.134; they were per-run blessings before, and
+     migrateFlockV1 grants the nodes to saves that had bought
+     them, so the count never drops in the move) — 7 in
+     practice (one future slot stays unreleased, so the
+     structural ceiling is 8). */
   function birdIndividualCount(){
     if(!birdUnlocked()) return 0;
     var n = BPHASE.BASE_BIRDS;
     if(bpAchOn('bird_t20')) n++;
     if(bpAchOn('bird_t80')) n++;
     if(bpAchOn('bird_t150')) n++;
-    if(state.once && state.once.flockcall) n++;
-    if(state.once && state.once.flockcall2) n++;
+    if(state.tree && state.tree.bd_flock1) n++;
+    if(state.tree && state.tree.bd_flock2) n++;
     return n;
   }
   function syncBirdJobs(){
@@ -342,8 +349,10 @@
      one cycle of now (5 minutes breeding, 6h crafting, both
      under the 8h minimum cap) — but a job that sat DORMANT
      past the cap would otherwise settle its whole frozen span
-     at once: the flock shrinks at an ascension (the flock-call
-     blessings are per-cycle) or the layer locks, and when the
+     at once: the flock shrinks when the layer locks (the birds
+     themselves are permanent tree nodes since alpha.134, but
+     the layer still closes until it is re-opened) or the flock
+     otherwise contracts, and when the
      birds come back in the same session, with no reload in
      between, the frozen start was never re-clamped. Running
      the clamp on every settle closes that resume path with
