@@ -80,9 +80,14 @@
        silence; untyped (warning) toasts are never held */
     if(capSilenceOn && type){ capSilenceQueue.push({ kind:'toast', html:html, type:type }); return; }
     if(type && !notifyOn(type)) return;
+    /* alpha.130: while the panel drawer is open, toasts take
+       the drawer path below — the normal stack would lie over
+       the drawer's own text and blend with it while fading */
+    if(toastDrawerOpen()){ drawerToastPush(html, type); return; }
     var box = $('toasts');
     var t = document.createElement('div');
     t.className = 'toast'; t.innerHTML = named(html);
+    t.__html = html; t.__type = type;
     var st = (typeof state !== 'undefined' && state && state.settings) ? state.settings : null;
     var lines = st ? (Number(st.toastLines) || 0) : 0;
     if(lines > 0){
@@ -104,6 +109,114 @@
     if([1500, 3400, 6000, 10000].indexOf(ms) < 0) ms = 3400;
     t.__timer = setTimeout(dismiss, ms);
     while(box.children.length > 3) box.removeChild(box.firstChild);
+  }
+  /* ---------- alpha.130: drawer toast mode ----------
+     The toast stack rides above the panel drawer (z-index 140
+     against the drawer's 90). With the toast position at the
+     top it lands squarely on the drawer head and the first
+     lines of the pane body, and every toast fades in (.3s) and
+     out (.4s) — at the shortest duration setting that is
+     nearly half its life spent translucent, so with a steady
+     stream of dig / quest toasts the pane text and the toast
+     text blend into unreadable double print (Ake's
+     screenshots, production v3.13.0). While the drawer is
+     open, toasts therefore show ONE at a time, pinned over
+     the drawer head — the one band of the drawer that carries
+     no body text — fully opaque: no fade in, no fade out.
+     The rest queue (newest 4 kept, oldest dropped; the news
+     log and badges still record every event) and step forward
+     as each one ends. Untyped warning toasts preempt, as they
+     do everywhere. Opening the drawer adopts any toasts
+     already on screen into the queue; closing it flushes what
+     remains back through the normal path. With no drawer
+     open, nothing about toast display changes. The queue is
+     display state only — nothing here touches the save. */
+  var drawerToastQueue = [];
+  var drawerToastEl = null;
+  var drawerToastTimer = 0;
+  function toastDrawerOpen(){
+    var d = $('panelDrawer');
+    return !!(d && d.classList.contains('open'));
+  }
+  function syncDrawerToastBox(){
+    var box = $('toasts');
+    if(box && !drawerToastEl && !drawerToastQueue.length) box.classList.remove('over-drawer');
+  }
+  function showDrawerToast(html, type){
+    var box = $('toasts');
+    if(!box) return;
+    box.classList.add('over-drawer');
+    var t = document.createElement('div');
+    t.className = 'toast drawer-toast'; t.innerHTML = named(html);
+    t.__html = html; t.__type = type; t.__drawer = true;
+    var st = (typeof state !== 'undefined' && state && state.settings) ? state.settings : null;
+    var lines = st ? (Number(st.toastLines) || 0) : 0;
+    if(lines > 0){
+      t.style.display = '-webkit-box';
+      t.style.setProperty('-webkit-box-orient', 'vertical');
+      t.style.setProperty('-webkit-line-clamp', String(lines));
+      t.style.overflow = 'hidden';
+    }
+    t.addEventListener('click', function(){ dismissDrawerToast(); });
+    box.appendChild(t);
+    drawerToastEl = t;
+    var ms = st ? Number(st.toastMs) : NaN;
+    if([1500, 3400, 6000, 10000].indexOf(ms) < 0) ms = 3400;
+    drawerToastTimer = setTimeout(dismissDrawerToast, ms);
+  }
+  function dismissDrawerToast(){
+    if(drawerToastTimer){ clearTimeout(drawerToastTimer); drawerToastTimer = 0; }
+    if(drawerToastEl){ drawerToastEl.remove(); drawerToastEl = null; }
+    if(toastDrawerOpen()){
+      var next = drawerToastQueue.shift();
+      if(next){ showDrawerToast(next.html, next.type); return; }
+    }
+    syncDrawerToastBox();
+  }
+  function drawerToastPush(html, type){
+    if(!type){
+      /* warnings preempt the queue's current toast */
+      if(drawerToastTimer){ clearTimeout(drawerToastTimer); drawerToastTimer = 0; }
+      if(drawerToastEl){ drawerToastEl.remove(); drawerToastEl = null; }
+      showDrawerToast(html, type);
+      return;
+    }
+    if(!drawerToastEl){ showDrawerToast(html, type); return; }
+    drawerToastQueue.push({ html: html, type: type });
+    while(drawerToastQueue.length > 4) drawerToastQueue.shift();
+  }
+  /* called from openPanel() once the drawer carries .open:
+     toasts already on screen move into the drawer queue, in
+     order, ahead of anything queued behind them */
+  function toastDrawerBegin(){
+    var box = $('toasts');
+    if(!box) return;
+    var adopted = [];
+    box.querySelectorAll('.toast:not(.drawer-toast)').forEach(function(t){
+      if(t.__timer) clearTimeout(t.__timer);
+      adopted.push({ html: t.__html != null ? t.__html : t.innerHTML, type: t.__type });
+      t.remove();
+    });
+    if(adopted.length) drawerToastQueue = adopted.concat(drawerToastQueue);
+    if(!drawerToastEl && drawerToastQueue.length){
+      var next = drawerToastQueue.shift();
+      showDrawerToast(next.html, next.type);
+    }
+    syncDrawerToastBox();
+  }
+  /* called from closePanelDrawer() once .open is gone: the
+     toast on show and everything queued behind it re-enter
+     through the normal path, in order */
+  function toastDrawerFlush(){
+    var pending = [];
+    if(drawerToastEl) pending.push({ html: drawerToastEl.__html, type: drawerToastEl.__type });
+    pending = pending.concat(drawerToastQueue);
+    if(drawerToastTimer){ clearTimeout(drawerToastTimer); drawerToastTimer = 0; }
+    if(drawerToastEl){ drawerToastEl.remove(); drawerToastEl = null; }
+    drawerToastQueue = [];
+    var box = $('toasts');
+    if(box) box.classList.remove('over-drawer');
+    pending.forEach(function(item){ toast(item.html, item.type); });
   }
   function applyToastPos(){
     var box = $('toasts');

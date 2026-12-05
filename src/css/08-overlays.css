@@ -40,6 +40,13 @@
      the bottom placement above; these only move the stack. */
   #toasts.pos-top{bottom:auto;top:calc(env(safe-area-inset-top, 0px) + 12px);}
   #toasts.pos-center{bottom:auto;top:50%;transform:translate(-50%,-50%);}
+/* alpha.130: drawer toast mode (11-notices.js) — while the
+   panel drawer is open the stack pins to the top band over
+   the drawer head whatever the position setting says, and
+   drawer toasts never fade: the pane text must stay readable
+   underneath a steady stream of toasts */
+#toasts.over-drawer{bottom:auto;top:calc(env(safe-area-inset-top, 0px) + 10px);transform:translateX(-50%);}
+#toasts .toast.drawer-toast{animation:none;}
   .toast b{color:var(--gold);}
   @keyframes toastIn{from{opacity:0;transform:translateY(10px);}to{opacity:1;transform:none;}}
   footer{margin-top:28px;text-align:center;color:var(--ink-soft);font-size:12.5px;line-height:1.8;}
