@@ -1522,6 +1522,11 @@
        the trypophobia mitigation — a display-only setting read by
        the render framework (12a); it never touches production. */
     { key:'flowerDensity',  def:'normal', type:'string', values:['normal','low','none'], fix:'enum' },
+    /* alpha.131: top-screen vine density (normal / low / none),
+       the vine-side counterpart of the flower density — also a
+       display-only setting read by the render framework (12a);
+       it never touches vine growth, segments or production. */
+    { key:'vineDensity',  def:'normal', type:'string', values:['normal','low','none'], fix:'enum' },
     { key:'playerName',     def:'あなた', type:'string', fix:'text', inDefaults:false }
   ];
   function defaultSettings(){

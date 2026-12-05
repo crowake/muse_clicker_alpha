@@ -12,6 +12,9 @@
     $('flowerDensityNormal').classList.toggle('active', state.settings.flowerDensity !== 'low' && state.settings.flowerDensity !== 'none');
     $('flowerDensityLow').classList.toggle('active', state.settings.flowerDensity === 'low');
     $('flowerDensityNone').classList.toggle('active', state.settings.flowerDensity === 'none');
+    $('vineDensityNormal').classList.toggle('active', state.settings.vineDensity !== 'low' && state.settings.vineDensity !== 'none');
+    $('vineDensityLow').classList.toggle('active', state.settings.vineDensity === 'low');
+    $('vineDensityNone').classList.toggle('active', state.settings.vineDensity === 'none');
     $('offlineOn').classList.toggle('active', state.settings.offlineEnabled !== false);
     $('offlineOff').classList.toggle('active', state.settings.offlineEnabled === false);
     $('chainConfirmOn').classList.toggle('active', state.settings.chainConfirm !== false);
@@ -48,6 +51,14 @@
   $('flowerDensityNormal').addEventListener('click', function(){ setSetting('flowerDensity', 'normal'); renderSettings(); if(typeof applyFlowerDensity === 'function') applyFlowerDensity(); saveGame(true); });
   $('flowerDensityLow').addEventListener('click', function(){ setSetting('flowerDensity', 'low'); renderSettings(); if(typeof applyFlowerDensity === 'function') applyFlowerDensity(); saveGame(true); });
   $('flowerDensityNone').addEventListener('click', function(){ setSetting('flowerDensity', 'none'); renderSettings(); if(typeof applyFlowerDensity === 'function') applyFlowerDensity(); saveGame(true); });
+  /* alpha.131: vine density — the vine-side counterpart of the
+     flower density above. Switching to 'none' also clears the
+     standing thicket (applyVineDensity in 12a); 'low' stops
+     painting half the strands and lets the canvas fades settle
+     the field thinner on their own. */
+  $('vineDensityNormal').addEventListener('click', function(){ setSetting('vineDensity', 'normal'); renderSettings(); if(typeof applyVineDensity === 'function') applyVineDensity(); saveGame(true); });
+  $('vineDensityLow').addEventListener('click', function(){ setSetting('vineDensity', 'low'); renderSettings(); if(typeof applyVineDensity === 'function') applyVineDensity(); saveGame(true); });
+  $('vineDensityNone').addEventListener('click', function(){ setSetting('vineDensity', 'none'); renderSettings(); if(typeof applyVineDensity === 'function') applyVineDensity(); saveGame(true); });
   $('offlineOn').addEventListener('click', function(){ setSetting('offlineEnabled', true); renderSettings(); saveGame(true); });
   $('offlineOff').addEventListener('click', function(){ setSetting('offlineEnabled', false); renderSettings(); saveGame(true); });
   $('chainConfirmOn').addEventListener('click', function(){ setSetting('chainConfirm', true); renderSettings(); saveGame(true); });
