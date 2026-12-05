@@ -25,8 +25,10 @@
      layer stays unlocked and the PEAK depth is held, and while
      the depth is below the peak a fixed RETURN multiplier pulls
      it back within the opening of the run. Grown soil lifts ALL
-     production (SOIL_LOG_PER_STEP per layer, folded into
-     finishProd) and feeds the fruit garden ahead of it: every
+     production (the depth converted by soilDepthLog — the flat
+     SOIL_LOG_PER_STEP up to the 77-layer knee, the house
+     soft-cap tail past it; alpha.136) and feeds the fruit
+     garden ahead of it: every
      SOIL_STEPS_PER_SEED layers add a bonus seed to each harvest
      (capped), the e50 -> e100 bridge. Unlock mirrors the other
      layers: the e50-band blessing 豊かな土の恵み opens it for
@@ -36,7 +38,23 @@
      pending test play. */
   var SOIL_LAYER_BASE = 30;         /* T(n) = BASE + QUAD x n^2 (PLACEHOLDER, curve C) */
   var SOIL_LAYER_QUAD = 0.3132;
-  var SOIL_LOG_PER_STEP = 1.1;      /* all-production log10 per layer */
+  var SOIL_LOG_PER_STEP = 1.1;      /* all-production log10 per layer (the flat rate below the knee; also the legacy unit the alpha.132/133 migration accounting in 06-state.js was written against — that accounting keeps this unit and is NOT re-read through the curve below) */
+  /* alpha.136: the depth -> production-log conversion is no
+     longer the flat rate all the way out. soilDepthLog (at
+     soilBoostLog below) keeps the flat rate up to the KNEE —
+     77 layers, the soil phase's graduation mark, the same
+     depth the humus ramp calls its x5 anchor — and past it
+     bends into the house soft-cap tail (the softCapLogTail
+     shape, beta.54): KNEE + B x ln(1 + (x - KNEE)/B), value
+     and slope continuous at the knee, growing forever with
+     increments decaying toward zero. No ceiling, by the
+     house rule. Both constants are PLACEHOLDER: at and below
+     the knee the conversion is EXACTLY the old line (77 layers
+     = 84.7 log), so the main band is untouched; the deep side
+     (150 / 320 layers) reads lower than the old straight
+     line, which is the soft cap's intent. */
+  var SOIL_DEPTH_LOG_KNEE = 77 * SOIL_LOG_PER_STEP;  /* = 84.7 log (PLACEHOLDER) */
+  var SOIL_DEPTH_LOG_TAIL = 50;                      /* tail scale B, log units (PLACEHOLDER: the passive tail's placeholder value) */
   var SOIL_STEPS_PER_SEED = 16;     /* harvest bonus: +1 seed per 16 layers */
   var SOIL_SEED_BONUS_CAP = 2;
   /* tree soil branch: each so_deep node multiplies the soil
@@ -301,18 +319,37 @@
       if(nl) setTxtIf(nl, '節目はすべて通過したわ。あとは厚みが増すにつれ、倍率は少しずつ上限の ×5.7 へ近づいていくわ');
     }
   }
+  /* THE depth -> production-log conversion — one replaceable
+     function, the humusMultFromH discipline (alpha.136): the
+     flat SOIL_LOG_PER_STEP up to the knee, the house soft-cap
+     tail (softCapLogTail's shape) past it. Every production
+     reader goes through here, so retuning the soil's power
+     curve is a one-function change. NOTE: this converts the
+     DEPTH only. The other depth readers keep their own rules
+     and do NOT pass through here: soilSeedBonus (a harvest
+     seed-count rule on the grown depth), maturationMs (its
+     own exponential curve on the grown depth), humusSync's
+     per-layer litter rate (a generation dial), and the
+     achievement / peak records (the depth itself is their
+     metric). */
+  function soilDepthLog(depth){
+    var raw = Math.max(0, Number(depth) || 0) * SOIL_LOG_PER_STEP;
+    if(raw <= SOIL_DEPTH_LOG_KNEE) return raw;
+    return SOIL_DEPTH_LOG_KNEE + SOIL_DEPTH_LOG_TAIL * Math.log(1 + (raw - SOIL_DEPTH_LOG_KNEE) / SOIL_DEPTH_LOG_TAIL);
+  }
   function soilBoostLog(){
     if(!state.soil) return Math.log10(humusMult()) + vine2LayerLog('soil');
-    /* Power side (alpha.132): the grown depth ITSELF x
-       SOIL_LOG_PER_STEP — the extra-steps frames that used to
-       widen this are retired, so the depth production reads is
-       the depth time grew. alpha.133: the humus multiplier
+    /* Power side (alpha.132): the grown depth ITSELF, converted
+       by soilDepthLog (alpha.136: flat to the 77-layer knee,
+       soft-cap tail past it) — the extra-steps frames that used
+       to widen this are retired, so the depth production reads
+       is the depth time grew. alpha.133: the humus multiplier
        joins as +log10(q) — a direct multiplier riding the log
        sum as one term. The dig soillog property no longer adds
        log here: it turns the humus yield dial instead (see
        humusYieldMult), so its production arrives through the
        humus it helps make. */
-    return soilLevel() * SOIL_LOG_PER_STEP + Math.log10(humusMult()) + vine2LayerLog('soil');
+    return soilDepthLog(soilLevel()) + Math.log10(humusMult()) + vine2LayerLog('soil');
   }
   /* Deep soil feeds the harvest ahead: bonus seeds per harvest.
      Reads the grown depth, still capped at SOIL_SEED_BONUS_CAP
@@ -445,7 +482,7 @@
          still part of the 土の力 figure above (soilBoostLog
          includes +log10(q)), the block just gives the axis a
          face of its own. */
-      setTxtIf(boostEl, '土の力：全生産 ×' + fmtMultCoreBN(bnFromLog10(soilBoostLog())) + '（1段ごとに ×' + fmtMultCoreBN(bnFromLog10(SOIL_LOG_PER_STEP)) + '）' + (sb > 0 ? '・果実園の収穫で種 +' + sb + '（土の実り）' : '・土が ' + SOIL_STEPS_PER_SEED + ' 段に届くと、果実園の収穫で種が増え始めるわ') + (soilPt > 0 ? '・土パッシブ ' + fmtPt(soilPt) + 'pt：成長速度 ×' + fmtPassiveMult('soil') : '') + (aTotal > 1 ? '・土壌の加速 ×' + (aTotal >= 100 ? Math.round(aTotal) : aTotal.toFixed(2)) + (aParts.length ? '（' + aParts.join('・') + '）' : '') : '') + ((state.tree && state.tree.so_home) ? '・常駐化済み（転輪で深さは戻るけれど、ピークは残って復帰を助けるわ）' : '・常駐化していない間は、自然転輪で土は森に還るわ'));
+      setTxtIf(boostEl, '土の力：全生産 ×' + fmtMultCoreBN(bnFromLog10(soilBoostLog())) + '（1段ごとに ×' + fmtMultCoreBN(bnFromLog10(SOIL_LOG_PER_STEP)) + '・77段より深いところでは伸びが少しずつ緩やかになる）' + (sb > 0 ? '・果実園の収穫で種 +' + sb + '（土の実り）' : '・土が ' + SOIL_STEPS_PER_SEED + ' 段に届くと、果実園の収穫で種が増え始めるわ') + (soilPt > 0 ? '・土パッシブ ' + fmtPt(soilPt) + 'pt：成長速度 ×' + fmtPassiveMult('soil') : '') + (aTotal > 1 ? '・土壌の加速 ×' + (aTotal >= 100 ? Math.round(aTotal) : aTotal.toFixed(2)) + (aParts.length ? '（' + aParts.join('・') + '）' : '') : '') + ((state.tree && state.tree.so_home) ? '・常駐化済み（転輪で深さは戻るけれど、ピークは残って復帰を助けるわ）' : '・常駐化していない間は、自然転輪で土は森に還るわ'));
     }
     /* alpha.135: the humus block under the boost line. */
     renderHumusBlock();
