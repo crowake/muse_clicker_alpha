@@ -104,7 +104,7 @@
       if(r.soilAfter > 0) rows.push(['土の力', '全生産 ×' + fmtMultCoreBN(bnFromLog10(soilBoostLog())) + '（土壌の底上げ）']);
     }
     if(r.humusShown && r.humusGained > 0){
-      rows.push(['腐葉土', '+' + humusFmt(r.humusGained) + '（厚み ' + humusThickness(r.humusAfter).toFixed(2) + '・質の倍率 ×' + humusMultFromTotal(r.humusAfter).toFixed(2) + '）']);
+      rows.push(['腐葉土', '+' + humusFmt(r.humusGained) + '（強さ ' + humusStrengthFromTotal(r.humusAfter).toFixed(2) + '）']);
     }
     if(r.vineSteps > 0) rows.push(['蔦の伸び', '+' + (r.vineSteps * 0.03).toFixed(1) + ' m（' + r.vineSteps + ' 節）']);
     if(r.vineQuests > 0){
@@ -263,12 +263,15 @@
         soilSync();
         var soilGained = soilLevel() - soilBefore;
         /* alpha.133: the humus layer runs on the same wall
-           clock and settles with the same absence — litter
-           settles and decomposes for the elapsed span at the
-           settlement-time depth and dials (humusSync's own
-           approximation, soilSync's twin). It is likewise
-           outside the production offline cap: the quality is
-           never left behind. */
+           clock and settles with the same absence. It is
+           likewise outside the production offline cap: the
+           quality is never left behind. alpha.137: this
+           first pass decomposes the standing litter pool for
+           the elapsed span (and feeds whatever consumption
+           was banked before the absence); the absence's own
+           bee work banks its consumption during the steps
+           below, and a second pass after them (humusFeedBurst)
+           settles that into the same report. */
         var humusBefore = state.humus ? (state.humus.total || 0) : 0;
         humusSync();
         var humusGained = (state.humus ? (state.humus.total || 0) : 0) - humusBefore;
@@ -377,6 +380,15 @@
             }
           }
           activeBuffs = keptBuffs;
+          /* alpha.137: the absence's bee work banked its
+             flower consumption in state.humus.consumed (the
+             bee steps above run beeWork, which deposits it);
+             feed it now — the flowers fell across the whole
+             absence, so the fed litter decomposes for the
+             absence's own span — and fold the gain into the
+             report's humus figure. */
+          humusFeedBurst(elapsed);
+          humusGained = (state.humus ? (state.humus.total || 0) : 0) - humusBefore;
           var segGained = (state.segments || 0) - segBefore;
           /* alpha.83: the offline report's flower delta is the
              BN difference read back as a floored double,

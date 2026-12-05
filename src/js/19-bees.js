@@ -346,6 +346,16 @@
       var sc = unLog >= demLog ? 1 : Math.pow(10, unLog - demLog);
       var vG = demG * sc, vP = demP * sc;
       b.unpollinated = bnSub(b.unpollinated, bnFromNumber(vG + vP));
+      /* alpha.137: the visited flowers are USED UP — they fall
+         to the forest floor and become the humus layer's
+         supply (the forest's metabolism: the humus strength
+         grows on what the bees consume, never on the soil's
+         depth). The count is banked on the permanent side;
+         humusSync (23-soil.js) turns it into litter. Online
+         ticks and the offline settlement's hourly steps both
+         run through here, so both feed the same bank. */
+      if(state.humus && isFinite(vG + vP) && vG + vP > 0)
+        state.humus.consumed = (state.humus.consumed || 0) + (vG + vP);
       /* 蜂の種 lifts the honey take itself; the extra honey then
          flows into 蜜の加護 through offering, as designed. The
          蜂 harvest passive frames the bees' whole work rate —

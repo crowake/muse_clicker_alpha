@@ -264,8 +264,8 @@ if ('serviceWorker' in navigator) {
                   <span class="humus-fig-value" id="humusTotalVal">0</span>
                 </div>
                 <div class="humus-fig">
-                  <span class="humus-fig-label">質の倍率（全生産）</span>
-                  <span class="humus-fig-value" id="humusMultVal">×1.00</span>
+                  <span class="humus-fig-label">腐葉土の強さ</span>
+                  <span class="humus-fig-value" id="humusStrengthVal">0.05</span>
                 </div>
               </div>
               <p class="note" id="humusDecompLine" style="margin-bottom:6px;"></p>
@@ -797,13 +797,13 @@ if ('serviceWorker' in navigator) {
             <div class="help-word">
               <button type="button" class="help-word-head" aria-expanded="false">育った土の力</button>
               <div class="help-word-body">
-                <p class="note">育った土は<b>森の全生産</b>を底上げするわ（深さ1段ごとに効いていく。77段までは真っ直ぐ伸びて、そこから先は伸びが少しずつ緩やかになるの）。それと、土が深いほど果実園の実りも増えるの——収穫で取れる種が増えていく（土壌16段ごとに種 +1、最大 +2）。株の成熟時間も、この段数で決まるわ。</p>
+                <p class="note">育った土は<b>森の全生産</b>を底上げするわ。その力は<b>「段数 × 腐葉土の強さ」</b>で決まるの——段数だけ深くても、質が育っていなければ力は弱いわ。それと、土が深いほど果実園の実りも増えるの——収穫で取れる種が増えていく（土壌16段ごとに種 +1、最大 +2）。株の成熟時間も、この段数で決まるわ。</p>
               </div>
             </div>
             <div class="help-word">
               <button type="button" class="help-word-head" aria-expanded="false">腐葉土（土の質）</button>
               <div class="help-word-body">
-                <p class="note">深さとは別に、土には<b>質</b>があるわ。蜂が使い終えた花や落ち葉が森の床に積もり、時間で分解されて<b>腐葉土</b>になっていくの。腐葉土が厚くなるほど、森の全生産に<b>小さな倍率</b>が掛かるようになる（入口で ×1.1 ほど、育ち切っても ×5 ほど——深さの力に比べれば香辛料みたいなものね）。深さは自然転輪で 0 に戻るけれど、<b>質は転輪でも残る</b>の。だから周回の立ち上がりは、積み重なった質が引っ張ってくれるわ。落ち葉の積もりと分解は、根の力の土壌の枝（落ち葉の集い／分解の促し）で速くできるわよ。</p>
+                <p class="note">深さとは別に、土には<b>質</b>があるわ。蜂が使い終えた花が森の床に落ちて、時間で分解されて<b>腐葉土</b>になっていくの。腐葉土が積もるほど、その<b>強さ</b>が育つ——土の力は「段数 × 強さ」だから、質が育つほど1段の重みが増すの。強さは序盤のうちにぐっと立ち上がって、深いところでは少しずつ頭打ちになっていくわ。深さは自然転輪で 0 に戻るけれど、<b>質は転輪でも残る</b>の。だから戻ってきた段数は、積み重なった強さの分だけ重く効くわ。花の落ちる量と分解は、根の力の土壌の枝（落ち葉の集い／分解の促し）で速くできるわよ。</p>
               </div>
             </div>
             <div class="help-word">

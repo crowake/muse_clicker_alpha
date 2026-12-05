@@ -526,6 +526,16 @@
      comment). The per-completion total stays the ladder value,
      so the family's overall worth is unchanged from beta.14 —
      only its spread across the layer is new. */
+  /* alpha.137: the steps-kind channels' conversion unit —
+     a log-space share becomes a step count at this many log
+     per step. It was borrowed from the soil's old per-layer
+     rate when the channels were modelled on soil steps;
+     the soil itself has no per-layer rate any more
+     (alpha.137), so the unit lives here now, as vine2's own
+     channel unit. The VALUE is unchanged (1.1): every
+     steps-kind channel of every layer keeps its exact
+     conversion. */
+  var VINE2_STEPS_LOG_UNIT = 1.1;
   function vine2ApplyEnvReward(layer, total){
     var v2 = vine2();
     var defs = VINE2_CHAN_DEFS[layer] || [];
@@ -547,7 +557,7 @@
         v2.chan.soil.time = (Number(v2.chan.soil.time) || 0) + (pow10Sat(share) - 1);
         return;
       }
-      var inc = (cd.kind === 'steps') ? share / SOIL_LOG_PER_STEP : pow10Sat(share) - 1;
+      var inc = (cd.kind === 'steps') ? share / VINE2_STEPS_LOG_UNIT : pow10Sat(share) - 1;
       v2.chan[layer][cd.id] = (Number(v2.chan[layer][cd.id]) || 0) + inc;
     });
   }
@@ -576,7 +586,7 @@
         v2.chan.soil.time = (Number(v2.chan.soil.time) || 0) + (pow10Sat(share) - 1) * n;
         return;
       }
-      var inc = (cd.kind === 'steps') ? share / SOIL_LOG_PER_STEP : pow10Sat(share) - 1;
+      var inc = (cd.kind === 'steps') ? share / VINE2_STEPS_LOG_UNIT : pow10Sat(share) - 1;
       v2.chan[layer][cd.id] = (Number(v2.chan[layer][cd.id]) || 0) + inc * n;
     });
   }

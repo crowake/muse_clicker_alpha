@@ -109,18 +109,21 @@
       steps:[1,3,5,8,12,16,20,25,30,35,40,45,50,55,65,75,85,100,120,145,175,210,250,300],
       names:['最初の土','三段の土','五段の深さ','八段の土壌','土の恵み','深まる大地','二十段の沃土','土壌の極み','三十段の深淵','大地の底','四十段の沃土','四十五段の深淵','五十段の大地','五十五段の底','六十五段の森羅','七十五段の極み','八十五段の沃土','百段の大地','百二十段の深淵','百四十五段の森羅','百七十五段の沃土','二百十段の深淵','二百五十段の大地','三百段の極み'],
       bonus:{type:'all', pct:2}, unit:'段（土壌のピークの深さ）' },
-    /* humus achievements (alpha.133): the multiplier-side
-       ladder the soil brief asked for as the depth ladder's
-       twin. The metric is the humus multiplier itself — a
-       lifetime quantity (humus never resets), read through
-       the one curve function in 23-soil.js. The rungs follow
-       the decision document's ramp (x2 at the 37-layer mark,
-       x5 near graduation); thresholds and names are
-       PLACEHOLDERS pending test play. */
-    { id:'humus', label:'腐葉土', medal:'🍂', metric:function(s){ return s.humus ? humusMultFromTotal(s.humus.total || 0) : 1; },
-      steps:[1.1,1.5,2,2.5,3,3.5,4,4.5,5],
-      names:['質の芽生え','腐葉土の香り','二倍の実り','深まる質','三倍の恵み','豊かな腐葉土','四倍の質','質の森羅','五倍の極み'],
-      bonus:{type:'all', pct:2}, unit:'倍（腐葉土の倍率・生涯）' },
+    /* humus achievements (alpha.133; re-based alpha.137):
+       the quality-side ladder the soil brief asked for as
+       the depth ladder's twin. The metric is the humus
+       STRENGTH — a lifetime quantity (humus never resets),
+       read through the one strength function in 23-soil.js.
+       The rungs span the strength curve's working range
+       (0.05 at rest, ~1.1 at the graduation band, cap 1.5);
+       thresholds and names are PLACEHOLDERS pending test
+       play. The alpha.133 rungs were the retired multiplier
+       (x1.1..x5); earned tiers carry over by rank through
+       migrateAchIds, the core_t6085 precedent. */
+    { id:'humus', label:'腐葉土', medal:'🍂', metric:function(s){ return humusStrengthFromTotal(s.humus ? (s.humus.total || 0) : 0); },
+      steps:[0.15,0.3,0.45,0.6,0.75,0.9,1,1.1,1.25],
+      names:['質の芽生え','腐葉土の香り','根づく強さ','深まる質','巡りの強さ','豊かな腐葉土','土を支える質','質の森羅','強さの極み'],
+      bonus:{type:'all', pct:2}, unit:'（腐葉土の強さ・生涯）' },
     /* 発掘 (beta.72): the metric is the deepest tier a find was
        actually dug at (stats.digMaxTier, recorded in
        digProcessFinds) — NOT the reached depth counter, which
@@ -234,6 +237,14 @@
   Object.keys(LEGACY_ACH_STEPS).forEach(function(cid){
     LEGACY_ACH_STEPS[cid].forEach(function(th, i){ LEGACY_ACH_MAP[cid + '_' + i] = cid + '_t' + th; });
   });
+  /* alpha.137: the humus ladder's rank carry (see the
+     migrateAchIds branch below): the alpha.133 multiplier
+     rungs, in order, mapped onto the strength rungs. */
+  var HUMUS_ACH_CARRY = {
+    'humus_t1.1':'humus_t0.15', 'humus_t1.5':'humus_t0.3', 'humus_t2':'humus_t0.45',
+    'humus_t2.5':'humus_t0.6', 'humus_t3':'humus_t0.75', 'humus_t3.5':'humus_t0.9',
+    'humus_t4':'humus_t1', 'humus_t4.5':'humus_t1.1', 'humus_t5':'humus_t1.25'
+  };
   function migrateAchIds(ach){
     if(!ach || typeof ach !== 'object') return {};
     var out = {}, k, nu;
@@ -246,6 +257,13 @@
          5,598 after the root-tree rebalance: an already-earned
          core_t6085 or core_t6193 carries over to core_t5598 */
       else if((k === 'core_t6085' || k === 'core_t6193') && ACH_BY_ID['core_t5598']) out['core_t5598'] = true;
+      /* alpha.137: the humus ladder's metric changed (the
+         retired multiplier x1.1..x5 -> the strength
+         0.15..1.25), so its threshold IDs changed with it:
+         an earned tier carries over BY RANK (tier i to
+         tier i, the ladder keeps its nine rungs), so no
+         earned humus achievement is ever lost in the move */
+      else if(HUMUS_ACH_CARRY[k] && ACH_BY_ID[HUMUS_ACH_CARRY[k]]) out[HUMUS_ACH_CARRY[k]] = true;
     }
     return out;
   }

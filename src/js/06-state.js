@@ -218,10 +218,14 @@
      ascension reset target: the depth is the run's progress,
      the quality is the lifetime's). litter is the fallen-leaf
      stock waiting to decompose; total is the lifetime humus
-     amount the multiplier curve reads (never consumed, so the
+     amount the strength curve reads (never consumed, so the
      cumulative IS the state); lastAt is the wall-clock anchor
-     humusSync credits from, soilSync's twin. */
-  function defaultHumus(){ return { litter:0, total:0, lastAt:0 }; }
+     humusSync credits from, soilSync's twin. alpha.137:
+     consumed is the bank of flowers the bees have used up
+     since the last humus settlement (beeWork's deposit,
+     humusSync's feed) — the supply counter of the
+     consumption-based model. */
+  function defaultHumus(){ return { litter:0, total:0, consumed:0, lastAt:0 }; }
   function defaultBird(){ return { started:false, birds:0, song:{ m:0, e:0 }, carried:{ m:0, e:0 }, groves:[], carryAcc:0 }; }
   /* alpha.81 (numeric-core Phase 2, vine flight): web / woven /
      peak are BigNumbers { m, e } now, not plain doubles. */
@@ -275,7 +279,7 @@
      their site (the dig growth/quest property idiom) and bank
      10^share - 1 per share; 'add' channels bank the same value
      into an existing (1 + 0.05n)-style additive frame; 'steps'
-     banked share / SOIL_LOG_PER_STEP as extra soil steps until
+     banked share / LEGACY_SOIL_LOG_PER_STEP as extra soil steps until
      alpha.132 retired the channel's EFFECT (the soil rebuild):
      the def entry stays so sanitizeVine2 keeps carrying the
      stored value — it is inert now and converts to humus credit
@@ -868,9 +872,10 @@
   function sanitizeHumus(src){
     var h = defaultHumus();
     if(!src || typeof src !== 'object') return h;
-    var li = Number(src.litter), to = Number(src.total), la = Number(src.lastAt);
+    var li = Number(src.litter), to = Number(src.total), la = Number(src.lastAt), co = Number(src.consumed);
     if(isFinite(li) && li > 0) h.litter = Math.min(li, 1e300);
     if(isFinite(to) && to > 0) h.total = Math.min(to, 1e300);
+    if(isFinite(co) && co > 0) h.consumed = Math.min(co, 1e300);
     if(isFinite(la) && la > 0) h.lastAt = la;
     return h;
   }
@@ -1477,11 +1482,11 @@
     s.frac = ratio * soilLayerSec(newLevel + 1);
     if((Number(s.peak) || 0) < newLevel) s.peak = newLevel;
     /* alpha.133: record what the round-UP pre-granted, in log —
-       (newLevel − eff) × SOIL_LOG_PER_STEP. The humus flight's
+       (newLevel − eff) × LEGACY_SOIL_LOG_PER_STEP. The humus flight's
        initial credit (migrateHumusV1) deducts exactly this from
        the credit's effect, so the two migrations together never
        pay the brief's intended migration value twice. */
-    s.preGrantLog = Math.max(0, (newLevel - eff) * SOIL_LOG_PER_STEP);
+    s.preGrantLog = Math.max(0, (newLevel - eff) * LEGACY_SOIL_LOG_PER_STEP);
   }
   /* One-time migration for the humus flight (alpha.133): the
      vine2 soil steps channel's stored value — retired as an
@@ -1540,7 +1545,7 @@
       var pt = (d.passive && Number(d.passive.soil)) || 0;
       var extra = pt > 0 ? 2.0 * Math.log10(1 + pt / 50) : 0;
       var fr = (extra + vSteps) % 1;
-      preGrant = fr > 1e-9 ? (1 - fr) * SOIL_LOG_PER_STEP : 0;
+      preGrant = fr > 1e-9 ? (1 - fr) * LEGACY_SOIL_LOG_PER_STEP : 0;
     }
     var eCredit = Math.max(0, eRaw - preGrant);
     if(eCredit > 0){
@@ -1556,6 +1561,42 @@
     }
     d.vine2.chan.soil.steps = 0;
     if(d.soil) delete d.soil.preGrantLog;
+  }
+  /* One-time migration for the composition rebuild
+     (alpha.137): the humus supply changes from the depth
+     model to the bees' flower consumption, and the effect
+     from the legacy multiplier to the STRENGTH
+     (depth x strength at soilBoostLog). Two carry-overs,
+     both loss-less by construction:
+     (1) the accumulated amount itself is untouched — the
+     total a save holds (depth-model growth plus the
+     alpha.133 steps credit) carries over as-is and is
+     simply re-read as the strength function's input.
+     (2) a save whose bee work predates the consumption
+     bank has its consumption history recorded in exactly
+     one place: the lifetime pollination total
+     (bee.lifePollinated — the pollinate half of the
+     visits, yield-inflated, so an order-of-magnitude
+     record of the flowers the bees have used). The total
+     is topped up to that record read at the going-forward
+     conversion (HUMUS_PER_FLOWER per flower) — a MAX, not
+     a sum, so a save that already accumulated more under
+     the depth model keeps the larger figure and nothing
+     is ever paid twice. The pollination log is clamped
+     at 300 before the power, so a post-discovery save's
+     astronomical record lands on a huge but finite seed
+     (the strength curve's cap absorbs it from there).
+     Idempotent via the migHumusV2 flag. */
+  function migrateHumusV2(d){
+    if(!d || d.migHumusV2) return;
+    d.migHumusV2 = true;
+    if(!d.humus) d.humus = defaultHumus();
+    if(!(Number(d.humus.consumed) >= 0)) d.humus.consumed = 0;
+    var lp = (d.bee && d.bee.lifePollinated) ? bnLog10(d.bee.lifePollinated) : 0;
+    if(lp > 0 && isFinite(lp)){
+      var seed = Math.pow(10, Math.min(lp, 300)) * HUMUS_PER_FLOWER;
+      if(seed > (Number(d.humus.total) || 0)) d.humus.total = seed;
+    }
   }
   /* One-time migration for the flock move (alpha.134): the
      bird-band blessings 群れを呼ぶ声 (flockcall, e170) and
