@@ -84,7 +84,7 @@
       say(def.fruitName + '（特化型）を収穫したわ。特化パッシブに +' + fmtPt(gain) + 'pt。' + def.short + 'の特化パッシブは累計 ' + fmtPt(spPassivePt(p.t)) + 'pt・' + spPassiveEffectText(p.t) + ' よ。');
       toast(def.fruitName + '（特化型）を収穫 <b>特化パッシブ +' + fmtPt(gain) + 'pt</b>（累計 ' + fmtPt(spPassivePt(p.t)) + 'pt）', 'ntFruitHarvest');
     }else if(p.t === 'soil'){
-      say(def.fruitName + 'を収穫したわ。' + def.short + 'の収穫パッシブに +' + fmtPt(gain) + 'pt。' + def.short + 'のパッシブは累計 ' + fmtPt(passivePt(p.t)) + 'pt・土壌の実効段数への追加 +' + soilPassiveExtraSteps().toFixed(2) + ' 段・時間側の倍率 ×' + fmtPassiveMult('soil') + ' よ。');
+      say(def.fruitName + 'を収穫したわ。' + def.short + 'の収穫パッシブに +' + fmtPt(gain) + 'pt。' + def.short + 'のパッシブは累計 ' + fmtPt(passivePt(p.t)) + 'pt・時間側の倍率 ×' + fmtPassiveMult('soil') + ' よ。');
       toast(def.fruitName + 'を収穫 <b>' + def.short + 'パッシブ +' + fmtPt(gain) + 'pt</b>（累計 ' + fmtPt(passivePt(p.t)) + 'pt）', 'ntFruitHarvest');
     }else{
       say(def.fruitName + 'を収穫したわ。' + def.short + 'の収穫パッシブに +' + fmtPt(gain) + 'pt。' + def.short + 'のパッシブは累計 ' + fmtPt(passivePt(p.t)) + 'pt・倍率 ×' + fmtPassiveMult(p.t) + ' よ。');
@@ -525,20 +525,20 @@
       var nm = document.createElement('div'); nm.className = 'sname';
       nm.textContent = def.short + 'のパッシブ';
       /* alpha.116: the summary line carries the passive's total
-         (the factor itself, or for soil the extra steps and the
-         time factor); the formula moves into the tap-opened
-         detail below. The values are the same fmtPassiveMult /
-         soilPassiveExtraSteps the old line showed inline. */
+         (the factor itself); the formula moves into the
+         tap-opened detail below. alpha.132: the soil line drops
+         its retired extra-steps term and shows the time factor
+         alone, like every other passive. */
       var cnt = document.createElement('span'); cnt.className = 'scount';
       cnt.textContent = def.id === 'soil'
-        ? fmtPt(pt) + ' pt・追加 +' + soilPassiveExtraSteps().toFixed(2) + ' 段・時間側 ×' + fmtPassiveMult('soil')
+        ? fmtPt(pt) + ' pt・時間側 ×' + fmtPassiveMult('soil')
         : fmtPt(pt) + ' pt・倍率 ×' + fmtPassiveMult(def.id);
       nm.appendChild(cnt);
       body.appendChild(gardenDetailHead(nm, 'pass:' + def.id, def.short + 'のパッシブ'));
       if(gardenDetailIsOpen('pass:' + def.id)){
         var ds = document.createElement('div'); ds.className = 'sdesc';
         if(def.id === 'soil'){
-          ds.textContent = '土壌の実効段数への追加（2.0×log10(1＋pt/50)・実効段数＝通常段数＋この追加で、生産・成熟・収穫の種ボーナスに効くわ）・時間側の倍率（10^(0.0001×pt)・成長速度は乗算／成熟時間は除算）';
+          ds.textContent = '時間側の倍率（10^(0.0001×pt)・土壌の成長速度は乗算／成熟時間は除算）';
         }else{
           ds.textContent = def.target + 'まわり全部への倍率（式：10^(' + passiveK(def.id).toFixed(4) + '×pt)）';
         }

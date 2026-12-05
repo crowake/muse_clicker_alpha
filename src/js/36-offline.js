@@ -93,8 +93,11 @@
     rows.push(['花のしずく', bnCmp(r.dew, BN_ZERO) > 0 ? '+' + fmt(r.dew) : '0']);
     if(r.soilShown || r.soilGained > 0 || r.soilAfter > 0){
       rows.push(['土壌の深さ', r.soilBefore + ' 段 → ' + r.soilAfter + ' 段（+' + r.soilGained + ' 段）']);
-      if(r.soilCap > 0 && r.soilAfter >= r.soilCap) rows.push(['土壌の進み', '上限の ' + r.soilCap + ' 段まで育ったわ']);
-      else rows.push(['次の土壌まで', 'あと ' + fmtTime(Math.max(0, Math.ceil(SOIL_SEC_PER_STEP - (r.soilFrac || 0)))) + '（この段の進み ' + Math.min(99, Math.floor((r.soilFrac || 0) / SOIL_SEC_PER_STEP * 100)) + '%）']);
+      /* alpha.132: no cap remains — the next-layer line shows
+         the REAL remaining time at the current acceleration
+         (the frac is in effective seconds against this layer's
+         own length, so it is divided back by the accel sum) */
+      rows.push(['次の土壌まで', 'あと ' + fmtTime(Math.max(0, Math.ceil((soilLayerSec(r.soilAfter + 1) - (r.soilFrac || 0)) / Math.max(soilAccelMult(), 1e-9)))) + '（この段の進み ' + Math.min(99, Math.floor((r.soilFrac || 0) / soilLayerSec(r.soilAfter + 1) * 100)) + '%）']);
       if(r.soilAfter > 0) rows.push(['土の力', '全生産 ×' + fmtMultCoreBN(bnFromLog10(soilBoostLog())) + '（土壌の底上げ）']);
     }
     if(r.vineSteps > 0) rows.push(['蔦の伸び', '+' + (r.vineSteps * 0.03).toFixed(1) + ' m（' + r.vineSteps + ' 節）']);
@@ -247,8 +250,8 @@
         /* soil deepens with the absence itself: the time wall runs
            on elapsed real time whether or not the spirits produced
            anything meanwhile (and it is not subject to the
-           production offline cap — the soil's own level cap is its
-           limit) */
+           production offline cap — alpha.132: there is no depth
+           cap either; the quadratic layer curve is the limit) */
         var soilBefore = soilLevel();
         soilSync();
         var soilGained = soilLevel() - soilBefore;
@@ -390,7 +393,10 @@
               soilBefore: soilBefore,
               soilAfter: soilLevel(),
               soilGained: soilGained,
-              soilCap: soilCap(),
+              /* alpha.132: no cap remains; the field stays in the
+                 report shape (sanitized, rendered nowhere) so old
+                 pending reports keep parsing */
+              soilCap: 0,
               soilFrac: state.soil ? (state.soil.frac || 0) : 0,
               soilShown: soilUnlocked(),
               vineSteps: segGained,

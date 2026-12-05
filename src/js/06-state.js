@@ -212,7 +212,7 @@
      Vines carry a per-run web plus a LIFETIME woven total. The
      sanitizers coerce every field the way sanitizeBee does, so a
      stale or partial save can never lose or corrupt a layer. */
-  function defaultSoil(){ return { started:false, level:0, frac:0, lastAt:0 }; }
+  function defaultSoil(){ return { started:false, level:0, frac:0, peak:0, lastAt:0 }; }
   function defaultBird(){ return { started:false, birds:0, song:{ m:0, e:0 }, carried:{ m:0, e:0 }, groves:[], carryAcc:0 }; }
   /* alpha.81 (numeric-core Phase 2, vine flight): web / woven /
      peak are BigNumbers { m, e } now, not plain doubles. */
@@ -266,8 +266,13 @@
      their site (the dig growth/quest property idiom) and bank
      10^share - 1 per share; 'add' channels bank the same value
      into an existing (1 + 0.05n)-style additive frame; 'steps'
-     banks share / SOIL_LOG_PER_STEP as extra soil steps (the 土
-     passive's power-side unit). Capacity / count stats (hive
+     banked share / SOIL_LOG_PER_STEP as extra soil steps until
+     alpha.132 retired the channel's EFFECT (the soil rebuild):
+     the def entry stays so sanitizeVine2 keeps carrying the
+     stored value — it is inert now and converts to humus credit
+     in the humus flight — while new env-reward shares for it are
+     redirected into the soil 'time' channel (see
+     vine2ApplyEnvReward). Capacity / count stats (hive
      counts, frame caps, job-bird counts) are deliberately NOT
      channels: they stay the province of main / one-time rewards.
      This table lives beside the sanitizer because sanitizeVine2
@@ -833,6 +838,13 @@
     var lv = Number(src.level), fr = Number(src.frac);
     if(isFinite(lv) && lv > 0) s.level = Math.floor(lv);
     if(isFinite(fr) && fr > 0) s.frac = Math.min(fr, 1e9);
+    /* alpha.132: the peak (deepest level ever reached) rides the
+       soil state; pre-alpha.132 saves have no field and start at
+       the current level via migrateSoilV1 below. The peak never
+       reads below the current level. */
+    var pk = Number(src.peak);
+    if(isFinite(pk) && pk > 0) s.peak = Math.floor(pk);
+    if(s.peak < s.level) s.peak = s.level;
     var la = Number(src.lastAt);
     if(isFinite(la) && la > 0) s.lastAt = la;
     return s;
@@ -1404,6 +1416,42 @@
     d.ceiltree = {};
     d.migCeilRefundV1 = true;
   }
+  /* One-time migration for the soil rebuild (alpha.132): the old
+     soil had a capped, flat-rate depth plus two frames that added
+     "effective steps" on top (the 土 harvest passive's extra steps
+     and the vine2 soil steps channel). The new soil is an uncapped
+     time curve whose depth is the ONLY depth, so the old EFFECTIVE
+     level — the depth production actually read — becomes the new
+     depth, rounded UP to whole layers: the conversion must never
+     hand back less production than the save had (the brief's
+     no-rewind rule), and whole layers are the new unit. The
+     in-progress fraction carries over by RATIO (old frac was
+     progress through a flat 300s step; the new layer has its own
+     length, so the same share of the new layer is credited). The
+     peak starts at the migrated depth. The vine2 steps VALUE is
+     read here (it was part of the effective level) but is NOT
+     consumed: it stays in vine2.chan.soil.steps, inert, until the
+     humus flight converts it to humus credit. Idempotent via the
+     migSoilV1 flag, exactly like migCeilRefundV1. */
+  function migrateSoilV1(d){
+    if(!d || d.migSoilV1) return;
+    d.migSoilV1 = true;
+    var s = d.soil;
+    if(!s) return;
+    var pt = (d.passive && Number(d.passive.soil)) || 0;
+    var extra = pt > 0 ? 2.0 * Math.log10(1 + pt / 50) : 0;
+    var vSteps = 0;
+    if(d.vine2 && d.vine2.chan && d.vine2.chan.soil){
+      var vs = Number(d.vine2.chan.soil.steps);
+      if(isFinite(vs) && vs > 0) vSteps = vs;
+    }
+    var eff = (Number(s.level) || 0) + extra + vSteps;
+    var newLevel = Math.max(0, Math.ceil(eff - 1e-9));
+    var ratio = Math.min(1, Math.max(0, (Number(s.frac) || 0) / 300));
+    s.level = newLevel;
+    s.frac = ratio * soilLayerSec(newLevel + 1);
+    if((Number(s.peak) || 0) < newLevel) s.peak = newLevel;
+  }
   /* ================= settings schema =================
      The single registry of the player settings: every key, its
      default, its type and its allowed values are declared HERE
@@ -1579,6 +1627,7 @@
       mystery: 0,
       limitBroken: false,
       migCeilRefundV1: false,
+      migSoilV1: false,
       lastAscAt: 0,
       fruit: { nextAt: 0, plants: [], stock: { all:0, tsuru:0, spirit:0, flower:0, bee:0, soil:0, bird:0, tsuta:0 }, plots: 0, kind: null, started: false, lastLayout: [] },
       passive: { all:0, tsuru:0, spirit:0, flower:0, bee:0, soil:0, bird:0, tsuta:0 },

@@ -147,12 +147,12 @@
      fruit garden (they carry its seeds), vines off the crown
      (the all-production limb — the vine network lifts everything). */
   var LAYER_ROWS = [
-    [ { id:'so_home', name:'土壌の常駐', cost:20, req:['timewalk'], revealLog:50, desc:'土壌が常駐化する（恵みによる周回ごとの解放が不要になり、自然転輪を跨いで土が残る）。' },
-      { id:'so_deep1', name:'肥沃な大地', cost:25, req:['so_home'], revealLog:50, desc:'土壌の上限 +10段（合計 20段）。' },
-      { id:'so_deep2', name:'沃土の深み', cost:40, req:['so_deep1'], revealLog:50, desc:'土壌の上限 +15段（合計 35段）。' },
-      { id:'so_deep3', name:'深耕の大地', cost:70, req:['so_deep2'], revealLog:50, desc:'土壌の上限 +3段（合計 38段）。沃土のさらに下へ、根を耕し進める。' },
-      { id:'so_deep4', name:'黒沃の深淵', cost:120, req:['so_deep3'], revealLog:50, desc:'土壌の上限 +3段（合計 41段）。黒く肥えた土が、深淵まで続いている。' },
-      { id:'so_deep5', name:'大地の核', cost:200, req:['so_deep4'], revealLog:50, desc:'土壌の上限 +4段（合計 45段）。大地の核に届く深さ——土壌の枝の到達点。' },
+    [ { id:'so_home', name:'土壌の常駐', cost:20, req:['timewalk'], revealLog:50, desc:'土壌が常駐化する（恵みによる周回ごとの解放が不要になる）。深さは自然転輪で 0 に戻るが、ピークの深さは残り、復帰加速が周回の序盤に土を引き戻す。' },
+      { id:'so_deep1', name:'肥沃な大地', cost:25, req:['so_home'], revealLog:50, desc:'土壌が育つ速さ ×2。深さに上限はなく、速さがそのまま届く深さになる。' },
+      { id:'so_deep2', name:'沃土の深み', cost:40, req:['so_deep1'], revealLog:50, desc:'土壌が育つ速さ さらに ×2（この枝の合計 ×4）。' },
+      { id:'so_deep3', name:'深耕の大地', cost:70, req:['so_deep2'], revealLog:50, desc:'土壌が育つ速さ さらに ×2（この枝の合計 ×8）。沃土のさらに下へ、根を耕し進める。' },
+      { id:'so_deep4', name:'黒沃の深淵', cost:120, req:['so_deep3'], revealLog:50, desc:'土壌が育つ速さ さらに ×2（この枝の合計 ×16）。黒く肥えた土が、深淵まで続いている。' },
+      { id:'so_deep5', name:'大地の核', cost:200, req:['so_deep4'], revealLog:50, desc:'土壌が育つ速さ さらに ×2（この枝の合計 ×32）。大地の核に届く速さ——土壌の枝の到達点。' },
       { id:'so_fruit', name:'実りを育む土', cost:30, req:['so_home'], revealLog:100, desc:'果実園の収穫で取れる種 ×1.3・株ブースト +0.1。深い土は、実りを育む。' } ],
     [ { id:'bd_home', name:'鳥たちの常駐', cost:40, req:['fr_garden'], revealLog:150, desc:'鳥たちが常駐化する（恵みによる周回ごとの解放が不要になる）。' },
       { id:'bd_carry', name:'遠運びの翼', cost:35, req:['bd_home'], revealLog:150, desc:'遠方の株の上限 4 → 8・種運びの速さ 2 倍。' },

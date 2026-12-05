@@ -502,10 +502,13 @@
     var v = Number(v2.evtBoost[key]);
     return (isFinite(v) && v > 0) ? v : 0;
   }
-  /* The channel accumulations as one fingerprint segment: the
-     soil steps channel feeds production (via the effective
-     level), so a completion that banks channels must invalidate
-     the production cache like a layerLog change does. */
+  /* The channel accumulations as one fingerprint segment:
+     channels feed production at their aggregation points, so a
+     completion that banks channels must invalidate the
+     production cache like a layerLog change does. (The soil
+     steps channel fed production until alpha.132 retired it;
+     it stays in the segment — its stored value no longer
+     changes, so it costs nothing.) */
   function vine2ChanSig(){
     var parts = [];
     for(var lk in VINE2_CHAN_DEFS){
@@ -533,6 +536,17 @@
     if(!v2.chan || typeof v2.chan !== 'object') v2.chan = defaultVine2().chan;
     if(!v2.chan[layer] || typeof v2.chan[layer] !== 'object') v2.chan[layer] = {};
     defs.forEach(function(cd){
+      /* alpha.132: the soil steps channel is retired as an
+         effect — its share of the spread is redirected into the
+         soil TIME channel (acceleration), converted as a 'mult'
+         share. The spread itself (n ways, this share included)
+         is unchanged, and the stored steps value is left
+         untouched in the save for the humus flight's credit
+         conversion. */
+      if(layer === 'soil' && cd.id === 'steps'){
+        v2.chan.soil.time = (Number(v2.chan.soil.time) || 0) + (pow10Sat(share) - 1);
+        return;
+      }
       var inc = (cd.kind === 'steps') ? share / SOIL_LOG_PER_STEP : pow10Sat(share) - 1;
       v2.chan[layer][cd.id] = (Number(v2.chan[layer][cd.id]) || 0) + inc;
     });
@@ -555,6 +569,13 @@
     if(!v2.chan || typeof v2.chan !== 'object') v2.chan = defaultVine2().chan;
     if(!v2.chan[layer] || typeof v2.chan[layer] !== 'object') v2.chan[layer] = {};
     defs.forEach(function(cd){
+      /* alpha.132: same steps -> time redirect as
+         vine2ApplyEnvReward, per-completion conversion first,
+         then multiplied by n (the alpha.121 rule above) */
+      if(layer === 'soil' && cd.id === 'steps'){
+        v2.chan.soil.time = (Number(v2.chan.soil.time) || 0) + (pow10Sat(share) - 1) * n;
+        return;
+      }
       var inc = (cd.kind === 'steps') ? share / SOIL_LOG_PER_STEP : pow10Sat(share) - 1;
       v2.chan[layer][cd.id] = (Number(v2.chan[layer][cd.id]) || 0) + inc * n;
     });

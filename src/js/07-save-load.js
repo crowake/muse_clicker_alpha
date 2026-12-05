@@ -557,6 +557,7 @@
     d.dig = sanitizeDig(data.dig, d);
     migratePlotFloor(d);
     migrateCeilAbolition(d);
+    migrateSoilV1(d);
     migratePrimalDiscovery(d);
     migratePrimalUnification(d, data);
     sanitizeCapGranted(d);

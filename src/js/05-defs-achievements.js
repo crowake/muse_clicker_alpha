@@ -95,14 +95,20 @@
       names:['千匹の羽音'],
       rewards:['報酬：巣箱のまとめ買いが解放（全生産 +2%）'],
       bonus:{type:'all', pct:2}, unit:'匹（蜂の数・この周回）' },
-    /* soil achievements deliberately keep the NORMAL (saved) level
-       as the metric even after the v3.4.0 effective-level change:
-       the ladder tops out at 75 steps, exactly soilCap()'s maximum,
-       and the passive's extra steps must not inflate it. */
-    { id:'soil', label:'土壌', medal:'🌍', metric:function(s){ return s.soil ? Math.floor(s.soil.level || 0) : 0; },
-      steps:[1,3,5,8,12,16,20,25,30,35,40,45,50,55,65,75],
-      names:['最初の土','三段の土','五段の深さ','八段の土壌','土の恵み','深まる大地','二十段の沃土','土壌の極み','三十段の深淵','大地の底','四十段の沃土','四十五段の深淵','五十段の大地','五十五段の底','六十五段の森羅','七十五段の極み'],
-      bonus:{type:'all', pct:2}, unit:'段（土壌の深さ）' },
+    /* soil achievements (alpha.132): the metric is the PEAK
+       depth — since the rebuild, the depth itself resets at
+       every ascension, so the lifetime record is the only
+       stable measure (pre-rebuild saves get their peak from
+       migrateSoilV1). The ladder is EXTENDED past the old
+       75-step top along the new time curve (depth grows with
+       the cube root of time, so the rungs spread out): the
+       added rungs are PLACEHOLDERS pending test play. The
+       humus multiplier gets its own ladder in the humus
+       flight — this one is depth only. */
+    { id:'soil', label:'土壌', medal:'🌍', metric:function(s){ return s.soil ? Math.floor(s.soil.peak || s.soil.level || 0) : 0; },
+      steps:[1,3,5,8,12,16,20,25,30,35,40,45,50,55,65,75,85,100,120,145,175,210,250,300],
+      names:['最初の土','三段の土','五段の深さ','八段の土壌','土の恵み','深まる大地','二十段の沃土','土壌の極み','三十段の深淵','大地の底','四十段の沃土','四十五段の深淵','五十段の大地','五十五段の底','六十五段の森羅','七十五段の極み','八十五段の沃土','百段の大地','百二十段の深淵','百四十五段の森羅','百七十五段の沃土','二百十段の深淵','二百五十段の大地','三百段の極み'],
+      bonus:{type:'all', pct:2}, unit:'段（土壌のピークの深さ）' },
     /* 発掘 (beta.72): the metric is the deepest tier a find was
        actually dug at (stats.digMaxTier, recorded in
        digProcessFinds) — NOT the reached depth counter, which

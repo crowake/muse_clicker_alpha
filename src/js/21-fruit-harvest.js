@@ -25,17 +25,14 @@
      the banked pt and the CURRENT k on every read, so retuning
      k revalues existing totals without touching the save.
      土 is the exception — it has NO power-side multiplier:
-       - power side (compressed): extra soil steps
-         = 2.0 x log10(1 + pt/50). Since v3.4.0 these form the
-         EFFECTIVE soil level together with the normal depth
-         (soilEffectiveLevel = soilLevel + extra steps; it may
-         exceed the normal cap), and every effect-side reader —
-         the soil boost log ((normal + extra) x 1.1, see
-         soilBoostLog), the maturation curve and the harvest
-         seed bonus — reads that one value. Time growth and the
-         soil achievement metric still read the normal level
-         alone. passiveLog('soil') must NEVER be added to the
-         soil boost log.
+       - power side: until alpha.132 the passive banked
+         compressed extra steps (2.0 x log10(1 + pt/50)) into an
+         "effective soil level" beside the grown depth. The soil
+         rebuild retired that frame: depth is grown by time and
+         acceleration only, and soilBoostLog reads the grown
+         depth alone. passiveLog('soil') must NEVER be added to
+         the soil boost log. (Pre-rebuild saves had their extra
+         steps folded into the depth itself by migrateSoilV1.)
        - time side: PASSIVE_K.soil (0.0001) is the TIME factor
          only — passiveMult('soil') = 10^(0.0001 x pt) speeds
          soil growth (multiplied in soilSync) and shortens
@@ -89,14 +86,6 @@
      of returning Infinity into the double-domain channels.
      Identical for every finite power. */
   function passiveMult(id){ return pow10Sat(passiveLog(id)); }
-  /* 土 passive, power side: compressed extra steps, the passive's
-     half of the effective soil level (see soilEffectiveLevel).
-     Grows without bound but only logarithmically —
-     pt 30 -> +0.41 steps, pt 1000000 -> +8.60 steps. */
-  function soilPassiveExtraSteps(){
-    var pt = passivePt('soil');
-    return pt > 0 ? 2.0 * Math.log10(1 + pt / 50) : 0;
-  }
   /* 土 passive, time side: the factor for soil growth speed
      (multiplied) and maturation length (divided). Same value as
      passiveMult('soil'); named separately so the soil wiring

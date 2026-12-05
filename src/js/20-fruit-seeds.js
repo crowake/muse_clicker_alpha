@@ -95,13 +95,13 @@
      minutes = 30 x 1.5^((35 - soil steps) / 10) — 30 minutes at
      35 steps, shorter the deeper the soil runs, no floor. The
      working curve is deliberately kept in this one place so it
-     can be retuned later. The depth here is the EFFECTIVE level
-     (soilEffectiveLevel: normal steps + the 土 passive's extra
-     steps, v3.4.0). The passive's TIME side still divides this
-     length by its factor 10^(0.0001 x pt) as a separate frame —
-     the two are not the same effect applied twice. */
+     can be retuned later. The depth here is the grown depth
+     itself (alpha.132: the effective-level frame is retired).
+     The passive's TIME side still divides this length by its
+     factor 10^(0.0001 x pt) as a separate frame — the two are
+     not the same effect applied twice. */
   function maturationMs(){
-    var steps = (typeof soilEffectiveLevel === 'function') ? soilEffectiveLevel() : 0;
+    var steps = (typeof soilLevel === 'function') ? soilLevel() : 0;
     var base = 30 * Math.pow(1.5, (35 - steps) / 10) * 60 * 1000;
     var tMult = (typeof soilPassiveTimeMult === 'function') ? soilPassiveTimeMult() : 1;
     /* vine2 (beta.16): the soil family's thin-and-wide time
