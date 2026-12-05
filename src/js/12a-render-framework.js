@@ -191,7 +191,8 @@
   }
   var RF_VINE_RK = { normal: 1, low: 0.5, none: 0 };
   function vineStrandPainted(rk){
-    return (rk == null ? 0 : rk) < (RF_VINE_RK[vineDensity()] || 1);
+    var th = RF_VINE_RK[vineDensity()];
+    return (rk == null ? 0 : rk) < (th == null ? 1 : th);
   }
   function applyVineDensity(){
     if(vineDensity() !== 'none') return;
