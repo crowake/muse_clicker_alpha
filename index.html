@@ -256,6 +256,23 @@ if ('serviceWorker' in navigator) {
             <p class="note" id="soilSummary" style="margin-bottom:6px;"></p>
             <div class="pbar" aria-hidden="true"><div id="soilBar" style="background:#8a6d3b;"></div></div>
             <p class="note" id="soilBoostInfo" style="margin-bottom:0;"></p>
+            <div class="humus-block" id="humusBlock">
+              <h3 class="humus-title">腐葉土<span class="humus-title-sub">転輪でも残る、森の質</span></h3>
+              <div class="humus-main">
+                <div class="humus-fig">
+                  <span class="humus-fig-label">腐葉土の蓄積</span>
+                  <span class="humus-fig-value" id="humusTotalVal">0</span>
+                </div>
+                <div class="humus-fig">
+                  <span class="humus-fig-label">質の倍率（全生産）</span>
+                  <span class="humus-fig-value" id="humusMultVal">×1.00</span>
+                </div>
+              </div>
+              <p class="note" id="humusDecompLine" style="margin-bottom:6px;"></p>
+              <div class="pbar" aria-hidden="true"><div id="humusDecompBar" style="background:#6d8a3f;"></div></div>
+              <p class="note" id="humusNextLine" style="margin-bottom:6px;"></p>
+              <div class="pbar" id="humusNextBarWrap" aria-hidden="true"><div id="humusNextBar" style="background:#a8894a;"></div></div>
+            </div>
           </div>
           <div id="soilSecDig">
             <div id="digBox" style="display:none;">

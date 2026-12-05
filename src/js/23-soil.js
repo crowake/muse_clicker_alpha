@@ -213,6 +213,14 @@
     if(x < 10000) return String(Math.round(x));
     return fmt(bnFromNumber(x));
   }
+  /* Per-second rates for the humus block: small rates keep
+     one decimal (the dials make them fractional), large ones
+     reuse humusFmt's compression. */
+  function humusRateFmt(x){
+    x = Number(x) || 0;
+    if(x < 100) return String(Math.round(x * 10) / 10);
+    return humusFmt(x);
+  }
   /* The humus clock is a wall-clock anchor twin of soilSync's:
      each real second is credited exactly once — foreground,
      backgrounded, offline — and while the soil layer is locked
@@ -237,6 +245,61 @@
     var conv = Math.min(litter, HUMUS_DECOMP_PER_SEC * depth * humusDecompMult() * elapsed);
     state.humus.litter = litter - conv;
     if(conv > 0) state.humus.total = (state.humus.total || 0) + conv * HUMUS_YIELD * humusYieldMult();
+  }
+  /* alpha.135: the humus block's renderer (display only —
+     reads the same dials and curve humusSync settles by and
+     writes nothing). Two bars, both in the shared .pbar
+     vocabulary: the decomposition bar's width is the share
+     of all settled litter already converted (the converted
+     side estimated back into litter units at the current
+     yield — a display estimate, not a ledger); it advances
+     by tick, so it wears the flowing stripes, and it never
+     wears .pbar-done: the metabolism has no finished state,
+     the pool only empties and refills. The next-anchor bar
+     is plain progress toward the placeholder ramp's next
+     milestone, measured along H between the anchors that
+     bracket it. */
+  function renderHumusBlock(){
+    if(!$('humusBlock')) return;
+    var total = state.humus ? (state.humus.total || 0) : 0;
+    var litter = state.humus ? (state.humus.litter || 0) : 0;
+    var H = humusThickness(total), q = humusMultFromH(H);
+    setTxtIf($('humusTotalVal'), humusFmt(total));
+    setTxtIf($('humusMultVal'), '×' + q.toFixed(2));
+    var depth = soilLevel();
+    var settle = HUMUS_LITTER_PER_SEC * depth * humusLitterMult();
+    var decompCap = HUMUS_DECOMP_PER_SEC * depth * humusDecompMult();
+    var gen = Math.min(settle + litter, decompCap) * HUMUS_YIELD * humusYieldMult();
+    var dl = $('humusDecompLine');
+    if(dl){
+      if(depth <= 0) setTxtIf(dl, '落ち葉 ' + humusFmt(litter) + '・厚み ' + H.toFixed(2) + '——土が育ち始めると、落ち葉が積もり、分解されて腐葉土になっていくわ');
+      else setTxtIf(dl, '落ち葉 ' + humusFmt(litter) + '・厚み ' + H.toFixed(2) + '（積もり +' + humusRateFmt(settle) + '/秒・分解 +' + humusRateFmt(decompCap) + '/秒 → 腐葉土 +' + humusRateFmt(gen) + '/秒）');
+    }
+    var db = $('humusDecompBar');
+    if(db){
+      var conv = total / Math.max(1e-9, HUMUS_YIELD * humusYieldMult());
+      var share = (conv + litter) > 0 ? conv / (conv + litter) * 100 : 0;
+      var w = Math.min(100, share).toFixed(1) + '%';
+      if(db.style.width !== w) db.style.width = w;
+    }
+    var next = null, prev = HUMUS_Q_ANCHORS[0];
+    for(var i = 1; i < HUMUS_Q_ANCHORS.length; i++){
+      if(H < HUMUS_Q_ANCHORS[i][0] - 1e-9){ next = HUMUS_Q_ANCHORS[i]; prev = HUMUS_Q_ANCHORS[i - 1]; break; }
+    }
+    var nl = $('humusNextLine'), nw = $('humusNextBarWrap'), nb = $('humusNextBar');
+    if(next){
+      if(nw) nw.style.display = '';
+      var need = HUMUS_X0 * (Math.pow(10, next[0]) - 1);
+      if(nl) setTxtIf(nl, '次の節目 ×' + next[1] + ' まで：厚み あと ' + Math.max(0, next[0] - H).toFixed(2) + '（腐葉土 あと ' + humusFmt(Math.max(0, need - total)) + '）');
+      if(nb){
+        var pct = Math.min(100, Math.max(0, (H - prev[0]) / (next[0] - prev[0]) * 100));
+        var w2 = pct.toFixed(1) + '%';
+        if(nb.style.width !== w2) nb.style.width = w2;
+      }
+    } else {
+      if(nw) nw.style.display = 'none';
+      if(nl) setTxtIf(nl, '節目はすべて通過したわ。あとは厚みが増すにつれ、倍率は少しずつ上限の ×5.7 へ近づいていくわ');
+    }
   }
   function soilBoostLog(){
     if(!state.soil) return Math.log10(humusMult()) + vine2LayerLog('soil');
@@ -376,15 +439,15 @@
       if(aBless > 1) aParts.push('恵み ×' + aBless.toFixed(2));
       if(aRet > 1) aParts.push('復帰 ×' + aRet.toFixed(0));
       var aTotal = soilAccelMult();
-      /* alpha.133: the quality line — humus thickness, the
-         multiplier it currently carries, and the two stocks
-         (litter waiting / humus accumulated). The multiplier
-         is part of the 土の力 figure above (soilBoostLog
-         includes +log10(q)); this line names it separately so
-         the quality axis reads on its own. */
-      var hq = humusMult(), hT = humusThicknessNow();
-      var humusTxt = '・腐葉土：厚み ' + hT.toFixed(2) + '（全生産 ×' + hq.toFixed(2) + '）・落ち葉 ' + humusFmt(state.humus ? state.humus.litter : 0) + '／腐葉土の蓄積 ' + humusFmt(state.humus ? state.humus.total : 0) + '（転輪でも残る質）';
-      setTxtIf(boostEl, '土の力：全生産 ×' + fmtMultCoreBN(bnFromLog10(soilBoostLog())) + '（1段ごとに ×' + fmtMultCoreBN(bnFromLog10(SOIL_LOG_PER_STEP)) + '）' + (sb > 0 ? '・果実園の収穫で種 +' + sb + '（土の実り）' : '・土が ' + SOIL_STEPS_PER_SEED + ' 段に届くと、果実園の収穫で種が増え始めるわ') + (soilPt > 0 ? '・土パッシブ ' + fmtPt(soilPt) + 'pt：成長速度 ×' + fmtPassiveMult('soil') : '') + (aTotal > 1 ? '・土壌の加速 ×' + (aTotal >= 100 ? Math.round(aTotal) : aTotal.toFixed(2)) + (aParts.length ? '（' + aParts.join('・') + '）' : '') : '') + ((state.tree && state.tree.so_home) ? '・常駐化済み（転輪で深さは戻るけれど、ピークは残って復帰を助けるわ）' : '・常駐化していない間は、自然転輪で土は森に還るわ') + humusTxt);
+      /* alpha.133: the quality axis used to ride this line as
+         one more clause; alpha.135 moves it into its own
+         block below (renderHumusBlock) — the multiplier is
+         still part of the 土の力 figure above (soilBoostLog
+         includes +log10(q)), the block just gives the axis a
+         face of its own. */
+      setTxtIf(boostEl, '土の力：全生産 ×' + fmtMultCoreBN(bnFromLog10(soilBoostLog())) + '（1段ごとに ×' + fmtMultCoreBN(bnFromLog10(SOIL_LOG_PER_STEP)) + '）' + (sb > 0 ? '・果実園の収穫で種 +' + sb + '（土の実り）' : '・土が ' + SOIL_STEPS_PER_SEED + ' 段に届くと、果実園の収穫で種が増え始めるわ') + (soilPt > 0 ? '・土パッシブ ' + fmtPt(soilPt) + 'pt：成長速度 ×' + fmtPassiveMult('soil') : '') + (aTotal > 1 ? '・土壌の加速 ×' + (aTotal >= 100 ? Math.round(aTotal) : aTotal.toFixed(2)) + (aParts.length ? '（' + aParts.join('・') + '）' : '') : '') + ((state.tree && state.tree.so_home) ? '・常駐化済み（転輪で深さは戻るけれど、ピークは残って復帰を助けるわ）' : '・常駐化していない間は、自然転輪で土は森に還るわ'));
     }
+    /* alpha.135: the humus block under the boost line. */
+    renderHumusBlock();
   }
 
