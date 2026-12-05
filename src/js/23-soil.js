@@ -128,16 +128,128 @@
        only ever multiplies the credit. */
     if(elapsed > 0) soilAdvance(elapsed * soilAccelMult());
   }
+  /* ================= humus （腐葉土） ==========================
+     alpha.133 (soil rebuild flight 2): the soil's second axis —
+     QUALITY, where the depth is quantity. The forest's own
+     metabolism makes it: flowers the bees have used up and
+     fallen leaves settle on the forest floor as LITTER, and
+     time decomposes the litter into HUMUS. Three dials, all
+     PLACEHOLDER pending test play: (1) how fast litter settles
+     (generation), (2) how much humus each unit of litter yields
+     (the conversion yield — the dial the dig soillog property
+     now turns, see humusYieldMult), (3) the curve from the
+     accumulated amount to the production multiplier.
+     The multiplier is a small DIRECT multiplier on all
+     production (x1.1 near the soil phase's entry, about x5 at
+     the 77-layer mark, still only ~x5.4 at 150) — NOT a
+     per-layer log factor: it enters the log-space production
+     sum as +log10(q) in soilBoostLog, one term. Both the
+     amount and the effect are soft-capped: the amount through
+     the thickness H = log10(1 + total/X0), the effect through
+     the anchor curve's flattening tail.
+     Humus NEVER resets at ascension — it lives on the
+     permanent side (state.humus is not a reset target), so
+     while the depth (the run's progress) returns to 0, the
+     quality (the lifetime's progress) stays and pulls the new
+     run's opening along. Generation runs on the same wall
+     clock as the soil itself, offline absences included. */
+  var HUMUS_X0 = 20000;             /* amount -> thickness scale (PLACEHOLDER; the study's fit) */
+  var HUMUS_LITTER_PER_SEC = 1;     /* litter settled per second per layer of depth (PLACEHOLDER: the study model — while the soil stands at depth n, litter accrues at n/sec, so a standard climb accumulates x(N) = sum T(n)*n) */
+  var HUMUS_DECOMP_PER_SEC = 2;     /* litter decomposed per second per layer of depth (PLACEHOLDER: twice the settle rate, so decomposition keeps up and the stock stays thin) */
+  var HUMUS_YIELD = 1;              /* humus per unit of litter decomposed, before yield multipliers (PLACEHOLDER) */
+  var HUMUS_SOILLOG_YIELD_PER = 0.05; /* dig soillog: +5% yield per soillog point (Lv x 0.12 summed) — PLACEHOLDER */
+  /* The amount's thickness: the log-soft-capped measure the
+     multiplier curve reads (77-layer standard growth -> 2.17,
+     150 -> 3.31). */
+  function humusThickness(total){ return Math.log10(1 + Math.max(0, total || 0) / HUMUS_X0); }
+  /* THE multiplier curve — one replaceable function, by design
+     (the 2026-12-05 decision: the ramp is a placeholder to be
+     settled by test play, so the whole H -> q mapping lives
+     here and nowhere else). Anchors are the DECISION
+     DOCUMENT's ramp, expressed in H at the layer-equivalents
+     of the standard model (H values from the study, which both
+     sides agree on): x2 at 37 layers (H 0.99), x3 at 54
+     (H 1.58), x4 at 67 (H 1.93), x5 at 77 (H 2.17), ~x5.4 at
+     150 (H 3.31), with the entry at x1.1 (10 layers, H 0.05).
+     Between anchors the curve is smoothstepped (continuous,
+     monotone); past the last anchor it creeps toward an
+     asymptote of x5.7 — the effect's soft cap. */
+  var HUMUS_Q_ANCHORS = [
+    [0, 1], [0.053, 1.1], [0.991, 2], [1.577, 3], [1.933, 4], [2.166, 5], [3.307, 5.4]
+  ];
+  function humusMultFromH(H){
+    if(!(H > 0)) return 1;
+    var A = HUMUS_Q_ANCHORS;
+    if(H >= A[A.length - 1][0]){
+      var hEnd = A[A.length - 1][0];
+      return 5.4 + 0.3 * (1 - Math.exp(-(H - hEnd) / 1.5));
+    }
+    for(var i = 1; i < A.length; i++){
+      if(H <= A[i][0]){
+        var t = (H - A[i - 1][0]) / (A[i][0] - A[i - 1][0]);
+        t = t * t * (3 - 2 * t);
+        return A[i - 1][1] + (A[i][1] - A[i - 1][1]) * t;
+      }
+    }
+    return 5.4;
+  }
+  function humusMultFromTotal(total){ return humusMultFromH(humusThickness(total)); }
+  function humusMult(){ return state.humus ? humusMultFromTotal(state.humus.total) : 1; }
+  function humusThicknessNow(){ return state.humus ? humusThickness(state.humus.total) : 0; }
+  /* dial readers: the tree's humus branch (so_litter doubles
+     the settling, so_decomp doubles the decomposition — both
+     PLACEHOLDER x2, single nodes off so_home) and the dig
+     soillog property, whose log-add role was retired with the
+     old soil: it now turns the YIELD dial (the conversion of
+     litter into humus), so existing soillog equipment keeps a
+     soil-side effect, on the new axis. */
+  function humusLitterMult(){ return (state.tree && state.tree.so_litter) ? 2 : 1; }
+  function humusDecompMult(){ return (state.tree && state.tree.so_decomp) ? 2 : 1; }
+  function humusYieldMult(){ return 1 + digPropLogSum('soillog') * HUMUS_SOILLOG_YIELD_PER; }
+  /* Display helper: humus amounts live in study units and run
+     from single digits to the billions on thick saves. */
+  function humusFmt(x){
+    x = Number(x) || 0;
+    if(x < 10000) return String(Math.round(x));
+    return fmt(bnFromNumber(x));
+  }
+  /* The humus clock is a wall-clock anchor twin of soilSync's:
+     each real second is credited exactly once — foreground,
+     backgrounded, offline — and while the soil layer is locked
+     the anchor simply tracks now. Within a span, generation
+     settles litter at (depth x litter dials) per second and
+     decomposition converts up to (depth x decomp dials) per
+     second of it at the yield; the depth and dials are read at
+     sync time, the same settlement-time approximation soilSync
+     makes for its acceleration. */
+  function humusSync(){
+    if(!state.humus) return;
+    var now = Date.now();
+    if(!soilUnlocked()){ state.humus.lastAt = now; return; }
+    if(!state.humus.lastAt) state.humus.lastAt = state.savedAt || now;
+    var elapsed = (now - state.humus.lastAt) / 1000;
+    state.humus.lastAt = now;
+    if(!(elapsed > 0)) return;
+    var depth = soilLevel();
+    if(depth <= 0) return;
+    var litter = (state.humus.litter || 0)
+      + HUMUS_LITTER_PER_SEC * depth * humusLitterMult() * elapsed;
+    var conv = Math.min(litter, HUMUS_DECOMP_PER_SEC * depth * humusDecompMult() * elapsed);
+    state.humus.litter = litter - conv;
+    if(conv > 0) state.humus.total = (state.humus.total || 0) + conv * HUMUS_YIELD * humusYieldMult();
+  }
   function soilBoostLog(){
-    if(!state.soil) return digPropLogSum('soillog') + vine2LayerLog('soil');
+    if(!state.soil) return Math.log10(humusMult()) + vine2LayerLog('soil');
     /* Power side (alpha.132): the grown depth ITSELF x
        SOIL_LOG_PER_STEP — the extra-steps frames that used to
        widen this are retired, so the depth production reads is
-       the depth time grew. (The humus flight adds its +log10(q)
-       term here.) */
-    /* dig equipment (STAGE 3): equipped soillog properties add
-       into this same layer aggregate */
-    return soilLevel() * SOIL_LOG_PER_STEP + digPropLogSum('soillog') + vine2LayerLog('soil');
+       the depth time grew. alpha.133: the humus multiplier
+       joins as +log10(q) — a direct multiplier riding the log
+       sum as one term. The dig soillog property no longer adds
+       log here: it turns the humus yield dial instead (see
+       humusYieldMult), so its production arrives through the
+       humus it helps make. */
+    return soilLevel() * SOIL_LOG_PER_STEP + Math.log10(humusMult()) + vine2LayerLog('soil');
   }
   /* Deep soil feeds the harvest ahead: bonus seeds per harvest.
      Reads the grown depth, still capped at SOIL_SEED_BONUS_CAP
@@ -264,7 +376,15 @@
       if(aBless > 1) aParts.push('恵み ×' + aBless.toFixed(2));
       if(aRet > 1) aParts.push('復帰 ×' + aRet.toFixed(0));
       var aTotal = soilAccelMult();
-      setTxtIf(boostEl, '土の力：全生産 ×' + fmtMultCoreBN(bnFromLog10(soilBoostLog())) + '（1段ごとに ×' + fmtMultCoreBN(bnFromLog10(SOIL_LOG_PER_STEP)) + '）' + (sb > 0 ? '・果実園の収穫で種 +' + sb + '（土の実り）' : '・土が ' + SOIL_STEPS_PER_SEED + ' 段に届くと、果実園の収穫で種が増え始めるわ') + (soilPt > 0 ? '・土パッシブ ' + fmtPt(soilPt) + 'pt：成長速度 ×' + fmtPassiveMult('soil') : '') + (aTotal > 1 ? '・土壌の加速 ×' + (aTotal >= 100 ? Math.round(aTotal) : aTotal.toFixed(2)) + (aParts.length ? '（' + aParts.join('・') + '）' : '') : '') + ((state.tree && state.tree.so_home) ? '・常駐化済み（転輪で深さは戻るけれど、ピークは残って復帰を助けるわ）' : '・常駐化していない間は、自然転輪で土は森に還るわ'));
+      /* alpha.133: the quality line — humus thickness, the
+         multiplier it currently carries, and the two stocks
+         (litter waiting / humus accumulated). The multiplier
+         is part of the 土の力 figure above (soilBoostLog
+         includes +log10(q)); this line names it separately so
+         the quality axis reads on its own. */
+      var hq = humusMult(), hT = humusThicknessNow();
+      var humusTxt = '・腐葉土：厚み ' + hT.toFixed(2) + '（全生産 ×' + hq.toFixed(2) + '）・落ち葉 ' + humusFmt(state.humus ? state.humus.litter : 0) + '／腐葉土の蓄積 ' + humusFmt(state.humus ? state.humus.total : 0) + '（転輪でも残る質）';
+      setTxtIf(boostEl, '土の力：全生産 ×' + fmtMultCoreBN(bnFromLog10(soilBoostLog())) + '（1段ごとに ×' + fmtMultCoreBN(bnFromLog10(SOIL_LOG_PER_STEP)) + '）' + (sb > 0 ? '・果実園の収穫で種 +' + sb + '（土の実り）' : '・土が ' + SOIL_STEPS_PER_SEED + ' 段に届くと、果実園の収穫で種が増え始めるわ') + (soilPt > 0 ? '・土パッシブ ' + fmtPt(soilPt) + 'pt：成長速度 ×' + fmtPassiveMult('soil') : '') + (aTotal > 1 ? '・土壌の加速 ×' + (aTotal >= 100 ? Math.round(aTotal) : aTotal.toFixed(2)) + (aParts.length ? '（' + aParts.join('・') + '）' : '') : '') + ((state.tree && state.tree.so_home) ? '・常駐化済み（転輪で深さは戻るけれど、ピークは残って復帰を助けるわ）' : '・常駐化していない間は、自然転輪で土は森に還るわ') + humusTxt);
     }
   }
 

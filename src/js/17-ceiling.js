@@ -463,6 +463,7 @@
      forest's clock. */
   function capShiftAnchors(spanMs){
     if(state.soil && state.soil.lastAt > 0) state.soil.lastAt += spanMs;
+    if(state.humus && state.humus.lastAt > 0) state.humus.lastAt += spanMs;
     if(state.fruit){
       if(state.fruit.nextAt > 0) state.fruit.nextAt += spanMs;
       if(state.fruit.plants) state.fruit.plants.forEach(function(p){

@@ -132,9 +132,15 @@
   var DIG_RARITY_COLORS = ['#7d8471', '#3f9e4d', '#3a7bd5', '#9b59d0', '#d99a16'];
   var DIG_MAT_NAMES = { amber:'琥珀', fossil:'化石' };
   /* The 10 properties: value coefficient per level. Every value
-     is coef x level — plog/beelog/birdlog/soillog/vinelog are
-     log10 adds, pmult/growth/quest/evtfreq are (1 + v) style
-     factors, offcap is seconds. */
+     is coef x level — plog/beelog/birdlog/vinelog are log10
+     adds, pmult/growth/quest/evtfreq are (1 + v) style
+     factors, offcap is seconds. soillog WAS a log10 add into
+     the soil aggregate; alpha.133 (the humus flight) re-points
+     it at the humus yield dial instead: its summed value feeds
+     humusYieldMult in 23-soil.js (+HUMUS_SOILLOG_YIELD_PER as a
+     factor per point). The property id, coefficient and every
+     existing item are unchanged — only what the value DOES
+     moved, so no item migrates. */
   var DIG_PROP_COEF = { plog:0.15, pmult:0.02, beelog:0.12, birdlog:0.12, soillog:0.12, vinelog:0.12, growth:0.01, quest:0.01, offcap:120, evtfreq:0.01 };
   var DIG_PROP_IDS = ['plog', 'pmult', 'beelog', 'birdlog', 'soillog', 'vinelog', 'growth', 'quest', 'offcap', 'evtfreq'];
   var DIG_PROP_SET = {};
@@ -148,7 +154,7 @@
       case 'pmult': return '全生産 ×' + (1 + v).toFixed(2);
       case 'beelog': return '蜂の対数 +' + digFmtNum(v);
       case 'birdlog': return '鳥の対数 +' + digFmtNum(v);
-      case 'soillog': return '土壌の対数 +' + digFmtNum(v);
+      case 'soillog': return '腐葉土の変換効率 +' + digFmtNum(v * HUMUS_SOILLOG_YIELD_PER * 100) + '%';
       case 'vinelog': return '蔦の対数 +' + digFmtNum(v);
       case 'growth': return '蔦の成長 ×' + (1 + v).toFixed(2);
       case 'quest': return 'クエスト速度 ×' + (1 + v).toFixed(2);
@@ -966,11 +972,13 @@
     digSig = '';
     return { n: done, pts: pts };
   }
-  var DIG_PROP_SHORT = { plog:'全対数', pmult:'全生産', beelog:'蜂対数', birdlog:'鳥対数', soillog:'土壌対数', vinelog:'蔦対数', growth:'成長', quest:'クエ速', offcap:'オフ上限', evtfreq:'イベ頻' };
+  var DIG_PROP_SHORT = { plog:'全対数', pmult:'全生産', beelog:'蜂対数', birdlog:'鳥対数', soillog:'腐葉効率', vinelog:'蔦対数', growth:'成長', quest:'クエ速', offcap:'オフ上限', evtfreq:'イベ頻' };
   function digPropShortText(propId, level){
     var v = digPropValue(propId, level);
     switch(propId){
-      case 'plog': case 'beelog': case 'birdlog': case 'soillog': case 'vinelog':
+      case 'soillog':
+        return DIG_PROP_SHORT[propId] + ' +' + digFmtNum(v * HUMUS_SOILLOG_YIELD_PER * 100) + '%';
+      case 'plog': case 'beelog': case 'birdlog': case 'vinelog':
         return DIG_PROP_SHORT[propId] + ' +' + digFmtNum(v);
       case 'pmult': case 'growth': case 'quest': case 'evtfreq':
         return DIG_PROP_SHORT[propId] + ' ×' + (1 + v).toFixed(2);

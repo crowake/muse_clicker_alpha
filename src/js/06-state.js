@@ -213,6 +213,15 @@
      sanitizers coerce every field the way sanitizeBee does, so a
      stale or partial save can never lose or corrupt a layer. */
   function defaultSoil(){ return { started:false, level:0, frac:0, peak:0, lastAt:0 }; }
+  /* alpha.133 (soil rebuild flight 2): the humus state — the
+     soil's QUALITY axis, on the permanent side (it is NOT an
+     ascension reset target: the depth is the run's progress,
+     the quality is the lifetime's). litter is the fallen-leaf
+     stock waiting to decompose; total is the lifetime humus
+     amount the multiplier curve reads (never consumed, so the
+     cumulative IS the state); lastAt is the wall-clock anchor
+     humusSync credits from, soilSync's twin. */
+  function defaultHumus(){ return { litter:0, total:0, lastAt:0 }; }
   function defaultBird(){ return { started:false, birds:0, song:{ m:0, e:0 }, carried:{ m:0, e:0 }, groves:[], carryAcc:0 }; }
   /* alpha.81 (numeric-core Phase 2, vine flight): web / woven /
      peak are BigNumbers { m, e } now, not plain doubles. */
@@ -847,7 +856,23 @@
     if(s.peak < s.level) s.peak = s.level;
     var la = Number(src.lastAt);
     if(isFinite(la) && la > 0) s.lastAt = la;
+    /* alpha.133: the flight-1 migration's pre-grant record
+       (migrateSoilV1 stashes it for migrateHumusV1's
+       double-count adjustment). It only needs to survive until
+       the humus migration consumes it, but carrying it costs
+       nothing and keeps an interrupted load chain exact. */
+    var pg = Number(src.preGrantLog);
+    if(isFinite(pg) && pg > 0) s.preGrantLog = pg;
     return s;
+  }
+  function sanitizeHumus(src){
+    var h = defaultHumus();
+    if(!src || typeof src !== 'object') return h;
+    var li = Number(src.litter), to = Number(src.total), la = Number(src.lastAt);
+    if(isFinite(li) && li > 0) h.litter = Math.min(li, 1e300);
+    if(isFinite(to) && to > 0) h.total = Math.min(to, 1e300);
+    if(isFinite(la) && la > 0) h.lastAt = la;
+    return h;
   }
   /* alpha.80 (numeric-core Phase 2, bird flight): the one-way
      BN conversion for the bird value stocks, the bee flight's
@@ -1451,6 +1476,86 @@
     s.level = newLevel;
     s.frac = ratio * soilLayerSec(newLevel + 1);
     if((Number(s.peak) || 0) < newLevel) s.peak = newLevel;
+    /* alpha.133: record what the round-UP pre-granted, in log —
+       (newLevel − eff) × SOIL_LOG_PER_STEP. The humus flight's
+       initial credit (migrateHumusV1) deducts exactly this from
+       the credit's effect, so the two migrations together never
+       pay the brief's intended migration value twice. */
+    s.preGrantLog = Math.max(0, (newLevel - eff) * SOIL_LOG_PER_STEP);
+  }
+  /* One-time migration for the humus flight (alpha.133): the
+     vine2 soil steps channel's stored value — retired as an
+     effect in alpha.132 and held inert since — converts to the
+     humus layer's INITIAL CREDIT (the 2026-12-05 decision: the
+     steps value goes to humus, never to depth, so "depth = time
+     x acceleration only" stays true).
+     Conversion: the steps are read through the standard
+     accumulation model (the study's x(N) = sum T(n)*n — the
+     humus a forest would hold had it grown N layers under the
+     new rules), giving a raw amount xRaw whose multiplier
+     effect is E_raw = log10(q(xRaw)).
+     Double-count adjustment (the alpha.132 report's residual):
+     the flight-1 migration rounded the effective level UP, and
+     the round-up's gift — (ceil − eff) × 1.1 log — was granted
+     INSTEAD of part of this credit (the brief's design was
+     floor + a humus seed worth about the same). So the credit
+     actually paid is E = max(0, E_raw − preGrant), converted
+     back to an amount through the same q curve. Combined, the
+     two migrations pay max(flight-1 outcome, brief outcome) —
+     never the sum. preGrant comes from migrateSoilV1's stash
+     when it ran (this load, or any load since alpha.133); for
+     saves alpha.132 already migrated, it is reconstructed from
+     the fractional part of (extraSteps + steps) — the old level
+     was an integer, so ceil(eff) − eff is exactly
+     1 − frac(extra + steps) — which is exact while the passive
+     pt and steps stand as they were at that migration (steps
+     can no longer change; pt can grow, which only ever makes
+     the reconstruction slightly conservative).
+     After conversion the steps value is CONSUMED (zeroed):
+     it can never be converted twice, and the migHumusV1 flag
+     makes the whole pass idempotent besides. */
+  function migrateHumusV1(d){
+    if(!d || d.migHumusV1) return;
+    d.migHumusV1 = true;
+    if(!d.humus) d.humus = defaultHumus();
+    var vSteps = 0;
+    if(d.vine2 && d.vine2.chan && d.vine2.chan.soil){
+      var vs = Number(d.vine2.chan.soil.steps);
+      if(isFinite(vs) && vs > 0) vSteps = vs;
+    }
+    if(vSteps <= 0) return;
+    /* the standard accumulation model, closed form:
+       sum_{n=1..N} (30 + 0.3132 n^2) * n
+         = 30 * N(N+1)/2 + 0.3132 * (N(N+1)/2)^2,
+       plus the fractional layer's share at its own weight */
+    var N = Math.floor(vSteps), f = vSteps - N;
+    var tri = N * (N + 1) / 2;
+    var xRaw = 30 * tri + SOIL_LAYER_QUAD * tri * tri
+      + f * soilLayerSec(N + 1) * (N + 1);
+    var eRaw = Math.log10(Math.max(1, humusMultFromTotal(xRaw)));
+    var preGrant = 0;
+    if(d.soil && isFinite(Number(d.soil.preGrantLog))){
+      preGrant = Math.max(0, Number(d.soil.preGrantLog) || 0);
+    } else {
+      var pt = (d.passive && Number(d.passive.soil)) || 0;
+      var extra = pt > 0 ? 2.0 * Math.log10(1 + pt / 50) : 0;
+      var fr = (extra + vSteps) % 1;
+      preGrant = fr > 1e-9 ? (1 - fr) * SOIL_LOG_PER_STEP : 0;
+    }
+    var eCredit = Math.max(0, eRaw - preGrant);
+    if(eCredit > 0){
+      /* invert the q curve: the H whose multiplier is
+         10^eCredit, then the amount that stands at that H */
+      var qT = Math.pow(10, eCredit), lo = 0, hi = 12;
+      for(var i = 0; i < 80; i++){
+        var mid = (lo + hi) / 2;
+        if(humusMultFromH(mid) < qT) lo = mid; else hi = mid;
+      }
+      var hStar = (lo + hi) / 2;
+      d.humus.total = (Number(d.humus.total) || 0) + HUMUS_X0 * (Math.pow(10, hStar) - 1);
+    }
+    d.vine2.chan.soil.steps = 0;
+    if(d.soil) delete d.soil.preGrantLog;
   }
   /* ================= settings schema =================
      The single registry of the player settings: every key, its
@@ -1628,6 +1733,7 @@
       limitBroken: false,
       migCeilRefundV1: false,
       migSoilV1: false,
+      migHumusV1: false,
       lastAscAt: 0,
       fruit: { nextAt: 0, plants: [], stock: { all:0, tsuru:0, spirit:0, flower:0, bee:0, soil:0, bird:0, tsuta:0 }, plots: 0, kind: null, started: false, lastLayout: [] },
       passive: { all:0, tsuru:0, spirit:0, flower:0, bee:0, soil:0, bird:0, tsuta:0 },
@@ -1641,6 +1747,7 @@
          defaultBeeCfg */
       beeCfg: defaultBeeCfg(),
       soil: defaultSoil(),
+      humus: defaultHumus(),
       bird: defaultBird(),
       bphase: defaultBPhase(),
       vine: defaultVine(),

@@ -153,7 +153,14 @@
       { id:'so_deep3', name:'深耕の大地', cost:70, req:['so_deep2'], revealLog:50, desc:'土壌が育つ速さ さらに ×2（この枝の合計 ×8）。沃土のさらに下へ、根を耕し進める。' },
       { id:'so_deep4', name:'黒沃の深淵', cost:120, req:['so_deep3'], revealLog:50, desc:'土壌が育つ速さ さらに ×2（この枝の合計 ×16）。黒く肥えた土が、深淵まで続いている。' },
       { id:'so_deep5', name:'大地の核', cost:200, req:['so_deep4'], revealLog:50, desc:'土壌が育つ速さ さらに ×2（この枝の合計 ×32）。大地の核に届く速さ——土壌の枝の到達点。' },
-      { id:'so_fruit', name:'実りを育む土', cost:30, req:['so_home'], revealLog:100, desc:'果実園の収穫で取れる種 ×1.3・株ブースト +0.1。深い土は、実りを育む。' } ],
+      { id:'so_fruit', name:'実りを育む土', cost:30, req:['so_home'], revealLog:100, desc:'果実園の収穫で取れる種 ×1.3・株ブースト +0.1。深い土は、実りを育む。' },
+      /* alpha.133: the humus branch off so_home — the two
+         generation dials of the soil's quality axis as tree
+         nodes (the 2026-12-05 decision: NOT vine-skill lottery
+         slots, and no fixed milestone frames). Costs and the
+         x2 effects are PLACEHOLDERS pending test play. */
+      { id:'so_litter', name:'落ち葉の集い', cost:35, req:['so_home'], revealLog:50, desc:'腐葉土のもとになる落ち葉の積もりが 2 倍になる。蜂が使い終えた花と散った葉が、森の床に厚く積もる。' },
+      { id:'so_decomp', name:'分解の促し', cost:55, req:['so_litter'], revealLog:50, desc:'落ち葉が腐葉土へ変わる速さが 2 倍になる。土の中の小さな働き手たちが、静かに質を育てる。' } ],
     [ { id:'bd_home', name:'鳥たちの常駐', cost:40, req:['fr_garden'], revealLog:150, desc:'鳥たちが常駐化する（恵みによる周回ごとの解放が不要になる）。' },
       { id:'bd_carry', name:'遠運びの翼', cost:35, req:['bd_home'], revealLog:150, desc:'遠方の株の上限 4 → 8・種運びの速さ 2 倍。' },
       { id:'bd_song', name:'さえずりの共鳴', cost:45, req:['bd_home'], revealLog:150, desc:'さえずりの蓄積の効きが 1.5 倍になる。' } ],

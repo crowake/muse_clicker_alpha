@@ -47,6 +47,9 @@
       soilCap: Math.floor(num(src.soilCap)),
       soilFrac: num(src.soilFrac),
       soilShown: !!src.soilShown,
+      humusGained: num(src.humusGained),
+      humusAfter: num(src.humusAfter),
+      humusShown: !!src.humusShown,
       vineSteps: Math.floor(num(src.vineSteps)),
       flowers: Math.floor(num(src.flowers)),
       fruitReady: !!src.fruitReady,
@@ -81,7 +84,7 @@
     var ptickTotal = 0;
     for(var ptk in ptick) ptickTotal += ptick[ptk];
     for(var ptkS in ptickSp) ptickTotal += ptickSp[ptkS];
-    if(r.elapsed <= 0 && r.soilGained <= 0 && !r.dew.m && r.vineSteps <= 0 && r.beeGained <= 0 && r.beeHoney <= 0 && r.beePollinated <= 0 && r.plantsReturned <= 0 && r.vineQuests <= 0 && ptickTotal <= 0) return null;
+    if(r.elapsed <= 0 && r.soilGained <= 0 && r.humusGained <= 0 && !r.dew.m && r.vineSteps <= 0 && r.beeGained <= 0 && r.beeHoney <= 0 && r.beePollinated <= 0 && r.plantsReturned <= 0 && r.vineQuests <= 0 && ptickTotal <= 0) return null;
     return r;
   }
   function renderOfflineReport(r){
@@ -99,6 +102,9 @@
          own length, so it is divided back by the accel sum) */
       rows.push(['次の土壌まで', 'あと ' + fmtTime(Math.max(0, Math.ceil((soilLayerSec(r.soilAfter + 1) - (r.soilFrac || 0)) / Math.max(soilAccelMult(), 1e-9)))) + '（この段の進み ' + Math.min(99, Math.floor((r.soilFrac || 0) / soilLayerSec(r.soilAfter + 1) * 100)) + '%）']);
       if(r.soilAfter > 0) rows.push(['土の力', '全生産 ×' + fmtMultCoreBN(bnFromLog10(soilBoostLog())) + '（土壌の底上げ）']);
+    }
+    if(r.humusShown && r.humusGained > 0){
+      rows.push(['腐葉土', '+' + humusFmt(r.humusGained) + '（厚み ' + humusThickness(r.humusAfter).toFixed(2) + '・質の倍率 ×' + humusMultFromTotal(r.humusAfter).toFixed(2) + '）']);
     }
     if(r.vineSteps > 0) rows.push(['蔦の伸び', '+' + (r.vineSteps * 0.03).toFixed(1) + ' m（' + r.vineSteps + ' 節）']);
     if(r.vineQuests > 0){
@@ -191,6 +197,7 @@
     if(elapsed <= 0) return;
     var shift = elapsed * 1000;
     if(state.soil) state.soil.lastAt = now;
+    if(state.humus) state.humus.lastAt = now;
     if(state.fruit){
       if(state.fruit.nextAt > 0) state.fruit.nextAt += shift;
       if(state.fruit.plants) state.fruit.plants.forEach(function(p){
@@ -255,6 +262,16 @@
         var soilBefore = soilLevel();
         soilSync();
         var soilGained = soilLevel() - soilBefore;
+        /* alpha.133: the humus layer runs on the same wall
+           clock and settles with the same absence — litter
+           settles and decomposes for the elapsed span at the
+           settlement-time depth and dials (humusSync's own
+           approximation, soilSync's twin). It is likewise
+           outside the production offline cap: the quality is
+           never left behind. */
+        var humusBefore = state.humus ? (state.humus.total || 0) : 0;
+        humusSync();
+        var humusGained = (state.humus ? (state.humus.total || 0) : 0) - humusBefore;
         /* vine2 growth runs offline at the same effective rate as
            online (intended for this layer): the absence is counted
            with the game's usual offline cap, and only vine2.growth
@@ -267,7 +284,7 @@
         /* a report is owed when the absence was long enough for dew
            OR the soil crossed a step (possible under 60s when the
            step was nearly done) */
-        if(elapsed >= 60 || soilGained > 0 || (bootPlantReturn && bootPlantReturn.plants > 0) || passiveTickTotal(bootPassiveTickGain) > 0){
+        if(elapsed >= 60 || soilGained > 0 || humusGained > 0 || (bootPlantReturn && bootPlantReturn.plants > 0) || passiveTickTotal(bootPassiveTickGain) > 0){
           var segBefore = state.segments || 0;
           /* alpha.83: run.flowers is a BN — the before-value is
              kept as a BN copy and the report delta below is the
@@ -399,6 +416,9 @@
               soilCap: 0,
               soilFrac: state.soil ? (state.soil.frac || 0) : 0,
               soilShown: soilUnlocked(),
+              humusGained: humusGained,
+              humusAfter: state.humus ? (state.humus.total || 0) : 0,
+              humusShown: soilUnlocked(),
               vineSteps: segGained,
               flowers: flowersGained,
               fruitReady: !!(typeof fruitUnlocked === 'function' && fruitUnlocked() && fruitReady()),
@@ -430,6 +450,9 @@
       pending.soilCap = fresh.soilCap;
       pending.soilFrac = fresh.soilFrac;
       pending.soilShown = pending.soilShown || fresh.soilShown;
+      pending.humusGained = (pending.humusGained || 0) + (fresh.humusGained || 0);
+      pending.humusAfter = fresh.humusAfter;
+      pending.humusShown = pending.humusShown || fresh.humusShown;
       pending.vineSteps += fresh.vineSteps;
       pending.vineQuests = (pending.vineQuests || 0) + (fresh.vineQuests || 0);
       pending.vineQuestGrowth = Math.round(((pending.vineQuestGrowth || 0) + (fresh.vineQuestGrowth || 0)) * 10) / 10;

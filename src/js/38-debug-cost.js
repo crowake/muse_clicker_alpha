@@ -38,6 +38,8 @@
       maxRunLog: state.stats ? Math.round(maxRunLogOf(state.stats) * 1000) / 1000 : 0,
       soilLevel: soilLevel(),
       soilPeak: soilPeak(),
+      humusTotal: state.humus ? Math.round((state.humus.total || 0) * 1000) / 1000 : 0,
+      humusMult: Math.round(humusMult() * 10000) / 10000,
       onceCount: costCountTrue(state.once),
       /* alpha.87: same preservation as the tree achievement
          metric — the unified state.primal contributes only its

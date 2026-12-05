@@ -13,6 +13,7 @@
   function achLayerLocked(catId){
     if(catId === 'bee' || catId === 'hive') return !beeUnlocked();
     if(catId === 'soil') return !soilUnlocked();
+    if(catId === 'humus') return !soilUnlocked();
     if(catId === 'dig') return !digUnlocked();
     if(catId === 'fruit') return !fruitUnlocked();
     if(catId === 'bird') return !birdUnlocked();
