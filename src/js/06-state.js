@@ -1505,6 +1505,15 @@
        Sanitizes to 'soil' on old saves — the section the pane
        has always opened with. Display only. */
     { key:'soilTab',        def:'soil',   type:'string', values:['soil','dig','equip'], fix:'enum' },
+    /* alpha.129: the equipment inventory's remembered cell /
+       row sizes for the mail-style UI — one key per view mode,
+       in the digView mould ('A' = large / 'B' = standard /
+       'C' = small; grid A/B/C = 3/4/5 columns, list A/B/C =
+       row densities). Sanitizes to 'B' (the standard density,
+       closest to the pre-alpha.129 rendering) on old saves.
+       Display only. */
+    { key:'digGridSize',    def:'B',      type:'string', values:['A','B','C'], fix:'enum' },
+    { key:'digListSize',    def:'B',      type:'string', values:['A','B','C'], fix:'enum' },
     { key:'breedPay',       def:'base',   type:'string', values:['base','sp','mix'], fix:'enum' },
     { key:'toastLines',     def:0,        type:'number', values:[0,1,2,3,4], fix:'choice' },
     { key:'toastPos',       def:'bottom', type:'string', values:['bottom','top','center'], fix:'enum' },

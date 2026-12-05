@@ -827,13 +827,13 @@ if ('serviceWorker' in navigator) {
             <div class="help-word">
               <button type="button" class="help-word-head" aria-expanded="false">所持品の見方とフィルター</button>
               <div class="help-word-body">
-                <p class="note">所持品は<b>グリッド／リスト</b>を切り替えて眺められるわ。アイテムをタップすると<b>詳細</b>が開いて、装備・分解・リロール・保護は全部そこで行うの。物が増えてきたら<b>表示フィルター</b>で絞り込むといいわ——レア度と種別は複数選べて（選んだどれか）、レベルは「○以上／○以下」、効果は「その性能を○個以上含む物」という条件で探せて、複数種を指定した時は「すべて含む（AND）」と「どれか1種でよい（OR）」を切り替えられるの。どのフィルターでも、対象を「条件に合う物」にするか「条件に合わない物」にするかを切り替えられるわ——自動分解では「合う物だけ残して、他を分解する」という使い方になるの。条件を何も有効にしていないフィルターは、対象がどちらでも働かないわよ。絞り込みはクリアボタンでいつでも全部外せるわ。</p>
+                <p class="note">所持品は<b>グリッド／リスト</b>と、サイズ<b>3段階</b>を切り替えて眺められるわ。アイテムをタップすると<b>詳細</b>が開いて、装備・分解・リロール・保護は全部そこで行うの。フィルターの編集は、表示と自動分解を1つの画面のタブで切り替えて行うの。物が増えてきたら<b>表示フィルター</b>で絞り込むといいわ——レア度と種別は複数選べて（選んだどれか）、レベルは「○以上／○以下」、効果は「その性能を○個以上含む物」という条件で探せて、複数種を指定した時は「すべて含む（AND）」と「どれか1種でよい（OR）」を切り替えられるの。どのフィルターでも、対象を「条件に合う物」にするか「条件に合わない物」にするかを切り替えられるわ——自動分解では「合う物だけ残して、他を分解する」という使い方になるの。条件を何も有効にしていないフィルターは、対象がどちらでも働かないわよ。絞り込みはクリアボタンでいつでも全部外せるわ。</p>
               </div>
             </div>
             <div class="help-word">
               <button type="button" class="help-word-head" aria-expanded="false">保護と一括分解</button>
               <div class="help-word-body">
-                <p class="note">残したい装備には詳細から<b>保護</b>を付けておいて。保護中の物は、分解（一括・自動ふくむ）から守られるわ。溜まった物を掃除する時は<b>一括分解</b>——選択モードに入って、タップで選ぶか、フィルターの「該当を全選択」でまとめて選んで、確認してから分解するの。装備中と保護中は、選択モードでも選べないわ。</p>
+                <p class="note">残したい装備には詳細から<b>保護</b>を付けておいて。保護中の物は、分解（一括・自動ふくむ）から守られるわ。溜まった物を掃除する時は<b>一括分解</b>——選択モードに入って、タップで選ぶか、表示フィルターで絞り込んだ状態で「表示中を全選択」でまとめて選んで、確認してから分解するの。装備中と保護中は、選択モードでも選べないわ。</p>
               </div>
             </div>
             <div class="help-word">
@@ -1422,6 +1422,10 @@ if ('serviceWorker' in navigator) {
 <div class="modal-wrap" id="digFilterModal" role="dialog" aria-modal="true" aria-labelledby="digFilterTitle">
   <div class="modal">
     <h3 id="digFilterTitle">フィルター</h3>
+    <div class="dig-ftabs" id="digFilterTabs">
+      <button type="button" class="dig-ftab" id="digFilterTabView" data-digftab="view">表示フィルター</button>
+      <button type="button" class="dig-ftab" id="digFilterTabAuto" data-digftab="auto">自動分解フィルター</button>
+    </div>
     <div id="digFilterBody"></div>
     <div class="btnrow" style="justify-content:center;">
       <button class="btn" id="digFilterCancel" type="button">キャンセル</button>
