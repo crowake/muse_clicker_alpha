@@ -299,7 +299,7 @@
       { id:'passive', kind:'mult',  name:'収穫パッシブの獲得' }
     ],
     soil: [
-      { id:'steps',   kind:'steps', name:'追加段数' },
+      { id:'steps',   kind:'steps', name:'追加段数（廃止・保管中）' },
       { id:'time',    kind:'mult',  name:'成長速度・成熟時間' }
     ]
   };
