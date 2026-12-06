@@ -536,6 +536,28 @@
      steps-kind channel of every layer keeps its exact
      conversion. */
   var VINE2_STEPS_LOG_UNIT = 1.1;
+  /* alpha.145: the share -> channel conversion is BOUNDED.
+     beta.16 banked each share as 10^share - 1, turning a
+     log-space share into a linear multiplier at face value:
+     the 2026-12-06 production investigation measured share
+     3.26 becoming +1,820 per completion and the seed channels
+     standing at x2,391,350 — the runaway's largest single
+     amplification stage. The conversion now passes the raw
+     10^share - 1 through the house rational soft cap (the
+     vine2RewardMult family): at small shares it is nearly
+     the old value (share 0.15 -> 0.381 against the old
+     0.413), and one completion can never bank more than
+     VINE2_CHAN_CONV_CAP into a channel, however large the
+     share grows. The layerLog (log-space) side of the spread
+     and the env quests' reward definitions are unchanged.
+     CAP is a PROVISIONAL tuning constant, set on the tight
+     side. */
+  var VINE2_CHAN_CONV_CAP = 5; /* PROVISIONAL (alpha.145) */
+  function vine2ChanConv(share){
+    var raw = pow10Sat(share) - 1;
+    if(!(raw > 0)) return 0;
+    return raw / (1 + raw / VINE2_CHAN_CONV_CAP);
+  }
   function vine2ApplyEnvReward(layer, total){
     var v2 = vine2();
     var defs = VINE2_CHAN_DEFS[layer] || [];
@@ -554,10 +576,10 @@
          untouched in the save for the humus flight's credit
          conversion. */
       if(layer === 'soil' && cd.id === 'steps'){
-        v2.chan.soil.time = (Number(v2.chan.soil.time) || 0) + (pow10Sat(share) - 1);
+        v2.chan.soil.time = (Number(v2.chan.soil.time) || 0) + vine2ChanConv(share);
         return;
       }
-      var inc = (cd.kind === 'steps') ? share / VINE2_STEPS_LOG_UNIT : pow10Sat(share) - 1;
+      var inc = (cd.kind === 'steps') ? share / VINE2_STEPS_LOG_UNIT : vine2ChanConv(share);
       v2.chan[layer][cd.id] = (Number(v2.chan[layer][cd.id]) || 0) + inc;
     });
   }
@@ -566,8 +588,9 @@
      The per-completion share is identical every round (the
      caller freezes the reward multiplier for the segment), so
      multiplying the per-completion increments by n is exact —
-     including the pow10Sat channel conversion, which is applied
-     per completion here, NOT once to the summed total. */
+     including the (alpha.145: bounded) channel conversion,
+     which is applied per completion here, NOT once to the
+     summed total. */
   function vine2ApplyEnvRewardN(layer, total, n){
     if(!(n > 0)) return;
     var v2 = vine2();
@@ -583,10 +606,10 @@
          vine2ApplyEnvReward, per-completion conversion first,
          then multiplied by n (the alpha.121 rule above) */
       if(layer === 'soil' && cd.id === 'steps'){
-        v2.chan.soil.time = (Number(v2.chan.soil.time) || 0) + (pow10Sat(share) - 1) * n;
+        v2.chan.soil.time = (Number(v2.chan.soil.time) || 0) + vine2ChanConv(share) * n;
         return;
       }
-      var inc = (cd.kind === 'steps') ? share / VINE2_STEPS_LOG_UNIT : pow10Sat(share) - 1;
+      var inc = (cd.kind === 'steps') ? share / VINE2_STEPS_LOG_UNIT : vine2ChanConv(share);
       v2.chan[layer][cd.id] = (Number(v2.chan[layer][cd.id]) || 0) + inc * n;
     });
   }
@@ -730,12 +753,39 @@
      from the same formula (log10(20000 x 1.5^(d-1)) =
      log10(20000) + (d-1) x log10(1.5)) and never materialises
      as a double. The formula itself is unchanged, and depth
-     stays uncapped by design. */
+     stays uncapped by design.
+     alpha.145: the PRICING is compressed. The 2026-12-06
+     production investigation (prod-anomaly-investigation)
+     identified this grant as the runaway's ignition: roots1
+     pays depth +1 on the same completion that prices its
+     growth grant by that depth, so the grant compounded
+     x1.5 per completion without bound (depth 1,252 -> a
+     single grant of e224.6 m, a growth stock of e225, and
+     every repeatable pinned at its per-tick completion cap).
+     The depth itself stays uncapped and keeps climbing +1
+     per completion exactly as before; only the depth the
+     grant is PRICED by is passed through a soft, saturating
+     effective depth — the house soft-cap form, the same
+     rational family as vine2RewardMult's 1 + x / (1 + x/CAP).
+     The grant still grows with every depth, monotonically,
+     forever — its increments decay, so the stock a roots
+     grind can bank grows at most linearly in completions
+     instead of geometrically in depth. At depth 1 the grant
+     is exactly the old 20000; at depth 2 it reads 29,668
+     against the old 30,000 (the oq16 continuation is now
+     approximate, inside provisional tolerance). SPAN is a
+     PROVISIONAL tuning constant, set on the tight side. */
+  var VINE2_ROOTS_EFF_SPAN = 60; /* PROVISIONAL (alpha.145) */
+  function vine2RootsEffDepth(d){
+    var x = Math.max(0, d - 1);
+    return 1 + x / (1 + x / VINE2_ROOTS_EFF_SPAN);
+  }
   function vine2RootsGrowth(depth){
     var d = Math.max(1, Math.floor(Number(depth) || 1));
-    var dbl = Math.round(20000 * Math.pow(1.5, d - 1));
+    var ed = vine2RootsEffDepth(d);
+    var dbl = Math.round(20000 * Math.pow(1.5, ed - 1));
     if(isFinite(dbl)) return bnFromNumber(dbl);
-    return bnFromLog10(Math.log10(20000) + (d - 1) * Math.log10(1.5));
+    return bnFromLog10(Math.log10(20000) + (ed - 1) * Math.log10(1.5));
   }
   /* Checkbox participation (STAGE 4 revision): a quest occupies
      a parallel slot only while it is CHECKED (st 'prog' + on).

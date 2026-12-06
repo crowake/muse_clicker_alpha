@@ -277,7 +277,10 @@
      equipment properties already feed (never a new formula).
      kind: 'mult' channels are applied as a (1 + acc) factor at
      their site (the dig growth/quest property idiom) and bank
-     10^share - 1 per share; 'add' channels bank the same value
+     the bounded share conversion per share (alpha.145:
+     vine2ChanConv — the raw 10^share - 1 passed through a
+     rational soft cap, never more than the cap per
+     completion); 'add' channels bank the same value
      into an existing (1 + 0.05n)-style additive frame; 'steps'
      banked share / LEGACY_SOIL_LOG_PER_STEP as extra soil steps until
      alpha.132 retired the channel's EFFECT (the soil rebuild):

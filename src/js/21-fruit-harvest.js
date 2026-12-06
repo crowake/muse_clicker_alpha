@@ -157,6 +157,62 @@
     var pool = seedPoolTypes();
     return pool[Math.floor(Math.random() * pool.length)];
   }
+  /* alpha.145 (Ake's ruling, 2026-12-06): how a harvest's
+     seeds are granted. Below SEED_BULK_THRESHOLD the draw
+     stays what it has always been — every seed rolled on its
+     own — because at small counts the draw's unevenness IS
+     the texture of the harvest. At or above the threshold
+     the grant is computed in bulk instead: each type's
+     expected count under the draw (half 全増加， the rest
+     split evenly across the unlocked pool) is granted
+     arithmetically, and the fractional remainders are
+     distributed by a weighted stochastic rounding, so a
+     faint unevenness survives without a per-seed loop. The
+     TOTAL granted is always exactly the rolled gain. The
+     2026-12-06 production investigation measured the old
+     per-seed loop at 3,443 ms on a 28.7M-seed harvest; the
+     bulk path's cost is bounded by the number of types. */
+  var SEED_BULK_THRESHOLD = 1000;
+  function grantSeedDraw(gain){
+    var got = {};
+    if(!(gain >= SEED_BULK_THRESHOLD)){
+      for(var i = 0; i < gain; i++){
+        var t = rollSeedType();
+        addSeedStock(t, 1);
+        got[t] = (got[t] || 0) + 1;
+      }
+      return got;
+    }
+    var total = Math.floor(gain);
+    var pool = seedPoolTypes();
+    var entries = [{ id:'all', p:0.5, n:0 }];
+    pool.forEach(function(id){ entries.push({ id:id, p:0.5 / pool.length, n:0 }); });
+    var rem = [];
+    var baseSum = 0;
+    entries.forEach(function(en){
+      var e = total * en.p;
+      var b = Math.floor(e);
+      en.n = b;
+      baseSum += b;
+      if(e - b > 0) rem.push({ en:en, f:e - b });
+    });
+    var left = total - baseSum;
+    while(left > 0 && rem.length){
+      var tot = 0;
+      rem.forEach(function(r){ tot += r.f; });
+      var pick = Math.random() * tot;
+      var idx = rem.length - 1;
+      for(var j = 0; j < rem.length; j++){ pick -= rem[j].f; if(pick <= 0){ idx = j; break; } }
+      rem[idx].en.n += 1;
+      rem.splice(idx, 1);
+      left--;
+    }
+    if(left > 0) entries[0].n += left; /* unreachable in exact arithmetic; keeps the total honest under float dust */
+    entries.forEach(function(en){
+      if(en.n > 0){ addSeedStock(en.id, en.n); got[en.id] = en.n; }
+    });
+    return got;
+  }
   /* UI visibility mirrors the draw pool: a locked element's seed
      is not shown anywhere — no stock row, no plant button — the
      same treatment as locked achievement groups staying off their
@@ -333,16 +389,14 @@
     if(fb > 0) state.bee.pollinated = bnSub(state.bee.pollinated, bnFromNumber(fb * POLL_FLOWERS_PER_SEED));
     var mult = seedYieldMult();
     var gain = seedGainBoosted(Math.max(1, Math.floor(seedYieldBase(fb) * mult)));
-    /* Every seed's TYPE is drawn on its own: half 全増加， the rest
+    /* Every seed's TYPE follows the draw: half 全増加， the rest
        split evenly among the currently unlocked element types.
        The ripe fruit's decorative look never hints at the draw —
-       the 5-minute fruit and the seeds inside it are unrelated. */
-    var got = {};
-    for(var i = 0; i < gain; i++){
-      var t = rollSeedType();
-      addSeedStock(t, 1);
-      got[t] = (got[t] || 0) + 1;
-    }
+       the 5-minute fruit and the seeds inside it are unrelated.
+       alpha.145: the grant itself goes through grantSeedDraw —
+       rolled seed by seed below 1,000, allocated in bulk at or
+       above it (see there). */
+    var got = grantSeedDraw(gain);
     var gotTxt = SEED_TYPES.filter(function(d){ return got[d.id]; }).map(function(d){ return d.name + ' ×' + got[d.id]; }).join('・');
     var dewGain = fruitHarvestDew();
     gainDew(dewGain);
