@@ -449,11 +449,18 @@
   /* --- dig (pools at 0 until a supply line exists: identity) --- */
   function spKindSurveyMult(){ return spKindMultF('dig.survey', SPK.MULT_COEF, SPK.MULT_N); }
   function spKindDiscDiv(){ return spKindMultF('dig.disc', SPK.MULT_COEF, SPK.MULT_N); }
+  /* alpha.150 （便4): dig.dism's reader — a plain multiplier
+     on digDismantleYield (29-dig.js folds it in there, so the
+     reroll cost anchored to the effective yield follows it,
+     exactly as the beta.67 note there prescribes). Same
+     generic multiplier form as dig.survey (set A: coef 0.3 /
+     N 50, log-decay, no hard cap). The dig pools still have
+     no supply line, so this reads 1 until one exists. */
+  function spKindDismMult(){ return spKindMultF('dig.dism', SPK.MULT_COEF, SPK.MULT_N); }
   /* The effective-value line for one kind, shown in the
      garden's kind list and quoted when a specialized fruit of
-     that kind is harvested. dig.dism / dig.reroll have no
-     reader yet （便4 connects them): their lines state the
-     planned form without a live value. */
+     that kind is harvested. dig.reroll still has no reader:
+     its line states the planned form without a live value. */
   function spKindEffectText(key){
     var kd = SP_KIND_BY_ID[key];
     if(!kd) return '';
@@ -488,7 +495,7 @@
       case 'tsuta.growth': return '巡る蔦の成長速度 ×' + spKindTsutaGrowthMult().toFixed(3);
       case 'dig.survey': return '調査速度 ×' + spKindSurveyMult().toFixed(3);
       case 'dig.disc': return '要求調査ポイント ÷' + spKindDiscDiv().toFixed(3);
-      case 'dig.dism': return '分解ポイント効率（効きの接続はこれから）';
+      case 'dig.dism': return '分解ポイント ×' + spKindDismMult().toFixed(3);
       case 'dig.reroll': return 'リロール値引き（効きの接続はこれから）';
     }
     return '';

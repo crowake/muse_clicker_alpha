@@ -661,7 +661,16 @@
     digSig = '';
     return true;
   }
-  function digDismantleYield(it){ return (it.rarity + 1) * it.level * 2; }
+  /* alpha.150 （便4): the dig.dism kind multiplier folds in
+     HERE, at the single dismantle-side computation, so every
+     path (manual / bulk / auto) and every display credits the
+     same effective value — and the reroll cost below, anchored
+     to this yield, follows it automatically (the beta.67 note
+     there already prescribes exactly this). Points stay
+     integral: the product is floored (never rounds a gain up).
+     At dig.dism pt 0 the multiplier is exactly 1 and this is
+     the old fixed formula, unchanged. */
+  function digDismantleYield(it){ return Math.floor((it.rarity + 1) * it.level * 2 * spKindDismMult()); }
   function digDismantle(uid){
     var d = dig();
     if(d.equipped.indexOf(uid) >= 0) return false;
