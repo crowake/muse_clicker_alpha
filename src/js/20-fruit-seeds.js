@@ -108,9 +108,9 @@
      (alpha.132: the effective-level frame is retired). The
      passive's TIME side still divides this length by its
      factor 10^(0.0001 x pt) as a separate frame — the two are
-     not the same effect applied twice. The soil specialized
-     passive's maturation divisor below is untouched here —
-     the specialized side's re-pointing is 便3's scope. */
+     not the same effect applied twice. (alpha.148: the soil
+     specialized passive's old maturation divisor was retired
+     in the 32-kind redesign — see the note in the body.) */
   function maturationMs(){
     var steps = (typeof soilLevel === 'function') ? soilLevel() : 0;
     var base = 30 * Math.pow(1.5, (2 - Math.log10(Math.max(steps, 1))) * 3.5) * 60 * 1000;
@@ -119,11 +119,12 @@
        channel divides this length too — the same factor that
        speeds soil growth in soilSync */
     if(typeof vine2ChanMult === 'function') tMult *= vine2ChanMult('soil', 'time');
-    /* the 土 SPECIALIZED passive shortens maturation as its own
-       multiplicative frame, separate from both the tap pull and
-       the soil passive's time side above */
-    var spDiv = (typeof spSoilMaturationDiv === 'function') ? spSoilMaturationDiv() : 1;
-    return Math.round(base / ((tMult > 0 ? tMult : 1) * spDiv));
+    /* alpha.148: the old 土 specialized passive's maturation
+       divisor is RETIRED with the per-type model — maturation
+       time survives only as the soil layer's depth reader
+       (the brief's ruling), and the soil kinds' four seats are
+       growth / decomposition / litter / correction-growth. */
+    return Math.round(base / (tMult > 0 ? tMult : 1));
   }
   /* Tap pull on maturation — the SAME rule as the global harvest
      timer above, applied to every株 still maturing: a player's

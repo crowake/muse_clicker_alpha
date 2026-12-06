@@ -433,4 +433,7 @@
     if(state.tree.link4) p += 0.03;
     return p;
   }
-  function tapPct(){ return onceTapPct() + treeTapPct(); }
+  /* alpha.148: the tsuru.link kind adds its percentage points
+     onto this same fraction — one dial, additive, the points
+     themselves on the log-decay grain (spKindTapLinkFrac) */
+  function tapPct(){ return onceTapPct() + treeTapPct() + spKindTapLinkFrac(); }

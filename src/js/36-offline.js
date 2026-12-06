@@ -167,7 +167,7 @@
        start, exactly as online. */
     /* alpha.77: same saturating accumulation as the online
        beeAutoTap (19-bees.js) — see the note there. */
-    b.autoAcc = dblAddSat(b.autoAcc, n * 0.1 * beeFieldMult('auto') * passiveMult('bee') * dt);
+    b.autoAcc = dblAddSat(b.autoAcc, n * 0.1 * beeFieldMult('auto') * passiveMult('bee') * spKindAutoMult() * dt);
     var taps = Math.floor(b.autoAcc);
     beeAutoTapOfflineTaps = Math.max(0, taps);
     if(taps <= 0) return BN_ZERO;
@@ -347,12 +347,13 @@
               remaining -= stepSec;
               var stepDew = BN_ZERO;
               var sdps = perSecond();
-              /* the 精霊 SPECIALIZED passive lifts OFFLINE
-                 production only: it multiplies the per-second
-                 channel here (and in the no-bee path below),
-                 never the online perSecond() itself, and never
-                 the bees' auto-click channel beside it */
-              if(bnCmp(sdps, BN_ZERO) > 0) stepDew = bnAdd(stepDew, bnMulNum(bnMulLog(sdps, spSpiritOfflineLog()), stepSec));
+              /* alpha.148: the old 精霊 specialized passive's
+                 offline-only axis is ABOLISHED — spirit.pow now
+                 lifts perSecond() itself (09-production), so
+                 the offline settlement inherits it through
+                 perSecond() exactly as online, and no offline-
+                 only factor stands here any more. */
+              if(bnCmp(sdps, BN_ZERO) > 0) stepDew = bnAdd(stepDew, bnMulNum(sdps, stepSec));
               stepDew = bnAdd(stepDew, beeAutoTapOffline(stepSec));
               /* the half-strength 蜜の加護 rides on the step's
                  whole dew — both channels together — as the one
@@ -393,7 +394,8 @@
             if(bnCmp(dps, BN_ZERO) > 0){
               gained = bnFromLog10(bnLog10(dps) + Math.log10(capped * offlineRate()));
               if(bnCmp(gained, BN_ZERO) <= 0) gained = BN_ZERO;
-              gained = bnMulLog(gained, spSpiritOfflineLog());
+              /* alpha.148: no offline-only spirit factor (see
+                 the bee path above) — perSecond() carries it */
               /* the half-strength 蜜の加護， the same constant
                  as in the bee path above */
               if(honeyOffMult !== 1) gained = bnMulNum(gained, honeyOffMult);

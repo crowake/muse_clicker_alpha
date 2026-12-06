@@ -67,7 +67,8 @@
     /* alpha.81 (numeric-core Phase 2, vine flight): web / woven
        are BigNumbers now, and the growth is composed IN LOG
        SPACE — the bounded double factors (vineRate() and
-       spTsutaSpeedMult(), times dt) form the base, and the 蔦
+       the tsuta.self kind's multiplier, times dt) form the
+       base, and the 蔦
        harvest passive joins as its log (passiveLog('tsuta'))
        through bnMulLog, never materialising as a double. This
        replaces the alpha.77 dblAddSat saturation on this site:
@@ -75,7 +76,7 @@
        (within bn()'s mantissa-rounding contract), and past the
        old double ceiling the stocks simply keep growing as
        BNs instead of saturating. */
-    var gBase = vineRate() * spTsutaSpeedMult() * dt;
+    var gBase = vineRate() * spKindSelfMult() * dt;
     if(gBase > 0){
       var gBN = bnMulLog(bnFromNumber(gBase), passiveLog('tsuta'));
       if(bnCmp(gBN, BN_ZERO) > 0){ v.web = bnAdd(v.web || BN_ZERO, gBN); v.woven = bnAdd(v.woven || BN_ZERO, gBN); }

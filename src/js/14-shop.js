@@ -571,7 +571,7 @@
          preview. The seed factor is a bounded Mult and enters
          through log10 at this boundary; the two passives are
          logs already (the same sum clickGainRaw adds). */
-      var logS = Math.log10(seedMult('tsuru')) + passiveLog('tsuru') + spTapLog();
+      var logS = Math.log10(seedMult('tsuru')) + passiveLog('tsuru') + spKindTapLog() + spKindPowAcc('tsuru.pow');
       var pct = tapPct();
       var fever = Math.pow(10, buffLogOnly('click'));
       var linked = pct > 0 ? bnMulNum(bnMulNum(PS, pct), fever) : BN_ZERO;

@@ -117,7 +117,11 @@
          seeds returned, plantings cleared, nextAt re-armed,
          kind = null, clearedAt = now, started = false. */
       var keepPlants = gardenReplantUnlocked() && !!(state.fruit.plants && state.fruit.plants.length);
-      if(!keepPlants && state.fruit.plants) state.fruit.plants.forEach(function(p){ if(p && p.sp) addSpStock(p.t, 1); });
+      /* alpha.148: a specialized株 hands back its own KIND's
+         seed ('all'株 to the legacy stock, as before) */
+      if(!keepPlants && state.fruit.plants) state.fruit.plants.forEach(function(p){
+        if(p && p.sp){ var ak = spKindKeyOf(p.t, p.spk); if(ak) addSpKindStock(ak, 1); else addSpStock(p.t, 1); }
+      });
       if(!(state.tree && state.tree.fr_yield1)) state.fruit.stock = emptySeedStock();
       /* 植え継ぎの記憶 (beta.30): just before the plantings are
          cleared, remember the layout of the株 still alive at the
@@ -129,7 +133,11 @@
          forced ascension comes through this same path, so it is
          covered too. */
       var aliveLayout = (state.fruit.plants || []).filter(function(p){ return p && p.u > Date.now(); });
-      if(aliveLayout.length) state.fruit.lastLayout = aliveLayout.map(function(p){ return { t: p.t, sp: p.sp ? 1 : 0 }; });
+      if(aliveLayout.length) state.fruit.lastLayout = aliveLayout.map(function(p){
+        var e = { t: p.t, sp: p.sp ? 1 : 0 };
+        if(p.sp){ var lk = spKindKeyOf(p.t, p.spk); if(lk) e.spk = lk; }
+        return e;
+      });
       if(keepPlants){
         state.fruit.clearedAt = 0;
       }else{

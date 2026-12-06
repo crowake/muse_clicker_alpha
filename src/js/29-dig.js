@@ -82,7 +82,12 @@
        sv_gain: final gain,            x(1 + 0.04 x level)     */
   function digSurveyConvMult(){ return 1 + 0.04 * primalLevel('sv_conv'); }
   function digSurveyGainMult(){ return 1 + 0.04 * primalLevel('sv_gain'); }
-  function digSurveyDiscMult(){ return Math.pow(0.99, primalLevel('sv_disc')); }
+  /* alpha.148: the dig.disc kind （要求調査ポイント緩和）
+     divides the requirement beside the sv_disc node — the
+     kind's divisor is the decaying multiplier form, so the
+     requirement eases towards (never to) zero. The dig pools
+     have no supply line yet, so this reads 1 today. */
+  function digSurveyDiscMult(){ return Math.pow(0.99, primalLevel('sv_disc')) / spKindDiscDiv(); }
   /* alpha.90: the survey readouts' number rendering.
      alpha.92: the sub-1e21 raw-digit branch is gone. It kept
      the old double print form below 1e21, but a progress of
@@ -487,6 +492,11 @@
     var convM = digSurveyConvMult(), gainM = digSurveyGainMult();
     if(convM !== 1) inc = bnMulNum(inc, convM);
     if(gainM !== 1) inc = bnMulNum(inc, gainM);
+    /* alpha.148: the dig.survey kind （調査速度） multiplies
+       the increment beside the primal knobs (pool empty today:
+       identity until a supply line exists) */
+    var kindM = spKindSurveyMult();
+    if(kindM !== 1) inc = bnMulNum(inc, kindM);
     d.prog = bnAdd(toBN(d.prog), inc);
     digProcessFinds();
   }
@@ -504,7 +514,7 @@
     /* alpha.98: the readout carries the survey knobs' income
        side (conversion x final gain), so the displayed rate is
        the rate the survey actually accrues at. */
-    var m = digSurveyConvMult() * digSurveyGainMult();
+    var m = digSurveyConvMult() * digSurveyGainMult() * spKindSurveyMult();
     if(bnCmp(s, bnFromNumber(1e15)) <= 0) return String(Math.round(bnFloorNumCapped(s, 1e15) * DIG_RATE * m * 100) / 100);
     return fmt(bnMulNum(s, DIG_RATE * m));
   }

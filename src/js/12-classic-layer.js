@@ -195,7 +195,9 @@
        the bounded double factors (bloomMult / onceBloomMult /
        the vine2 bloom channel) form the base, and the two
        passive factors join as their logs (passiveLog('flower')
-       and spBloomLog()) through bnMulLog, never materialising
+       and the flower.bloom kind's log — alpha.148 adds the
+       spirit.bloom derivation into the same sum) through
+       bnMulLog, never materialising
        as doubles at all. This replaces the alpha.77 dblAddSat
        saturation on this site: in the finite range the value
        matches the old product (within bn()'s mantissa-rounding
@@ -207,7 +209,7 @@
          here as its log slice (its reward share is in
          flowerBonus) — the seed used to read into the reward
          only, never into the supply */
-      state.bee.unpollinated = bnAdd(state.bee.unpollinated, bnMulLog(bnFromNumber(bloomBase), passiveLog('flower') + spBloomLog() + seedChanLog('flower', 'bloom')));
+      state.bee.unpollinated = bnAdd(state.bee.unpollinated, bnMulLog(bnFromNumber(bloomBase), passiveLog('flower') + spKindBloomLog() + spKindDeriveLog('spirit.bloom') + seedChanLog('flower', 'bloom')));
     }
     gainDew(flowerBonus());
     chime();
@@ -256,7 +258,7 @@
     state.stats.totalFlowers = bnAdd(state.stats.totalFlowers || BN_ZERO, bn);
     if(beeUnlocked()){
       var bloomBase = bloomMult() * onceBloomMult() * vine2ChanMult('flower', 'bloom');
-      state.bee.unpollinated = bnAdd(state.bee.unpollinated, bnMulNum(bnMulLog(bnFromNumber(bloomBase), passiveLog('flower') + spBloomLog() + seedChanLog('flower', 'bloom')), blooms));
+      state.bee.unpollinated = bnAdd(state.bee.unpollinated, bnMulNum(bnMulLog(bnFromNumber(bloomBase), passiveLog('flower') + spKindBloomLog() + spKindDeriveLog('spirit.bloom') + seedChanLog('flower', 'bloom')), blooms));
     }
     gainDew(bnMulNum(flowerBonus(), blooms));
     checkStage();

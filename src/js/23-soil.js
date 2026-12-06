@@ -145,8 +145,12 @@
     return 1 + (SOIL_RETURN_MAX - 1) * (peak - lv) / peak;
   }
   function soilAccelMult(){
+    /* alpha.148: the soil.growth kind joins as its own
+       decaying-form factor (1 + 0.3 log10(1 + pt/50)) — the
+       soil TIME side is the kind's seat; the power side keeps
+       the 便2 channel split untouched */
     return seedMult('soil') * soilPassiveTimeMult() * vine2ChanMult('soil', 'time')
-      * soilTreeAccelMult() * soilBlessAccelMult() * soilReturnMult();
+      * soilTreeAccelMult() * soilBlessAccelMult() * soilReturnMult() * spKindSoilGrowthMult();
   }
   /* Advance the soil by ACCELERATED (effective) seconds: whole
      layers fold into level — each costing its own T(n) — and
@@ -354,7 +358,19 @@
     return HUMUS_CORR_I + HUMUS_CORR_I * (HUMUS_CORR_TAIL_MUL - 1) * (1 - Math.exp(-(h - 5) / HUMUS_CORR_TAIL_TAU));
   }
   function humusCorrectionFromTotal(total){ return humusCorrectionFromH(humusStrengthH(total)); }
-  function humusCorrection(){ return state.humus ? humusCorrectionFromTotal(state.humus.total) : 1; }
+  /* alpha.148: the soil.corr kind （腐葉土補正の成長効率） —
+     the power-growth template read on the humus side: the
+     banked humus total is scaled by the template's factor
+     BEFORE the correction mapping, on the live read only.
+     humusCorrectionFromTotal stays the pure mapping (the
+     achievement ladders and the inversion readers use it),
+     so the kind lifts production without moving the recorded
+     totals or the ladders' thresholds. */
+  function humusCorrection(){
+    if(!state.humus) return 1;
+    var acc = spKindPowAcc('soil.corr');
+    return acc > 0 ? humusCorrectionFromTotal(state.humus.total * pow10Sat(acc)) : humusCorrectionFromTotal(state.humus.total);
+  }
   /* Invert the correction on the amount: the total whose
      correction is c (bisection on the monotone mapping) —
      the humus block's next-milestone bar reads its targets
@@ -376,9 +392,17 @@
      turns the YIELD dial (the conversion of litter into
      humus), so existing soillog equipment keeps a soil-side
      effect, on the quality axis. */
-  function humusLitterMult(){ return (state.tree && state.tree.so_litter) ? 2 : 1; }
-  function humusDecompMult(){ return (state.tree && state.tree.so_decomp) ? 2 : 1; }
-  function humusYieldMult(){ return 1 + digPropLogSum('soillog') * HUMUS_SOILLOG_YIELD_PER; }
+  /* alpha.148: the soil.litter / soil.decomp kinds add into
+     the SAME dials as the tree nodes (so_litter / so_decomp) —
+     the incrementing side shares the dial additively instead
+     of opening a second multiplicative frame */
+  function humusLitterMult(){ return ((state.tree && state.tree.so_litter) ? 2 : 1) + spKindLitterAdd(); }
+  function humusDecompMult(){ return ((state.tree && state.tree.so_decomp) ? 2 : 1) + spKindDecompAdd(); }
+  /* alpha.148: the flower.humus kind （腐葉土生産効率） joins
+     the equipment's soillog term on the ONE yield dial — the
+     kind's log adds beside the property sum before the PER
+     rate, so equipment and kind never double-count apart */
+  function humusYieldMult(){ return 1 + (digPropLogSum('soillog') + spKindHumusLog()) * HUMUS_SOILLOG_YIELD_PER; }
   /* Display helper: humus amounts live in study units and run
      from single digits to the billions on thick saves. */
   function humusFmt(x){

@@ -26,7 +26,7 @@
   var BPHASE = {
     /* --- durations: spec values, never retuned --- */
     BREED_SECONDS: 300,            /* 増殖：基礎の刻み 5分（短縮軸は breedIntervalSec） */
-    CRAFT_SECONDS: 6 * 3600,       /* 特化型の作成： 6時間のタイムウォール（絶対に縮めない） */
+    CRAFT_SECONDS: 6 * 3600,       /* 特化型の作成： 6時間の基礎時間。短縮は bird.speed の種類が除数として担う（birdJobDurationMs）——種の体系内では横並びの強さに留める（2026-12-06 の判断。旧コメントの「絶対に縮めない」は実装側の書き込みで、あけの決定ではなかった） */
     BREED_MIN_SECONDS: 120,        /* 増殖の実効間隔の下限 2分（全ての短縮を重ねた先の床） */
     /* --- 増殖 --- */
     BREED_MICRO_PT: 0.02,          /* 増殖の産出1個につき対象種の改良進捗 +0.02pt（実績の累計には数えない） */
@@ -126,7 +126,95 @@
     p.levels[id] = lv;
     p.vprog[id] = v;
   }
-  /* ---- specialized seeds & passives ---------------------------
+  /* ---- specialized kinds （特化の種類）: the 32-kind model ----
+     alpha.148 redesign (brief: seed-soil-redesign-brief-2026-12-06).
+     The specialized system used to keep ONE passive per seed
+     type; it now keeps four specialized KINDS per category —
+     8 categories x 4 = 32 kinds ('all' is the standing
+     exception pair: its multiplier is the basic side and its
+     Δe the specialized side, so it has no kinds). Each kind
+     owns a lifetime pt pool (state.bphase.spKinds) and, for
+     the seven seed-bearing categories, a specialized seed
+     stock of its own (state.bphase.spKindStock):
+       - a specialized seed is a seed OF A KIND. Crafting and
+         specialized breeding produce kind seeds; planting one
+         grows a specialized株 carrying that kind (p.spk).
+       - the株's PLANT bonus stays type-level: a specialized株
+         of any kind lifts its type's channel through the
+         specialized bonus in seedMult, exactly as before —
+         the kind decides only where the株's fruit and hourly
+         ticks bank their specialized pt.
+       - each kind's pt feeds exactly ONE effect, narrow and
+         deep, at the action points named in SP_KIND_DEFS'
+         consumers across the production code.
+     発掘 (dig) has no seed entity: its four kinds own pools
+     (and two of them — survey speed and requirement relief —
+     already read onto the dig dials), but no supply line
+     feeds the dig pools yet, and the dismantle / reroll kinds'
+     readers land in the next flight （便4). Their pools sit
+     at 0 — every dig factor below is the identity there.
+     The old per-type pools and stocks were read into the
+     heir kinds by migrateSpKindsV1 (06-state.js). */
+  var SP_KIND_DEFS = [
+    { key:'tsuru.tap',    type:'tsuru',  name:'タップ対数',           form:'対数型' },
+    { key:'tsuru.auto',   type:'tsuru',  name:'オートクリック効率',   form:'倍率型' },
+    { key:'tsuru.link',   type:'tsuru',  name:'タップ連動',           form:'加算型' },
+    { key:'tsuru.pow',    type:'tsuru',  name:'力成長効率',           form:'力成長効率型' },
+    { key:'spirit.pow',   type:'spirit', name:'力成長効率',           form:'力成長効率型' },
+    { key:'spirit.vine',  type:'spirit', name:'蔦成長加算',           form:'派生型' },
+    { key:'spirit.bloom', type:'spirit', name:'花開花加算',           form:'派生型' },
+    { key:'spirit.rush',  type:'spirit', name:'精霊活性強化',         form:'倍率型' },
+    { key:'flower.bloom', type:'flower', name:'開花供給',             form:'対数型' },
+    { key:'flower.poll',  type:'flower', name:'受粉した花の効果量',   form:'蓄積連動型' },
+    { key:'flower.humus', type:'flower', name:'腐葉土生産効率',       form:'対数型' },
+    { key:'flower.bonus', type:'flower', name:'花のご褒美',           form:'対数型' },
+    { key:'bee.poll',     type:'bee',    name:'受粉作業速度',         form:'倍率型' },
+    { key:'bee.gather',   type:'bee',    name:'採蜜量',               form:'倍率型' },
+    { key:'bee.bless',    type:'bee',    name:'蜜の加護',             form:'倍率型' },
+    { key:'bee.grow',     type:'bee',    name:'蜂の増殖',             form:'倍率型' },
+    { key:'soil.growth',  type:'soil',   name:'土壌の成長速度',       form:'倍率型' },
+    { key:'soil.decomp',  type:'soil',   name:'分解の促し',           form:'倍率型' },
+    { key:'soil.litter',  type:'soil',   name:'落ち葉の集い',         form:'倍率型' },
+    { key:'soil.corr',    type:'soil',   name:'腐葉土補正の成長効率', form:'力成長効率型' },
+    { key:'bird.breed',   type:'bird',   name:'増殖間隔',             form:'除数型' },
+    { key:'bird.craft',   type:'bird',   name:'特化作成の効率',       form:'加算型' },
+    { key:'bird.speed',   type:'bird',   name:'特化作成の速度',       form:'除数型' },
+    { key:'bird.improve', type:'bird',   name:'品種改良の効率',       form:'加算型' },
+    { key:'tsuta.self',   type:'tsuta',  name:'自前蓄積速度',         form:'倍率型' },
+    { key:'tsuta.quest',  type:'tsuta',  name:'クエスト達成速度',     form:'加算型' },
+    { key:'tsuta.reward', type:'tsuta',  name:'クエスト獲得報酬量',   form:'加算型' },
+    { key:'tsuta.growth', type:'tsuta',  name:'巡る蔦の成長速度',     form:'倍率型' },
+    { key:'dig.survey',   type:'dig',    name:'調査速度',             form:'倍率型' },
+    { key:'dig.disc',     type:'dig',    name:'要求調査ポイント緩和', form:'除数型' },
+    { key:'dig.dism',     type:'dig',    name:'分解ポイント効率',     form:'倍率型' },
+    { key:'dig.reroll',   type:'dig',    name:'リロール値引き',       form:'除数型' }
+  ];
+  var SP_KIND_BY_ID = {};
+  SP_KIND_DEFS.forEach(function(kd){ SP_KIND_BY_ID[kd.key] = kd; });
+  /* The heir kind of each seed type: the kind that inherited
+     the old per-type passive's seat in the migration, and the
+     default kind wherever a stored specialized reference
+     carries no kind of its own. */
+  var SP_HEIR_KIND = { tsuru:'tsuru.tap', spirit:'spirit.pow', flower:'flower.bloom', bee:'bee.gather', soil:'soil.growth', bird:'bird.breed', tsuta:'tsuta.self' };
+  var SP_KIND_TYPES = ['tsuru', 'spirit', 'flower', 'bee', 'soil', 'bird', 'tsuta', 'dig'];
+  function spKindDef(key){ return SP_KIND_BY_ID[key] || null; }
+  function spKindsOfType(type){ return SP_KIND_DEFS.filter(function(kd){ return kd.type === type; }); }
+  /* Resolve a stored kind key against its type: the key itself
+     when it names a kind OF that type, else the type's heir
+     kind, else null ('all' and kind-less references). Every
+     reader of plants / jobs / configs goes through here, so a
+     missing or foreign key degrades to the heir, never breaks. */
+  function spKindKeyOf(type, spk){
+    var kd = (typeof spk === 'string') ? SP_KIND_BY_ID[spk] : null;
+    if(kd && kd.type === type) return kd.key;
+    return SP_HEIR_KIND[type] || null;
+  }
+  function spJobKindKey(j){ return j ? spKindKeyOf(j.type, j.spk) : null; }
+  function spKindSeedName(key){
+    var kd = SP_KIND_BY_ID[key];
+    return kd ? '特化型の' + seedDef(kd.type).name + '（' + kd.name + '）' : '';
+  }
+  /* ---- specialized株 bonus (type-level, unchanged) ----------
      A specialized株 is tallied apart from base株 (spSeedCountOf)
      and lifts its channel through the specialized bonus:
      2 x bonus_base x (1 + 0.05 x ln(1 + BL of its root type)) —
@@ -138,20 +226,79 @@
     var bl = varietyLevel(id);
     return spBonusBaseOf(id) * (bl > 0 ? 1 + BPHASE.SP_BONUS_ROOT_PER * Math.log(1 + bl) : 1);
   }
+  /* ---- specialized seed stock --------------------------------
+     Per KIND for the seven seed categories (spKindStock);
+     'all' keeps its per-type stock (spStock) — the exception
+     pair has no kinds. spStockCount(id) remains the per-type
+     TOTAL every aggregate reader (breed list, modal, payment
+     availability) already uses. */
+  function spKindStockCount(key){
+    if(!state.bphase || !state.bphase.spKindStock) return 0;
+    var v = Math.floor(Number(state.bphase.spKindStock[key]) || 0);
+    return v > 0 ? v : 0;
+  }
+  function addSpKindStock(key, n){
+    if(!SP_KIND_BY_ID[key]) return;
+    var p = bphase();
+    if(!p.spKindStock || typeof p.spKindStock !== 'object') p.spKindStock = {};
+    p.spKindStock[key] = spKindStockCount(key) + n;
+  }
   function spStockCount(id){
+    if(id !== 'all'){
+      var s = 0;
+      spKindsOfType(id).forEach(function(kd){ s += spKindStockCount(kd.key); });
+      return s;
+    }
     if(!state.bphase || !state.bphase.spStock) return 0;
     var v = Math.floor(Number(state.bphase.spStock[id]) || 0);
     return v > 0 ? v : 0;
   }
   function addSpStock(id, n){
+    /* 'all' only since alpha.148: the element types' specialized
+       stock lives per kind (addSpKindStock). A stray element-id
+       call would write the kind TOTAL into the retired per-type
+       field, so it is ignored instead. */
+    if(id !== 'all') return;
     var p = bphase();
     if(!p.spStock || typeof p.spStock !== 'object') p.spStock = emptySeedStock();
     p.spStock[id] = spStockCount(id) + n;
   }
-  /* The specialized passive pool: per-type lifetime pt, banked
-     by specialized株 fruits and their hourly ticks, entirely
-     separate from the base harvest passives. */
+  /* Pay n specialized seeds of a type out of its kind stocks,
+     in definition order (direct improvement's sp / mix modes).
+     Returns the amount actually paid; callers check the total
+     (spStockCount) first, so a shortfall cannot occur. */
+  function paySpKindStock(id, n){
+    var rest = n;
+    spKindsOfType(id).forEach(function(kd){
+      if(rest <= 0) return;
+      var take = Math.min(spKindStockCount(kd.key), rest);
+      if(take > 0){ addSpKindStock(kd.key, -take); rest -= take; }
+    });
+    return n - rest;
+  }
+  /* ---- specialized pt pools ----------------------------------
+     Per KIND lifetime pt (spKinds), banked by that kind's
+     specialized株 fruits and their hourly ticks, entirely
+     separate from the base harvest passives. spPassivePt(id)
+     remains the per-type TOTAL (the 'all' pool itself for
+     'all'); addSpPassive is now 'all'-only — the Δe pool. */
+  function spKindPt(key){
+    if(!state.bphase || !state.bphase.spKinds) return 0;
+    var v = Number(state.bphase.spKinds[key]);
+    return (isFinite(v) && v > 0) ? v : 0;
+  }
+  function addSpKindPt(key, amt){
+    if(!(amt > 0) || !SP_KIND_BY_ID[key]) return;
+    var p = bphase();
+    if(!p.spKinds || typeof p.spKinds !== 'object') p.spKinds = {};
+    p.spKinds[key] = spKindPt(key) + amt;
+  }
   function spPassivePt(id){
+    if(id !== 'all'){
+      var s = 0;
+      spKindsOfType(id).forEach(function(kd){ s += spKindPt(kd.key); });
+      return s;
+    }
     if(!state.bphase || !state.bphase.spPassive) return 0;
     var v = Number(state.bphase.spPassive[id]);
     return (isFinite(v) && v > 0) ? v : 0;
@@ -178,47 +325,171 @@
     return pt > 0 ? BPHASE.SP_ALL_PASSIVE_PER * Math.log(1 + pt) : 0;
   }
   function spExpDeltaE(){ return spDeltaEPlants() + spDeltaEPassive(); }
-  /* ---- specialized passive factors (one frame per type) ----- */
-  /* beta.54: the three EXPONENTIAL specialized passives are
-     logs by definition, exactly like the base harvest
-     passives, and are read through the same soft cap
-     (softCapLogTail, 21-fruit-harvest.js): the raw forms
-     overflowed the double range at sp pt 205,503 (tap) /
-     308,255 (spirit) / 770,637 (bloom) and fed the same
-     Infinity contamination. The Log forms are what the BN
-     channels add (via bnMulLog); the Mult forms remain for
-     the double-domain consumers (the bloom supply product)
-     and the effect text, now built from the capped log, so
-     below the knee (sp pt <= 100,000 tap / 150,000 spirit /
-     375,000 bloom) every value is exactly as before. The
-     banked sp pt and the coefficients are untouched. */
-  function spTapLog(){ var pt = spPassivePt('tsuru'); return pt > 0 ? softCapLogTail(0.0015 * pt) : 0; }
-  function spSpiritOfflineLog(){ var pt = spPassivePt('spirit'); return pt > 0 ? softCapLogTail(0.0010 * pt) : 0; }
-  function spBloomLog(){ var pt = spPassivePt('flower'); return pt > 0 ? softCapLogTail(0.0004 * pt) : 0; }
-  /* alpha.77: the Mult forms (display text and the bloomAt
-     supply product) materialise through pow10Sat like every
-     other log factor — finite-identical, saturating past the
-     double ceiling instead of Infinity. */
-  function spTapMult(){ var L = spTapLog(); return L > 0 ? pow10Sat(L) : 1; }
-  function spSpiritOfflineMult(){ var L = spSpiritOfflineLog(); return L > 0 ? pow10Sat(L) : 1; }
-  function spBloomMult(){ var L = spBloomLog(); return L > 0 ? pow10Sat(L) : 1; }
-  function spBeeGatherMult(){ var pt = spPassivePt('bee'); return pt > 0 ? 1 + 1.0 * Math.log10(1 + pt / 100) : 1; }
-  function spSoilMaturationDiv(){ var pt = spPassivePt('soil'); return pt > 0 ? 1 + 0.4 * Math.log10(1 + pt / 100) : 1; }
-  function spBirdIntervalDiv(){ var pt = spPassivePt('bird'); return pt > 0 ? 1 + 0.15 * Math.log10(1 + pt / 50) : 1; }
-  function spTsutaSpeedMult(){ var pt = spPassivePt('tsuta'); return pt > 0 ? 1 + 0.5 * Math.log10(1 + pt / 50) : 1; }
-  /* The effective-value line for one type's specialized
-     passive, shown beside the base passive in the garden panel
-     and quoted when a specialized fruit is harvested. */
-  function spPassiveEffectText(id){
-    switch(id){
-      case 'all': return '生産指数への加算 Δe +' + spDeltaEPassive().toFixed(4) + '（常時）';
-      case 'tsuru': return 'タップ系（手タップ＋蜂のオートクリック）×' + spTapMult().toFixed(3);
-      case 'spirit': return 'オフライン生産のみ ×' + spSpiritOfflineMult().toFixed(3);
-      case 'flower': return '受粉の供給側（開花量のみ）×' + spBloomMult().toFixed(3);
-      case 'bee': return '採蜜量 ×' + spBeeGatherMult().toFixed(3);
-      case 'soil': return '果実の成熟時間 ÷' + spSoilMaturationDiv().toFixed(3);
-      case 'bird': return '増殖の間隔 ÷' + spBirdIntervalDiv().toFixed(3) + '（作成の6時間には触れない）';
-      case 'tsuta': return '自前蓄積（巡り／生涯の巡り）の速度 ×' + spTsutaSpeedMult().toFixed(3);
+  /* ---- specialized kind factors ------------------------------
+     Coefficients: the calibration sweep's TIGHT-side candidate
+     set A (seed-soil-simulation1-2026-12-06; あけ's rule is to
+     open on the tight side of the passing band) — log kinds
+     kTap 0.0008 / kBloom 0.0004, multiplier kinds 0.3 / N50,
+     the power-growth template geometric a 0.002 / b 0.02 at
+     50 pt per level, the derivation share saturating at 0.30.
+     The three heir kinds keep the forms their per-type
+     predecessors already had (gather 1.0/100, breed 0.15/50,
+     self 0.5/50): those seats were live and balanced as they
+     stood. Everything here is a 仮置き pending α test play.
+     Stacking rule (2026-12-06): finite / fixed holders (tree
+     nodes) may keep separate multiplicative frames; the
+     incrementing side (these kinds, passives, equipment) is
+     managed by same-dial addition or decaying forms — every
+     form below is one of the two: a log10-decay multiplier, an
+     additive term inside an existing (1 + …) dial, or a
+     soft-capped log (softCapLogTail, the house soft cap). */
+  var SPK = {
+    LOG_K_TAP: 0.0008, LOG_K_BLOOM: 0.0004, LOG_K_FLOWER: 0.0008,
+    MULT_COEF: 0.3, MULT_N: 50,
+    GATHER_COEF: 1.0, GATHER_N: 100,
+    BREED_COEF: 0.15, BREED_N: 50,
+    SELF_COEF: 0.5, SELF_N: 50,
+    CPOLL_MAX: 0.1, CPOLL_K: 1000,
+    POW_A: 0.002, POW_B: 0.02, POW_PT_PER_LV: 50,
+    DERIVE_MAX: 0.30, DERIVE_K: 2000,
+    LINK_PER: 0.005, LINK_N: 50,
+    FRAME_PER: 0.05, FRAME_N: 50,
+    DIAL_PER: 0.5, DIAL_N: 50
+  };
+  /* Shared forms. The log form is the base passives' own shape
+     (k x pt through softCapLogTail — the beta.54 lesson: raw
+     logs overflow the double range, the capped log never
+     does). The multiplier form is the old specialized shape
+     (1 + coef x log10(1 + pt/N)): logarithmic decay, no cap. */
+  function spKindLogK(key, k){ var pt = spKindPt(key); return pt > 0 ? softCapLogTail(k * pt) : 0; }
+  function spKindMultF(key, coef, N){ var pt = spKindPt(key); return pt > 0 ? 1 + coef * Math.log10(1 + pt / N) : 1; }
+  function spKindLogAdd(key, per, N){ var pt = spKindPt(key); return pt > 0 ? per * Math.log10(1 + pt / N) : 0; }
+  /* 力成長効率型 (the shared power-growth template): the pt
+     pool reads as LEVELS (50 pt each), and the per-level
+     increment itself grows geometrically — level i adds
+     a(1+b)^(i-1) — so the accumulation is the closed form
+     a((1+b)^L − 1)/b, read through softCapLogTail like every
+     other production log in the game (the decay the brief
+     asked this form to carry). Used by tsuru.pow (tap log),
+     spirit.pow (auto log) and soil.corr (the humus mapping's
+     input side). */
+  function spKindPowLevel(key){ return Math.floor(spKindPt(key) / SPK.POW_PT_PER_LV); }
+  function spKindPowAcc(key){
+    var L = spKindPowLevel(key);
+    if(L <= 0) return 0;
+    var acc = SPK.POW_A * (Math.pow(1 + SPK.POW_B, L) - 1) / SPK.POW_B;
+    if(isFinite(acc)) return softCapLogTail(acc);
+    /* The closed form overflows the double range once L is in
+       the tens of thousands — and a real pool can hold
+       millions of pt (L in the hundreds of thousands), where
+       (1+b)^L itself is already Infinity. An infinite log
+       here would zero production through bnMulLog's guard
+       (the beta-era contamination shape), so past the
+       overflow the accumulation is composed in log space and
+       folded through the same soft-cap tail analytically:
+       for x far past the knee, softCapLogTail(x) equals
+       KNEE + TAIL x (ln x − ln TAIL) up to a correction that
+       vanishes at these magnitudes, and the two branches
+       agree at the switch. */
+    var lnAcc = L * Math.log(1 + SPK.POW_B) + Math.log(SPK.POW_A / SPK.POW_B);
+    return PASSIVE_LOG_KNEE + PASSIVE_LOG_TAIL * (lnAcc - Math.log(PASSIVE_LOG_TAIL));
+  }
+  /* 派生型 (the derivation template): spirit.vine and
+     spirit.bloom draw a SHARE of tsuru.pow's accumulation.
+     The share grows with the kind's own pt towards DERIVE_MAX
+     along a saturating curve. The source is NEVER reduced —
+     derivation, not transfer （按分なし, 2026-12-06): the same
+     accumulation also lands in full on the tap channel. */
+  function spKindDeriveShare(key){
+    var pt = spKindPt(key);
+    return pt > 0 ? SPK.DERIVE_MAX * pt / (pt + SPK.DERIVE_K) : 0;
+  }
+  function spKindDeriveLog(key){ return spKindPowAcc('tsuru.pow') * spKindDeriveShare(key); }
+  /* --- tsuru --- */
+  function spKindTapLog(){ return spKindLogK('tsuru.tap', SPK.LOG_K_TAP); }
+  function spKindAutoMult(){ return spKindMultF('tsuru.auto', SPK.MULT_COEF, SPK.MULT_N); }
+  /* tapPct is a fraction: the link kind adds percentage
+     POINTS (as a fraction) on the same log-decay grain */
+  function spKindTapLinkFrac(){ return spKindLogAdd('tsuru.link', SPK.LINK_PER, SPK.LINK_N); }
+  /* --- spirit --- */
+  function spKindRushMult(){ return spKindMultF('spirit.rush', SPK.MULT_COEF, SPK.MULT_N); }
+  /* --- flower --- */
+  function spKindBloomLog(){ return spKindLogK('flower.bloom', SPK.LOG_K_BLOOM); }
+  /* 受粉した花の効果量: an addition onto beeBoostLog's
+     pollination coefficient (2.0). The sweep found the wall
+     at 0.15–0.25 (at 0.25 every candidate failed — the
+     endgame bee channel has only ~+2 log of headroom), so
+     the addition saturates at CPOLL_MAX = 0.1, the tight
+     candidate's value, approached along pt/(pt+K). */
+  function spKindPollCoef(){
+    var pt = spKindPt('flower.poll');
+    return pt > 0 ? SPK.CPOLL_MAX * pt / (pt + SPK.CPOLL_K) : 0;
+  }
+  function spKindHumusLog(){ return spKindLogK('flower.humus', SPK.LOG_K_FLOWER); }
+  function spKindBonusLog(){ return spKindLogK('flower.bonus', SPK.LOG_K_FLOWER); }
+  /* --- bee --- */
+  function spKindPollSpeedMult(){ return spKindMultF('bee.poll', SPK.MULT_COEF, SPK.MULT_N); }
+  function spKindGatherMult(){ return spKindMultF('bee.gather', SPK.GATHER_COEF, SPK.GATHER_N); }
+  function spKindBlessMult(){ return spKindMultF('bee.bless', SPK.MULT_COEF, SPK.MULT_N); }
+  function spKindGrowMult(){ return spKindMultF('bee.grow', SPK.MULT_COEF, SPK.MULT_N); }
+  /* --- soil --- */
+  function spKindSoilGrowthMult(){ return spKindMultF('soil.growth', SPK.MULT_COEF, SPK.MULT_N); }
+  function spKindDecompAdd(){ return spKindLogAdd('soil.decomp', SPK.MULT_COEF, SPK.MULT_N); }
+  function spKindLitterAdd(){ return spKindLogAdd('soil.litter', SPK.MULT_COEF, SPK.MULT_N); }
+  /* --- bird --- */
+  function spKindBreedDiv(){ return spKindMultF('bird.breed', SPK.BREED_COEF, SPK.BREED_N); }
+  function spKindCraftAdd(){ return spKindLogAdd('bird.craft', SPK.FRAME_PER, SPK.FRAME_N); }
+  function spKindImproveAdd(){ return spKindLogAdd('bird.improve', SPK.FRAME_PER, SPK.FRAME_N); }
+  function spKindCraftSpeedDiv(){ return spKindMultF('bird.speed', SPK.MULT_COEF, SPK.MULT_N); }
+  /* --- tsuta --- */
+  function spKindSelfMult(){ return spKindMultF('tsuta.self', SPK.SELF_COEF, SPK.SELF_N); }
+  function spKindQuestAdd(){ return spKindLogAdd('tsuta.quest', SPK.DIAL_PER, SPK.DIAL_N); }
+  function spKindRewardAdd(){ return spKindLogAdd('tsuta.reward', SPK.DIAL_PER, SPK.DIAL_N); }
+  function spKindTsutaGrowthMult(){ return spKindMultF('tsuta.growth', SPK.SELF_COEF, SPK.SELF_N); }
+  /* --- dig (pools at 0 until a supply line exists: identity) --- */
+  function spKindSurveyMult(){ return spKindMultF('dig.survey', SPK.MULT_COEF, SPK.MULT_N); }
+  function spKindDiscDiv(){ return spKindMultF('dig.disc', SPK.MULT_COEF, SPK.MULT_N); }
+  /* The effective-value line for one kind, shown in the
+     garden's kind list and quoted when a specialized fruit of
+     that kind is harvested. dig.dism / dig.reroll have no
+     reader yet （便4 connects them): their lines state the
+     planned form without a live value. */
+  function spKindEffectText(key){
+    var kd = SP_KIND_BY_ID[key];
+    if(!kd) return '';
+    switch(key){
+      case 'tsuru.tap': return 'タップ系（手タップ＋蜂のオートクリック）の対数 +' + spKindTapLog().toFixed(3);
+      case 'tsuru.auto': return 'オートクリックの速さと庭タイマーの割引 ×' + spKindAutoMult().toFixed(3);
+      case 'tsuru.link': return 'タップ連動 +' + (spKindTapLinkFrac() * 100).toFixed(2) + '%';
+      case 'tsuru.pow': return 'タップ系の対数 +' + spKindPowAcc(key).toFixed(3) + '（力成長効率 Lv' + spKindPowLevel(key) + '）';
+      case 'spirit.pow': return '自動生産の対数 +' + spKindPowAcc(key).toFixed(3) + '（力成長効率 Lv' + spKindPowLevel(key) + '）';
+      case 'spirit.vine': return '巡る蔦の成長へ、つるの力成長効率の蓄積の ' + (spKindDeriveShare(key) * 100).toFixed(1) + '% を派生（対数 +' + spKindDeriveLog(key).toFixed(3) + '）';
+      case 'spirit.bloom': return '開花の供給へ、つるの力成長効率の蓄積の ' + (spKindDeriveShare(key) * 100).toFixed(1) + '% を派生（対数 +' + spKindDeriveLog(key).toFixed(3) + '）';
+      case 'spirit.rush': return '精霊活性の倍率 ×' + spKindRushMult().toFixed(3);
+      case 'flower.bloom': return '開花の供給側の対数 +' + spKindBloomLog().toFixed(3);
+      case 'flower.poll': return '受粉した花の効果量の係数 +' + spKindPollCoef().toFixed(3) + '（基礎 2.0 への加算）';
+      case 'flower.humus': return '腐葉土の変換効率の対数 +' + spKindHumusLog().toFixed(3) + '（装備の変換効率と同じダイヤル）';
+      case 'flower.bonus': return '花のご褒美の対数 +' + spKindBonusLog().toFixed(3);
+      case 'bee.poll': return '受粉の作業速度 ×' + spKindPollSpeedMult().toFixed(3);
+      case 'bee.gather': return '採蜜量 ×' + spKindGatherMult().toFixed(3);
+      case 'bee.bless': return '蜜の加護の倍率 ×' + spKindBlessMult().toFixed(3);
+      case 'bee.grow': return '蜂の増殖速度 ×' + spKindGrowMult().toFixed(3);
+      case 'soil.growth': return '土壌の成長速度 ×' + spKindSoilGrowthMult().toFixed(3);
+      case 'soil.decomp': return '落ち葉の分解の促し +' + spKindDecompAdd().toFixed(3) + '（ツリーの促しと同じダイヤル）';
+      case 'soil.litter': return '落ち葉の集い +' + spKindLitterAdd().toFixed(3) + '（ツリーの集いと同じダイヤル）';
+      case 'soil.corr': return '腐葉土補正の伸び：蓄積の入力側 ×' + pow10Sat(spKindPowAcc(key)).toFixed(3) + '（力成長効率 Lv' + spKindPowLevel(key) + '）';
+      case 'bird.breed': return '増殖の間隔 ÷' + spKindBreedDiv().toFixed(3);
+      case 'bird.craft': return '特化作成の効率の枠 +' + spKindCraftAdd().toFixed(3);
+      case 'bird.speed': return '特化作成の時間 ÷' + spKindCraftSpeedDiv().toFixed(3);
+      case 'bird.improve': return '品種改良の効率の枠 +' + spKindImproveAdd().toFixed(3);
+      case 'tsuta.self': return '自前蓄積（巡り／生涯の巡り）の速度 ×' + spKindSelfMult().toFixed(3);
+      case 'tsuta.quest': return 'クエスト達成速度の枠 +' + spKindQuestAdd().toFixed(3);
+      case 'tsuta.reward': return 'クエスト獲得報酬量の蓄積 +' + spKindRewardAdd().toFixed(3) + '（報酬のソフトキャップの内側）';
+      case 'tsuta.growth': return '巡る蔦の成長速度 ×' + spKindTsutaGrowthMult().toFixed(3);
+      case 'dig.survey': return '調査速度 ×' + spKindSurveyMult().toFixed(3);
+      case 'dig.disc': return '要求調査ポイント ÷' + spKindDiscDiv().toFixed(3);
+      case 'dig.dism': return '分解ポイント効率（効きの接続はこれから）';
+      case 'dig.reroll': return 'リロール値引き（効きの接続はこれから）';
     }
     return '';
   }
@@ -248,18 +519,18 @@
        alpha.147: the 鳥 basic seed's improve share multiplies
        the frame as its own factor (seedChanMult's split — see
        20-fruit-seeds) */
-    return (1 + 0.05 * n + vine2Chan('bird', 'improve')) * seedChanMult('bird', 'improve');
+    return (1 + 0.05 * n + vine2Chan('bird', 'improve') + spKindImproveAdd()) * seedChanMult('bird', 'improve');
   }
   function craftEffMult(){
     var n = 0;
     ['improve_t1000','improve_t30000','improve_t1000000'].forEach(function(id){ if(bpAchOn(id)) n++; });
     /* vine2 (beta.16): the bird family's thin-and-wide craft
-       channel adds into this same additive efficiency frame
-       (the craft DURATION itself is never shortened — only the
-       improvement-pt conversion this multiplier drives).
+       channel adds into this same additive efficiency frame.
        alpha.147: the 鳥 basic seed's craft share multiplies
-       the frame as its own factor, beside the additive part */
-    return (1 + 0.05 * n + vine2Chan('bird', 'craft')) * seedChanMult('bird', 'craft');
+       the frame as its own factor, beside the additive part.
+       alpha.148: the bird.craft KIND's term adds into the same
+       additive dial (the incrementing side shares dials) */
+    return (1 + 0.05 * n + vine2Chan('bird', 'craft') + spKindCraftAdd()) * seedChanMult('bird', 'craft');
   }
   function breedAchIntervalMult(){
     var n = 0;
@@ -314,7 +585,7 @@
     var bl = varietyLevel(typeId);
     if(bl >= 10) sec *= Math.pow(0.9, Math.floor(bl / 10));
     sec *= breedAchIntervalMult();
-    sec /= spBirdIntervalDiv();
+    sec /= spKindBreedDiv();
     /* vine2 (beta.16): the bird family's thin-and-wide breed
        channel shortens the interval as its own divisor frame,
        beside the frames above — the 2-minute floor still last.
@@ -326,14 +597,18 @@
   }
   function breedIntervalMs(j){ return breedIntervalSec(j.type) * 1000; }
   function birdJobDurationMs(j){
-    return (j.job === 'breed' ? breedIntervalSec(j.type) : BPHASE.CRAFT_SECONDS) * 1000;
+    if(j.job === 'breed') return breedIntervalSec(j.type) * 1000;
+    /* alpha.148: the craft duration reads the bird.speed
+       kind's divisor — the one place the 6h base moves, and
+       only within the seed system's grain （横並び） */
+    return BPHASE.CRAFT_SECONDS * 1000 / spKindCraftSpeedDiv();
   }
   function birdJobLabel(j){
     if(!j || j.job === 'idle') return '待機中';
     var d = seedDef(j.type);
-    if(j.job === 'breed') return '増殖：' + (j.sp ? spSeedName(j.type) : d.name) + '（' + fmtTime(breedIntervalSec(j.type)) + 'ごとに ' + breedYieldCount() + ' 個）';
-    if(!(j.start > 0)) return '特化型の作成：' + d.name + ' → ' + spSeedName(j.type) + '（材料待ち）';
-    return '特化型の作成：' + d.name + ' → ' + spSeedName(j.type) + (j.stopAfter ? '（次の1回で自動終了）' : '（自動で繰り返す）');
+    if(j.job === 'breed') return '増殖：' + (j.sp ? spKindSeedName(spJobKindKey(j)) : d.name) + '（' + fmtTime(breedIntervalSec(j.type)) + 'ごとに ' + breedYieldCount() + ' 個）';
+    if(!(j.start > 0)) return '特化型の作成：' + d.name + ' → ' + spKindSeedName(spJobKindKey(j)) + '（材料待ち）';
+    return '特化型の作成：' + d.name + ' → ' + spKindSeedName(spJobKindKey(j)) + (j.stopAfter ? '（次の1回で自動終了）' : '（自動で繰り返す）');
   }
   /* Start one craft cycle: THE single place craft material is
      ever consumed. Returns false (and consumes nothing, starts
@@ -388,7 +663,7 @@
         var cycles = Math.floor((now - j.start) / iv);
         if(cycles > 0){
           var seeds = cycles * breedYieldCount();
-          if(j.sp) addSpStock(j.type, seeds);
+          if(j.sp) addSpKindStock(spJobKindKey(j), seeds);
           else addSeedStock(j.type, seeds);
           /* micro-increment: +0.02pt of improvement progress
              per seed produced. Not a consumption, so it never
@@ -399,11 +674,11 @@
         }
       }else if(j.job === 'craft'){
         if(!(j.start > 0)){ tryStartCraft(j, now); continue; }
-        var dur = BPHASE.CRAFT_SECONDS * 1000;
+        var dur = birdJobDurationMs(j);
         var guard = 0;
         while(now - j.start >= dur && guard < 512){
           guard++;
-          addSpStock(j.type, 1);
+          addSpKindStock(spJobKindKey(j), 1);
           addVProgress(j.type, BPHASE.CRAFT_VPROGRESS * craftEffMult() * improveEffMult(), true);
           var nextStart = j.start + dur;
           if(j.stopAfter){ j.job = 'idle'; j.start = 0; j.stopAfter = false; lastBirdListSig = null; break; }
@@ -453,6 +728,23 @@
     p.jobsTouchedAt = Date.now();
     j.sp = !!on;
     if(j.job === 'breed' && j.start > 0) j.start = Date.now(); /* target switch restarts the cycle */
+    lastBirdListSig = null;
+    if(!quiet){ renderBirdModal(); saveGame(true); }
+  }
+  /* alpha.148: choose WHICH kind a specialized target is. The
+     kind rides on the job as j.spk (resolved through
+     spJobKindKey everywhere it is read); a breed job restarts
+     its cycle on the switch, like a target switch. */
+  function setBirdJobKind(idx, key, quiet){
+    var p = bphase();
+    syncBirdJobs();
+    var j = p.jobs[idx];
+    if(!j) return;
+    var kd = SP_KIND_BY_ID[key];
+    if(!kd || kd.type !== j.type) return;
+    p.jobsTouchedAt = Date.now();
+    j.spk = key;
+    if(j.job === 'breed' && j.start > 0) j.start = Date.now();
     lastBirdListSig = null;
     if(!quiet){ renderBirdModal(); saveGame(true); }
   }
@@ -538,7 +830,9 @@
       payBase = seedCost;
     }
     if(payBase > 0) addSeedStock(id, -payBase);
-    if(paySp > 0) addSpStock(id, -paySp);
+    /* alpha.148: specialized payment drains the type's KIND
+       stocks (definition order); 'all' keeps its own stock */
+    if(paySp > 0){ if(id === 'all') addSpStock('all', -paySp); else paySpKindStock(id, paySp); }
     /* alpha.130: consumption is calculated on the amplified
        scale, the same scale as the gain. The banked points are
        NOT reset and NOT amplified a second time — they are
@@ -807,9 +1101,9 @@
      to discard). Discarding is the default because it is the
      safe side: the running job is never harmed by closing. */
   var birdModalIdx = -1;
-  var birdDraft = null; /* { idx, job, type, sp, stopAfter } */
+  var birdDraft = null; /* { idx, job, type, sp, spk, stopAfter } */
   function birdDraftFrom(j, idx){
-    return { idx: idx, job: j.job, type: j.type, sp: !!j.sp, stopAfter: !!j.stopAfter };
+    return { idx: idx, job: j.job, type: j.type, sp: !!j.sp, spk: j.spk || null, stopAfter: !!j.stopAfter };
   }
   /* The fields in which the draft actually differs from the
      bird's live job, or null when they agree. sp only counts
@@ -827,6 +1121,13 @@
     if(d.job !== j.job){ (f = f || {}).job = d.job; }
     if(d.type !== j.type){ (f = f || {}).type = d.type; }
     if(d.job === 'breed' && !!d.sp !== !!j.sp){ (f = f || {}).sp = !!d.sp; }
+    /* alpha.148: the specialized KIND counts as a change
+       wherever a specialized target exists — craft always,
+       breed while sp is on — compared on resolved keys, so a
+       stored heir and an explicit heir read as the same. */
+    if(d.job === 'craft' || (d.job === 'breed' && d.sp)){
+      if(spKindKeyOf(d.type, d.spk) !== spJobKindKey(j)){ (f = f || {}).spk = spKindKeyOf(d.type, d.spk); }
+    }
     if(d.job === 'craft' && !!d.stopAfter !== !!j.stopAfter){ (f = f || {}).stopAfter = !!d.stopAfter; }
     return f;
   }
@@ -847,13 +1148,16 @@
     var fellBack = false;
     if(birdDraft && birdDraft.job === 'breed' && birdDraft.sp){
       var liveJob = bphase().jobs[birdModalIdx];
-      var comboNew = !liveJob || liveJob.job !== 'breed' || liveJob.type !== birdDraft.type || !liveJob.sp;
-      if(comboNew && spStockCount(birdDraft.type) <= 0){
+      var comboNew = !liveJob || liveJob.job !== 'breed' || liveJob.type !== birdDraft.type || !liveJob.sp || spJobKindKey(liveJob) !== spKindKeyOf(birdDraft.type, birdDraft.spk);
+      /* alpha.148: the gate is per KIND now — the job breeds
+         seeds of one kind, so the kind's own stock is what
+         must be on hand */
+      if(comboNew && spKindStockCount(spKindKeyOf(birdDraft.type, birdDraft.spk)) <= 0){
         birdDraft.sp = false;
         fellBack = true;
       }
     }
-    if(fellBack) toast(spSeedName(birdDraft.type) + 'は持っていないから、基本型を増やす仕事にしたわ', 'ntBirdFallback');
+    if(fellBack) toast(spKindSeedName(spKindKeyOf(birdDraft.type, birdDraft.spk)) + 'は持っていないから、基本型を増やす仕事にしたわ', 'ntBirdFallback');
     var f = birdDraftChanges();
     if(!f) return false;
     var idx = birdModalIdx;
@@ -873,6 +1177,7 @@
     if('job' in f) setBirdJob(idx, f.job, true);
     if('type' in f) setBirdJobType(idx, f.type, true);
     if('sp' in f) setBirdJobTargetSp(idx, f.sp, true);
+    if('spk' in f) setBirdJobKind(idx, f.spk, true);
     if('stopAfter' in f) setBirdStopAfter(idx, f.stopAfter, true);
     saveGame(true);
     return true;
@@ -951,12 +1256,30 @@
     if(d.job !== 'idle'){
       var typeOpts = [];
       SEED_TYPES.forEach(function(def){ if(seedTypeVisible(def)) typeOpts.push({ value: def.id, label: def.short }); });
-      body.appendChild(mkSeg(d.job === 'breed' ? '増やす種の種類' : '材料にする基本型', typeOpts, d.type, function(v){ d.type = v; renderBirdModal(); }));
+      body.appendChild(mkSeg(d.job === 'breed' ? '増やす種の種類' : '材料にする基本型', typeOpts, d.type, function(v){ d.type = v; d.spk = SP_HEIR_KIND[v] || null; renderBirdModal(); }));
       if(d.job === 'breed'){
         body.appendChild(mkSeg('増やす対象', [
           { value:'base', label:'基本型' },
           { value:'sp', label:'特化型', disabled: spStockCount(d.type) <= 0 && !d.sp }
-        ], d.sp ? 'sp' : 'base', function(v){ d.sp = (v === 'sp'); renderBirdModal(); }));
+        ], d.sp ? 'sp' : 'base', function(v){
+          d.sp = (v === 'sp');
+          /* alpha.148: aiming at the specialized seeds means
+             aiming at ONE kind — if the resolved kind holds
+             nothing, aim at the first kind that does */
+          if(d.sp && spKindStockCount(spKindKeyOf(d.type, d.spk)) <= 0){
+            var stocked = spKindsOfType(d.type).filter(function(kd){ return spKindStockCount(kd.key) > 0; })[0];
+            if(stocked) d.spk = stocked.key;
+          }
+          renderBirdModal();
+        }));
+      }
+      /* alpha.148: the specialized KIND segment — which of the
+         type's four kinds the job makes (craft) or breeds
+         (breed with a specialized target). 'all' has no kinds
+         and never shows it. */
+      if((d.job === 'craft' || (d.job === 'breed' && d.sp)) && spKindsOfType(d.type).length){
+        var kindOpts = spKindsOfType(d.type).map(function(kd){ return { value: kd.key, label: kd.name }; });
+        body.appendChild(mkSeg(d.job === 'craft' ? '作る特化の種類' : '増やす特化の種類', kindOpts, spKindKeyOf(d.type, d.spk), function(v){ d.spk = v; renderBirdModal(); }));
       }
       /* beta.45: the selected type's current stocks, inside the
          modal itself. The panel's variety list behind the modal
@@ -968,7 +1291,8 @@
       var stockLine = document.createElement('p');
       stockLine.className = 'note';
       stockLine.style.marginBottom = '6px';
-      stockLine.textContent = '選択中の種：' + seedDef(d.type).name + ' 基本型 ×' + fmt(seedStockCount(d.type)) + '・特化型 ×' + fmt(spStockCount(d.type));
+      stockLine.textContent = '選択中の種：' + seedDef(d.type).name + ' 基本型 ×' + fmt(seedStockCount(d.type)) + '・特化型 ×' + fmt(spStockCount(d.type))
+        + ((d.job === 'craft' || (d.job === 'breed' && d.sp)) && spKindsOfType(d.type).length ? '（' + spKindDef(spKindKeyOf(d.type, d.spk)).name + ' ×' + fmt(spKindStockCount(spKindKeyOf(d.type, d.spk))) + '）' : '');
       body.appendChild(stockLine);
       var info = document.createElement('p');
       info.className = 'note';
@@ -976,7 +1300,7 @@
       if(d.job === 'breed'){
         info.textContent = '増殖は ' + fmtTime(breedIntervalSec(d.type)) + ' に1回、' + breedYieldCount() + ' 個ずつ増える仕事よ（間隔は実績や恵み、品種レベルと特化パッシブで縮むわ）。実るたび、その種の品種改良にも微かな進み（1個につき +' + BPHASE.BREED_MICRO_PT + 'pt）が入るの。特化型を対象にすると、特化型の在庫へ増えていくわ。';
       }else{
-        info.textContent = '特化型の作成は ' + fmtTime(BPHASE.CRAFT_SECONDS) + ' かかる土壌タイプの仕事——タップでは縮まらないわ。材料は ' + seedDef(d.type).name + ' ' + BPHASE.CRAFT_COST + ' 個／回で、消費は各回の開始時に1回だけ。作るたび、材料にした種類（ルーツ）の品種改良に ' + Math.round(BPHASE.CRAFT_VPROGRESS * craftEffMult() * improveEffMult()) + 'pt の進みが入るの。指示しておけば自動で繰り返すけれど、材料が足りない間は待機して、揃い次第その場で再開するわ。';
+        info.textContent = '特化型の作成は ' + fmtTime(BPHASE.CRAFT_SECONDS / spKindCraftSpeedDiv()) + ' かかる土壌タイプの仕事——タップでは縮まらないわ（時間は「特化作成の速度」の種類で縮むの）。材料は ' + seedDef(d.type).name + ' ' + BPHASE.CRAFT_COST + ' 個／回で、消費は各回の開始時に1回だけ。作るたび、材料にした種類（ルーツ）の品種改良に ' + Math.round(BPHASE.CRAFT_VPROGRESS * craftEffMult() * improveEffMult()) + 'pt の進みが入るの。指示しておけば自動で繰り返すけれど、材料が足りない間は待機して、揃い次第その場で再開するわ。';
       }
       body.appendChild(info);
     }

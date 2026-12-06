@@ -107,8 +107,11 @@
        their factors are logs by definition, and materialising
        them as doubles is what overflowed into Infinity. The
        seed factor stays a bnMulNum: it is a bounded Mult
-       (plot counts), converted at this one boundary. */
-    return bnMulLog(bnMulNum(total, seedMult('tsuru')), passiveLog('tsuru') + spTapLog());
+       (plot counts), converted at this one boundary.
+       alpha.148: the つる specialized seat is now two kinds
+       adding into this same log sum — tsuru.tap （対数） and
+       tsuru.pow （力成長効率）. */
+    return bnMulLog(bnMulNum(total, seedMult('tsuru')), passiveLog('tsuru') + spKindTapLog() + spKindPowAcc('tsuru.pow'));
   }
   function perSecond(){
     var v = prodCached('ps');
@@ -124,8 +127,12 @@
        network, crystal resonance — the whole auto category);
        the 精霊 harvest passive frames the same whole category.
        beta.54: the passive joins as a log addition (bnMulLog),
-       never as a materialised double — see clickGainRaw. */
-    return bnMulLog(bnMulNum(finishProd(L), seedMult('spirit')), passiveLog('spirit'));
+       never as a materialised double — see clickGainRaw.
+       alpha.148: spirit.pow （力成長効率） adds its accumulation
+       into this same log sum — spirit's first specialized
+       contribution to the online auto stream (the old
+       offline-only axis is abolished; see 36-offline). */
+    return bnMulLog(bnMulNum(finishProd(L), seedMult('spirit')), passiveLog('spirit') + spKindPowAcc('spirit.pow'));
   }
   function bloomEvery(){ return Math.max(2, 6 - state.lv.bloom); }
   function flowerBonus(){
@@ -156,7 +163,7 @@
        additions in the one bnMulLog — neither is materialised
        as a double any more (the layer log's Math.pow(10, ...)
        round-trip was the same overflow shape in theory). */
-    return bnMulLog(bnMulNum(finishProd(L), seedChanMult('flower', 'bonus')), passiveLog('flower') + vine2LayerLog('flower'));
+    return bnMulLog(bnMulNum(finishProd(L), seedChanMult('flower', 'bonus')), passiveLog('flower') + vine2LayerLog('flower') + spKindBonusLog());
   }
   /* Two-stage price curve for the five capped upgrades
      （上限突破・参）: up to Lv.75 the raw price follows the normal

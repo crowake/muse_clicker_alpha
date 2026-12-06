@@ -146,6 +146,10 @@
     var resultTxt = '';
     if(ev.buff){
       var mult = ev.buff.fever ? feverMult() : buffMult(ev.buff.base);
+      /* alpha.148: the spirit.rush kind （精霊活性強化） scales
+         the spirit-rush buff's MULTIPLIER — never its duration
+         (the brief's ruling) */
+      if(ev.id === 'spiritrush') mult *= spKindRushMult();
       var durSec = ev.buff.dur * evTimeMult();
       activeBuffs.push({ kind: ev.buff.kind, mult: mult, until: Date.now() + durSec * 1000, label: ev.buffLabel ? ev.buffLabel(mult, Math.ceil(durSec)) : ev.name, labelFn: ev.buffLabel || null, baseMult: mult, alraune: !!ev.alraune });
       resultTxt = ev.name + '！';

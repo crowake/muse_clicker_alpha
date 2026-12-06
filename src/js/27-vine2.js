@@ -685,6 +685,14 @@
     /* dig equipment (STAGE 3): equipped growth properties fold
        in multiplicatively, the same style as the event buff */
     m *= digGrowthMult();
+    /* alpha.148: the tsuta.growth kind multiplies the rate as
+       its own decaying-form factor, and spirit.vine's
+       DERIVATION adds its share of tsuru.pow's accumulation
+       as a log into the same rate — the source pool is never
+       reduced （按分なし） */
+    m *= spKindTsutaGrowthMult();
+    var dvLog = spKindDeriveLog('spirit.vine');
+    if(dvLog > 0) m *= pow10Sat(dvLog);
     return VINE2_BASE_RATE * m;
   }
   /* STAGE 2 random-event timed buff: vine2.evtBuff holds a single
@@ -704,7 +712,9 @@
       if(v2.skills.sk_weave) m *= 2;
     }
     if(v2.oqFlags && v2.oqFlags.oq3) m *= 1.5;
-    m *= 1 + (v2.questPow || 0);
+    /* alpha.148: the tsuta.quest kind adds into this same
+       (1 + questPow) dial — the incrementing side shares it */
+    m *= 1 + (v2.questPow || 0) + spKindQuestAdd();
     /* alpha.147: the 蔦 basic seed's quest share, same shape
        as the growth share in vine2GrowthRate */
     m *= seedChanMult('tsuta', 'quest');
@@ -1184,7 +1194,11 @@
   function vine2RewardMult(){
     var v2 = state.vine2;
     var x = v2 ? Number(v2.rewardPow) : 0;
-    var eff = (isFinite(x) && x > 0) ? 1 + x / (1 + x / VINE2_REWARD_CAP) : 1;
+    if(!isFinite(x)) x = 0;
+    /* alpha.148: the tsuta.reward kind adds into x BEFORE the
+       soft cap — inside the cap, never a frame past it */
+    x += spKindRewardAdd();
+    var eff = (x > 0) ? 1 + x / (1 + x / VINE2_REWARD_CAP) : 1;
     /* alpha.147: the 蔦 basic seed's reward share multiplies
        the frame's result. The soft cap above still bounds the
        rewardPow stack's own self-reference; the seed factor is
