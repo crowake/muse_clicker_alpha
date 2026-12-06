@@ -112,7 +112,11 @@
     /* humus achievements (alpha.133; re-based alpha.137):
        the quality-side ladder the soil brief asked for as
        the depth ladder's twin. The metric is the humus
-       STRENGTH — a lifetime quantity (humus never resets),
+       STRENGTH — a lifetime quantity (humus never resets).
+       decMetric (alpha.141): the strength is a 0..1.5 decimal,
+       so this ladder's progress numbers render at two decimals
+       (achValText in 13-achievements.js) — fmt()'s integer
+       units showed them as "0 / 0".
        read through the one strength function in 23-soil.js.
        The rungs span the strength curve's working range
        (0.05 at rest, ~1.1 at the graduation band, cap 1.5);
@@ -120,7 +124,7 @@
        play. The alpha.133 rungs were the retired multiplier
        (x1.1..x5); earned tiers carry over by rank through
        migrateAchIds, the core_t6085 precedent. */
-    { id:'humus', label:'腐葉土', medal:'🍂', metric:function(s){ return humusStrengthFromTotal(s.humus ? (s.humus.total || 0) : 0); },
+    { id:'humus', label:'腐葉土', medal:'🍂', decMetric:true, metric:function(s){ return humusStrengthFromTotal(s.humus ? (s.humus.total || 0) : 0); },
       steps:[0.15,0.3,0.45,0.6,0.75,0.9,1,1.1,1.25],
       names:['質の芽生え','腐葉土の香り','根づく強さ','深まる質','巡りの強さ','豊かな腐葉土','土を支える質','質の森羅','強さの極み'],
       bonus:{type:'all', pct:2}, unit:'（腐葉土の強さ・生涯）' },
@@ -204,7 +208,7 @@
     cat.steps.forEach(function(th, i){
       ACHS.push({ id: cat.id + '_t' + th, cat: cat.id, name: cat.names[i], threshold: th,
                   bonus: cat.bonus, reward: cat.rewards ? cat.rewards[i] : null, logBonus: cat.logBonus || 0,
-                  unit: cat.unit, metric: cat.metric, catLabel: cat.label, medal: cat.medal, logMetric: !!cat.logMetric });
+                  unit: cat.unit, metric: cat.metric, catLabel: cat.label, medal: cat.medal, logMetric: !!cat.logMetric, decMetric: !!cat.decMetric });
     });
   });
   var ACH_BY_ID = {};
