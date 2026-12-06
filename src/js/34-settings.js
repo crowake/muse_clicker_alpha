@@ -28,11 +28,20 @@
     $('toastPosBottom').classList.toggle('active', state.settings.toastPos !== 'top' && state.settings.toastPos !== 'center');
     $('toastPosTop').classList.toggle('active', state.settings.toastPos === 'top');
     $('toastPosCenter').classList.toggle('active', state.settings.toastPos === 'center');
+    /* alpha.140: the duration control is a slider + a
+       seconds field, both mirroring the one stored value.
+       An off-grid value from the choice era (3400) shows
+       as-is — 3.4 in the field, the slider clamped into its
+       span — and neither control is rewritten while the
+       player is holding it. */
     var tm = Number(state.settings.toastMs);
-    $('toastMs1500').classList.toggle('active', tm === 1500);
-    $('toastMs3400').classList.toggle('active', tm === 3400);
-    $('toastMs6000').classList.toggle('active', tm === 6000);
-    $('toastMs10000').classList.toggle('active', tm === 10000);
+    if(!isFinite(tm)) tm = 3400;
+    var tmr = $('toastMsRange');
+    if(tmr && document.activeElement !== tmr) tmr.value = String(Math.min(10000, Math.max(500, tm)));
+    var tmn = $('toastMsNum');
+    if(tmn && document.activeElement !== tmn) tmn.value = String(tm / 1000);
+    $('toastDrawerMuteOn').classList.toggle('active', state.settings.toastDrawerMute === true);
+    $('toastDrawerMuteOff').classList.toggle('active', state.settings.toastDrawerMute !== true);
     var ni = $('nameInput');
     if(ni && document.activeElement !== ni) ni.value = playerName();
   }
@@ -117,10 +126,32 @@
   $('toastPosBottom').addEventListener('click', function(){ setSetting('toastPos', 'bottom'); renderSettings(); applyToastPos(); saveGame(true); });
   $('toastPosTop').addEventListener('click', function(){ setSetting('toastPos', 'top'); renderSettings(); applyToastPos(); saveGame(true); });
   $('toastPosCenter').addEventListener('click', function(){ setSetting('toastPos', 'center'); renderSettings(); applyToastPos(); saveGame(true); });
-  $('toastMs1500').addEventListener('click', function(){ setSetting('toastMs', 1500); renderSettings(); saveGame(true); });
-  $('toastMs3400').addEventListener('click', function(){ setSetting('toastMs', 3400); renderSettings(); saveGame(true); });
-  $('toastMs6000').addEventListener('click', function(){ setSetting('toastMs', 6000); renderSettings(); saveGame(true); });
-  $('toastMs10000').addEventListener('click', function(){ setSetting('toastMs', 10000); renderSettings(); saveGame(true); });
+  /* alpha.140: toast duration — the slider, the seconds
+     field and the −／＋ steppers all write the same stored
+     milliseconds through setToastMs. The grid is 500 ms
+     (0.5 s): the slider and steppers land on it and the
+     field snaps to it, so an off-grid value stored by the
+     choice era is pulled onto the grid only when the
+     player actually moves a control; until then it is
+     used exactly as stored (06-state.js range fix). */
+  function setToastMs(ms){
+    ms = Math.round(Number(ms) / 500) * 500;
+    if(!isFinite(ms)) ms = 3400;
+    ms = Math.min(10000, Math.max(500, ms));
+    setSetting('toastMs', ms);
+    renderSettings();
+    saveGame(true);
+  }
+  $('toastMsRange').addEventListener('input', function(){ setToastMs(Number($('toastMsRange').value)); });
+  $('toastMsNum').addEventListener('change', function(){ setToastMs(Number($('toastMsNum').value) * 1000); });
+  $('toastMsMinus').addEventListener('click', function(){ setToastMs((Number(state.settings.toastMs) || 3400) - 500); });
+  $('toastMsPlus').addEventListener('click', function(){ setToastMs((Number(state.settings.toastMs) || 3400) + 500); });
+  /* alpha.140: the drawer mute — ON applies at once, like
+     every other control: a toast the open drawer is
+     showing or holding goes away with the switch, not at
+     its timeout (toastDrawerMuteApply in 11-notices.js). */
+  $('toastDrawerMuteOn').addEventListener('click', function(){ setSetting('toastDrawerMute', true); if(typeof toastDrawerMuteApply === 'function') toastDrawerMuteApply(); renderSettings(); saveGame(true); });
+  $('toastDrawerMuteOff').addEventListener('click', function(){ setSetting('toastDrawerMute', false); renderSettings(); saveGame(true); });
   /* Build/version caption: three quick taps on it open the debug page.
      The caption reads as plain build info; whether the debug console
      shows is decided by the debug page's own enabled/disabled gate. */

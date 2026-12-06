@@ -1162,7 +1162,14 @@ if ('serviceWorker' in navigator) {
             </div>
           </div>
           <div class="setrow">
-            <div><div class="sname">トーストの表示位置</div><div class="sdesc">通知を出す場所。メニューを開く場所と被らない位置に変えられるわ。</div></div>
+            <div><div class="sname">ペインを開いている間は通知しない</div><div class="sdesc">メニュー（ペイン）を開いている間、トーストを出さないわ。発見の記録とバッジは残るし、閉じたときにまとめて流れたりもしないよ。保存の警告だけは、今までどおり出るわ。</div></div>
+            <div class="seg">
+              <button type="button" id="toastDrawerMuteOn">オン</button>
+              <button type="button" id="toastDrawerMuteOff">オフ</button>
+            </div>
+          </div>
+          <div class="setrow">
+            <div><div class="sname">トーストの表示位置</div><div class="sdesc">通知を出す場所。ペインを開いている間も、この位置に出るわ。</div></div>
             <div class="seg">
               <button type="button" id="toastPosBottom">下</button>
               <button type="button" id="toastPosTop">上</button>
@@ -1170,12 +1177,13 @@ if ('serviceWorker' in navigator) {
             </div>
           </div>
           <div class="setrow">
-            <div><div class="sname">トーストの表示時間</div><div class="sdesc">通知が消えるまでの時間。タップすればいつでも消せるわ。</div></div>
-            <div class="seg">
-              <button type="button" id="toastMs1500">1.5秒</button>
-              <button type="button" id="toastMs3400">3.4秒</button>
-              <button type="button" id="toastMs6000">6秒</button>
-              <button type="button" id="toastMs10000">10秒</button>
+            <div><div class="sname">トーストの表示時間</div><div class="sdesc">通知が消えるまでの時間。0.5秒刻みで変えられるわ。タップすればいつでも消せるよ。</div></div>
+            <div class="toastms-ctl">
+              <button type="button" id="toastMsMinus" aria-label="表示時間を0.5秒短くする">−</button>
+              <input type="range" id="toastMsRange" min="500" max="10000" step="500" value="3400" aria-label="トーストの表示時間（スライダー）">
+              <input type="number" id="toastMsNum" min="0.5" max="10" step="0.5" value="3.4" aria-label="トーストの表示時間（秒）">
+              <span class="tms-unit">秒</span>
+              <button type="button" id="toastMsPlus" aria-label="表示時間を0.5秒長くする">＋</button>
             </div>
           </div>
         </div>

@@ -1730,7 +1730,23 @@
     { key:'breedPay',       def:'base',   type:'string', values:['base','sp','mix'], fix:'enum' },
     { key:'toastLines',     def:0,        type:'number', values:[0,1,2,3,4], fix:'choice' },
     { key:'toastPos',       def:'bottom', type:'string', values:['bottom','top','center'], fix:'enum' },
-    { key:'toastMs',        def:3400,     type:'number', values:[1500,3400,6000,10000], fix:'choice' },
+    /* alpha.140: toastMs is a slider value now, not one of
+       four choices — the fix is a range clamp over the
+       slider's own span (500..10000 ms), NOT a snap to the
+       slider's 500 ms grid: a stored 3400 from the choice
+       era is a valid duration and passes through untouched,
+       exactly as all four old choices do. The grid is a
+       property of the controls, not of the stored value. */
+    { key:'toastMs',        def:3400,     type:'number', min:500, max:10000, fix:'range' },
+    /* alpha.140: while a panel drawer is open, show no
+       toasts at all (opt-in; default OFF = the behaviour
+       before this setting existed). Display only — the
+       news log and badges still record, and untyped
+       warning toasts are not notifications and still show
+       (the beta.65 rule). No fix: the key is read as
+       === true, so a missing or broken value can never
+       mute a toast the player never asked to mute. */
+    { key:'toastDrawerMute', def:false,   type:'boolean' },
     /* alpha.94: top-screen flower density (normal / low / none),
        the trypophobia mitigation — a display-only setting read by
        the render framework (12a); it never touches production. */
@@ -1764,6 +1780,13 @@
       }else if(e.fix === 'choice'){
         if(e.values.indexOf(Number(v)) >= 0) s[e.key] = Number(v);
         else if(!('extra' in e) || v !== e.extra) s[e.key] = e.def;
+      }else if(e.fix === 'range'){
+        /* alpha.140: clamp a number into the entry's
+           [min, max]; an in-range value is stored back
+           exactly as it arrived (no rounding, no grid) */
+        var n = Number(v);
+        if(!isFinite(n)) s[e.key] = e.def;
+        else s[e.key] = Math.min(e.max, Math.max(e.min, n));
       }else if(e.fix === 'text'){
         if(!v) s[e.key] = e.def;
       }
