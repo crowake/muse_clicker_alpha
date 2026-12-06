@@ -277,10 +277,17 @@
   }
   /* Per-second rates for the humus block: small rates keep
      one decimal (the dials make them fractional), large ones
-     reuse humusFmt's compression. */
+     reuse humusFmt's compression. alpha.138: below 0.1 the
+     one-decimal rounding crushed real flows to a displayed
+     0 (the decomposition of a small litter pool runs at
+     ~0.05/s) — tiny positive rates keep two significant
+     digits instead, so a moving flow never reads as 0. */
   function humusRateFmt(x){
     x = Number(x) || 0;
-    if(x < 100) return String(Math.round(x * 10) / 10);
+    if(x < 100){
+      if(x > 0 && x < 0.1) return String(parseFloat(x.toPrecision(2)));
+      return String(Math.round(x * 10) / 10);
+    }
     return humusFmt(x);
   }
   /* The feed: the flowers the bees used up since the last
@@ -360,6 +367,11 @@
     var hS = humusStrengthH(total), str = humusStrengthFromH(hS);
     setTxtIf($('humusTotalVal'), humusFmt(total));
     setTxtIf($('humusStrengthVal'), str.toFixed(2));
+    /* alpha.138: the thickness under the strength — the one
+       intermediate step of the amount -> strength reading,
+       so the conversion can be followed (amount, thickness,
+       strength) instead of two figures side by side. */
+    setTxtIf($('humusThicknessVal'), '厚み ' + hS.toFixed(2));
     var dl = $('humusDecompLine');
     if(dl){
       if(humusRateCache.cons > 0 || litter > 0 || total > 0)
@@ -545,7 +557,12 @@
          still half of the 土の力 figure above (soilBoostLog
          is depth x strength), the block just gives the axis
          a face of its own. */
-      setTxtIf(boostEl, '土の力：全生産 ×' + fmtMultCoreBN(bnFromLog10(soilBoostLog())) + '（' + lv + ' 段 × 腐葉土の強さ ' + humusStrength().toFixed(2) + '）' + (sb > 0 ? '・果実園の収穫で種 +' + sb + '（土の実り）' : '・土が ' + SOIL_STEPS_PER_SEED + ' 段に届くと、果実園の収穫で種が増え始めるわ') + (soilPt > 0 ? '・土パッシブ ' + fmtPt(soilPt) + 'pt：成長速度 ×' + fmtPassiveMult('soil') : '') + (aTotal > 1 ? '・土壌の加速 ×' + (aTotal >= 100 ? Math.round(aTotal) : aTotal.toFixed(2)) + (aParts.length ? '（' + aParts.join('・') + '）' : '') : '') + ((state.tree && state.tree.so_home) ? '・常駐化済み（転輪で深さは戻るけれど、ピークは残って復帰を助けるわ）' : '・常駐化していない間は、自然転輪で土は森に還るわ'));
+      /* alpha.138: the parenthetical now carries the product
+         itself — the 実効値 (the log the two factors make) —
+         so the step from 段数 x 強さ to the multiplier can be
+         followed: x = 10^(効き). */
+      var strNow = humusStrength();
+      setTxtIf(boostEl, '土の力：全生産 ×' + fmtMultCoreBN(bnFromLog10(soilBoostLog())) + '（' + lv + ' 段 × 腐葉土の強さ ' + strNow.toFixed(2) + ' ＝ 効き ' + (lv * strNow).toFixed(2) + '）' + (sb > 0 ? '・果実園の収穫で種 +' + sb + '（土の実り）' : '・土が ' + SOIL_STEPS_PER_SEED + ' 段に届くと、果実園の収穫で種が増え始めるわ') + (soilPt > 0 ? '・土パッシブ ' + fmtPt(soilPt) + 'pt：成長速度 ×' + fmtPassiveMult('soil') : '') + (aTotal > 1 ? '・土壌の加速 ×' + (aTotal >= 100 ? Math.round(aTotal) : aTotal.toFixed(2)) + (aParts.length ? '（' + aParts.join('・') + '）' : '') : '') + ((state.tree && state.tree.so_home) ? '・常駐化済み（転輪で深さは戻るけれど、ピークは残って復帰を助けるわ）' : '・常駐化していない間は、自然転輪で土は森に還るわ'));
     }
     /* alpha.135: the humus block under the boost line. */
     renderHumusBlock();
