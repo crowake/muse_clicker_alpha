@@ -1817,6 +1817,15 @@
       migCeilRefundV1: false,
       migSoilV1: false,
       migHumusV1: false,
+      /* alpha.143: migHumusV2 / migFlockV1 must be declared here
+         like every other migration latch — normalizeLoadedData
+         copies only keys that exist on defaultState, so an
+         undeclared latch never reaches the load pipeline and
+         its migration silently re-runs on every load (the
+         migHumusV2 top-up bug). Rule: every one-time migration
+         flag lives in defaultState. */
+      migHumusV2: false,
+      migFlockV1: false,
       lastAscAt: 0,
       fruit: { nextAt: 0, plants: [], stock: { all:0, tsuru:0, spirit:0, flower:0, bee:0, soil:0, bird:0, tsuta:0 }, plots: 0, kind: null, started: false, lastLayout: [] },
       passive: { all:0, tsuru:0, spirit:0, flower:0, bee:0, soil:0, bird:0, tsuta:0 },
