@@ -140,14 +140,20 @@
     var btn = $('offlineClose');
     if(btn && document.activeElement !== btn) btn.focus();
   }
+  /* alpha.142: the taps the last beeAutoTapOffline call paid,
+     read by applyOffline to count the auto-click channel's
+     vine growth for the same step */
+  var beeAutoTapOfflineTaps = 0;
   /* The offline half of beeAutoTap: the same accumulation as
      online (one tap per auto bee per 10 seconds, sped up by the
      auto fields), but the whole step's yield is computed as
      taps × the step's per-tap gain instead of looping tap by
-     tap, and the taps do NOT grow vines here — offline vine
-     tending is the separate capped spirit pass in applyOffline,
-     so the auto-click channel never stacks with it. */
+     tap. The taps themselves pay no vine growth here; their
+     growth is counted by applyOffline's per-step tending
+     (alpha.142: growStepsBulk, at the live loop's per-tick
+     cap), so the two channels compose exactly as online. */
   function beeAutoTapOffline(dt){
+    beeAutoTapOfflineTaps = 0;
     var b = state.bee;
     if(!b) return BN_ZERO;
     var n = beeAllocCounts().auto;
@@ -163,6 +169,7 @@
        beeAutoTap (19-bees.js) — see the note there. */
     b.autoAcc = dblAddSat(b.autoAcc, n * 0.1 * beeFieldMult('auto') * passiveMult('bee') * dt);
     var taps = Math.floor(b.autoAcc);
+    beeAutoTapOfflineTaps = Math.max(0, taps);
     if(taps <= 0) return BN_ZERO;
     b.autoAcc -= taps;
     /* alpha.83: same BN counters as the online beeAutoTap —
@@ -330,11 +337,11 @@
                lifts production from the next step on. No offering
                happens: honey only accumulates in stock. */
             var effSec = capped * offlineRate();
-            var vineTotal = 0;
-            if(bnCmp(perSecond(), BN_ZERO) > 0 || beeAllocCounts().auto > 0)
-              vineTotal = Math.min(60, Math.floor(capped / 30));
-            var nSteps = Math.max(1, Math.ceil(effSec / 3600));
-            var remaining = effSec, stepIdx = 0, vineDone = 0;
+            var remaining = effSec, stepIdx = 0;
+            /* alpha.142: the vine tending's fractional carry —
+               the spirit channel's expected count over a step
+               need not come out a whole number of growSteps */
+            var vineCarry = 0;
             while(remaining > 0){
               var stepSec = Math.min(3600, remaining);
               remaining -= stepSec;
@@ -352,11 +359,30 @@
                  constant fixed for the whole absence */
               if(honeyOffMult !== 1) stepDew = bnMulNum(stepDew, honeyOffMult);
               if(bnCmp(stepDew, BN_ZERO) > 0){ gainDew(stepDew); gained = bnAdd(gained, stepDew); }
-              /* the spirits' vine tending, spread across the steps
-                 so flowers blooming mid-absence join the
-                 unpollinated pool in time for later steps */
-              var vineTarget = Math.floor(vineTotal * (stepIdx + 1) / nSteps);
-              while(vineDone < vineTarget){ growStep(); vineDone++; }
+              /* alpha.142: the vine tending runs at the ONLINE
+                 rate inside the offline frame, spread across
+                 the steps as before so flowers blooming
+                 mid-absence join the unpollinated pool in time
+                 for later steps. Two channels, composed exactly
+                 as in the live loop: the spirits' tending
+                 (expected min(3, spirit) steps a second, gated
+                 on production just as the live loop gates it)
+                 and the auto-click channel's growth (the taps
+                 beeAutoTapOffline just paid for this step,
+                 capped at the live loop's 6 steps per 250ms
+                 tick). The old flat cap — 60 steps per absence,
+                 however long — froze the flower cycle, and with
+                 it the bees' consumption that is the humus
+                 layer's whole supply, for any absence past 30
+                 minutes, while the soil kept deepening on the
+                 wall clock; the count is therefore applied in
+                 bulk (growStepsBulk), never as a literal loop. */
+              var stepGrow = Math.min(beeAutoTapOfflineTaps, Math.floor(24 * stepSec));
+              if(bnCmp(sdps, BN_ZERO) > 0) stepGrow += Math.min(3, state.lv.spirit || 0) * stepSec;
+              vineCarry += stepGrow;
+              var vineWhole = Math.floor(vineCarry);
+              vineCarry -= vineWhole;
+              if(vineWhole > 0) growStepsBulk(vineWhole);
               beeGrow(stepSec);
               beeWork(stepSec);
               if(COST_DRYRUN) COST_DRY_STEPS++;
@@ -374,9 +400,12 @@
             }
             if(bnCmp(gained, BN_ZERO) > 0){
               gainDew(gained);
-              /* spirits also tended the vines a little while away */
-              var steps = Math.min(60, Math.floor(capped / 30));
-              for(var i = 0; i < steps; i++) growStep();
+              /* alpha.142: the spirits tended the vines at the
+                 online rate over the counted span (cap × rate),
+                 applied in bulk — the old flat cap of 60 steps
+                 per absence froze the flower cycle for any
+                 absence past 30 minutes (see the bee path). */
+              growStepsBulk(Math.min(3, state.lv.spirit || 0) * capped * offlineRate());
             }
           }
           activeBuffs = keptBuffs;

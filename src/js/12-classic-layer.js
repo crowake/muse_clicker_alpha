@@ -224,6 +224,39 @@
     sinceFlower++;
     if(sinceFlower >= bloomEvery()){ sinceFlower = 0; bloomAt(nx, ny, false); }
   }
+  /* alpha.142: the offline settlement's bulk form of growStep.
+     A run of real growSteps inside one offline step changes
+     state in exactly three ways — state.segments, the
+     sinceFlower counter, and the blooms it fires (the flower
+     counters, the unpollinated pool, the per-bloom dew) — and
+     everything else it does is presentation: tendril geometry,
+     leaf spawns, the flower sprite, the chime, the stage line.
+     The bulk form applies the state in O(1) and skips the
+     presentation (tendrils and field flowers regrow online;
+     the stage is re-derived once at the end). The per-bloom
+     factors are read once per call, which matches a real run
+     inside one offline step: they only move when beeWork
+     runs, and beeWork runs between steps, never inside one. */
+  function growStepsBulk(n){
+    n = Math.floor(n);
+    if(!(n > 0)) return;
+    state.segments = (state.segments || 0) + n;
+    var every = bloomEvery();
+    var tot = sinceFlower + n;
+    var blooms = Math.floor(tot / every);
+    sinceFlower = tot - blooms * every;
+    if(blooms <= 0) return;
+    var bn = bnFromNumber(blooms);
+    state.flowers = bnAdd(state.flowers || BN_ZERO, bn);
+    state.run.flowers = bnAdd(state.run.flowers || BN_ZERO, bn);
+    state.stats.totalFlowers = bnAdd(state.stats.totalFlowers || BN_ZERO, bn);
+    if(beeUnlocked()){
+      var bloomBase = bloomMult() * onceBloomMult() * vine2ChanMult('flower', 'bloom');
+      state.bee.unpollinated = bnAdd(state.bee.unpollinated, bnMulNum(bnMulLog(bnFromNumber(bloomBase), passiveLog('flower') + spBloomLog()), blooms));
+    }
+    gainDew(bnMulNum(flowerBonus(), blooms));
+    checkStage();
+  }
 
   /* ================= particles ================= */
   var petalChars = ['❀','✿','❁'];
