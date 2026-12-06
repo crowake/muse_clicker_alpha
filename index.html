@@ -264,7 +264,7 @@ if ('serviceWorker' in navigator) {
                   <span class="humus-fig-value" id="humusTotalVal">0</span>
                 </div>
                 <div class="humus-fig">
-                  <span class="humus-fig-label">腐葉土の強さ</span>
+                  <span class="humus-fig-label">腐葉土の補正</span>
                   <span class="humus-fig-value" id="humusStrengthVal">0.05</span>
                   <span class="humus-fig-sub" id="humusThicknessVal"></span>
                 </div>
@@ -798,13 +798,13 @@ if ('serviceWorker' in navigator) {
             <div class="help-word">
               <button type="button" class="help-word-head" aria-expanded="false">育った土の力</button>
               <div class="help-word-body">
-                <p class="note">育った土は<b>森の全生産</b>を底上げするわ。その力は<b>「段数 × 腐葉土の強さ」</b>で決まるの——段数だけ深くても、質が育っていなければ力は弱いわ。それと、土が深いほど果実園の実りも増えるの——収穫で取れる種が増えていく（土壌16段ごとに種 +1、最大 +2）。株の成熟時間も、この段数で決まるわ。</p>
+                <p class="note">育った土は<b>森の全生産</b>を底上げするわ。その力は<b>「段数 × 腐葉土の補正」</b>そのもので決まるの——段数だけ深くても、質が育っていなければ力は弱いわ。それと、土が深いほど果実園の実りも増えるの——収穫で取れる種が増えていく（土壌100段から、深さが5倍になるごとに種 +1、最大 +5）。株の成熟時間も、この段数で決まるわ。</p>
               </div>
             </div>
             <div class="help-word">
               <button type="button" class="help-word-head" aria-expanded="false">腐葉土（土の質）</button>
               <div class="help-word-body">
-                <p class="note">深さとは別に、土には<b>質</b>があるわ。蜂が使い終えた花が森の床に落ちて、時間で分解されて<b>腐葉土</b>になっていくの。腐葉土が積もるほど、その<b>強さ</b>が育つ——土の力は「段数 × 強さ」だから、質が育つほど1段の重みが増すの。強さは序盤のうちにぐっと立ち上がって、深いところでは少しずつ頭打ちになっていくわ。深さは自然転輪で 0 に戻るけれど、<b>質は転輪でも残る</b>の。だから戻ってきた段数は、積み重なった強さの分だけ重く効くわ。花の落ちる量と分解は、根の力の土壌の枝（落ち葉の集い／分解の促し）で速くできるわよ。</p>
+                <p class="note">深さとは別に、土には<b>質</b>があるわ。蜂が使い終えた花が森の床に落ちて、時間で分解されて<b>腐葉土</b>になっていくの。腐葉土が積もるほど、その<b>補正</b>が育つ——土の力は「段数 × 補正」そのものだから、質が育つほど土の力は大きくなるの。補正は序盤のうちにぐっと立ち上がって、10 を過ぎると伸びは強く緩やかになっていくわ。深さは自然転輪で 0 に戻るけれど、<b>質は転輪でも残る</b>の。だから戻ってきた段数は、積み重なった補正の分だけ重く効くわ。花の落ちる量と分解は、根の力の土壌の枝（落ち葉の集い／分解の促し）で速くできるわよ。</p>
               </div>
             </div>
             <div class="help-word">
@@ -1278,7 +1278,7 @@ if ('serviceWorker' in navigator) {
         </div>
 <!-- ALPHA-CHEAT:END -->
 <!-- LINE-BUILDVER:BEGIN -->
-                <p class="build-ver" id="buildVer">森のミューズ クリッカー α v3.6.6-alpha.143</p>
+                <p class="build-ver" id="buildVer">森のミューズ クリッカー α v3.6.6-alpha.144</p>
 <!-- LINE-BUILDVER:END -->
       </div>
     </section>

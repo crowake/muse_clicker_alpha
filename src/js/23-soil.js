@@ -6,10 +6,14 @@
      real time (online ticks and offline absence alike).
      alpha.132 REBUILD (the soil redesign, decision doc
      2026-12-05): there is no depth cap any more. Each layer takes
-     longer than the one before — T(n) = 30 + 0.3132 x n^2
-     effective seconds to grow layer n — so time itself is the
-     soft cap (depth grows with the cube root of time: ~150
-     layers at 100h, ~320 at 1000h, unaccelerated). Depth is
+     longer than the one before, so time itself is the
+     soft cap (depth grows with the cube root of time).
+     alpha.144 (form 2, the 2026-12-06 decisions) replaces the
+     curve with 案3 (T(n) = 10 + 1e-6 x n^2 — see the constants
+     below), the fixed return multiplier with a peak-linked
+     one, and the composition with log10(depth x humus
+     CORRECTION); existing depths migrate by TIME CONVERSION
+     (migrateSoilV2 in 06-state.js). Depth is
      decided by "time x acceleration" and NOTHING else: the two
      frames that used to add effective steps on top of the grown
      depth (the 土 harvest passive's extra steps and the vine2
@@ -23,22 +27,63 @@
      time channel) in the one soilAccelMult() below. Ascension
      resets the depth (the run's progress); with 土壌の常駐 the
      layer stays unlocked and the PEAK depth is held, and while
-     the depth is below the peak a fixed RETURN multiplier pulls
-     it back within the opening of the run. Grown soil lifts ALL
+     the depth is below the peak a RETURN multiplier pulls
+     it back within the opening of the run (alpha.144:
+     peak-linked — proportional to the peak/current gap).
+     Grown soil lifts ALL
      production through the composition at soilBoostLog below
-     (alpha.137: DEPTH x HUMUS STRENGTH — the depth itself is
-     one factor and the humus strength the other; there is no
-     per-layer rate anywhere) and feeds the fruit
-     garden ahead of it: every
-     SOIL_STEPS_PER_SEED layers add a bonus seed to each harvest
+     (alpha.137: DEPTH x HUMUS STRENGTH; alpha.144:
+     log10(DEPTH x HUMUS CORRECTION) — the product itself is
+     the multiplier, no per-layer rate anywhere) and feeds the fruit
+     garden ahead of it: the depth ladder
+     (SOIL_SEED_BONUS_BASE x RATIO^k) adds bonus seeds to each harvest
      (capped), the e50 -> e100 bridge. Unlock mirrors the other
      layers: the e50-band blessing 豊かな土の恵み opens it for
      the run; the tree node 土壌の常駐 makes the unlock
      permanent. All tuning constants live here so real play can
      rebalance — every number of the new form is a PLACEHOLDER
      pending test play. */
-  var SOIL_LAYER_BASE = 30;         /* T(n) = BASE + QUAD x n^2 (PLACEHOLDER, curve C) */
-  var SOIL_LAYER_QUAD = 0.3132;
+  /* alpha.144 (soil redesign, form 2): the depth curve is
+     案3 — T(n) = 10 + 1e-6 x n^2 effective seconds. The first
+     layers take about ten seconds each, the per-layer cost
+     stays near that into the thousands, and the quadratic
+     term only starts to bite at the 1e5-layer scale (depth
+     grows with the cube root of time all the same: ~3,600
+     layers per 15h unaccelerated, ~100k per 10.6 years).
+     There is still no depth cap; time is the soft cap. */
+  var SOIL_LAYER_BASE = 10;         /* T(n) = BASE + QUAD x n^2 （案3, alpha.144) */
+  var SOIL_LAYER_QUAD = 1e-6;
+  /* ---- the alpha.132 curve, FROZEN ----
+     The pre-alpha.144 curve (T(n) = 30 + 0.3132 n^2, "curve
+     C") survives ONLY as frozen accounting: migrateSoilV1 /
+     migrateHumusV1 in 06-state.js were written against it
+     (their conversions must keep reading the unit they were
+     written against, the LEGACY_SOIL_LOG_PER_STEP rule), and
+     migrateSoilV2's time conversion reads the old depth
+     through its cumulative seconds. Never use these as a
+     live rate. */
+  var LEGACY_SOIL_LAYER_BASE = 30;
+  var LEGACY_SOIL_LAYER_QUAD = 0.3132;
+  function soilLayerSecV1(n){ return LEGACY_SOIL_LAYER_BASE + LEGACY_SOIL_LAYER_QUAD * n * n; }
+  /* Cumulative effective seconds to grow N layers, closed
+     form (the sum of T(k) for k = 1..N; the polynomial is
+     the same identity for fractional N, which is what the
+     time conversion's inversion works on). */
+  function soilCumSecV1(N){ return LEGACY_SOIL_LAYER_BASE * N + LEGACY_SOIL_LAYER_QUAD * N * (N + 1) * (2 * N + 1) / 6; }
+  function soilCumSec(N){ return SOIL_LAYER_BASE * N + SOIL_LAYER_QUAD * N * (N + 1) * (2 * N + 1) / 6; }
+  /* Invert soilCumSec: the (fractional) depth whose
+     cumulative seconds equal E — bisection on the monotone
+     closed form, the sweep's method. */
+  function soilDepthForCumSec(E){
+    if(!(E > 0)) return 0;
+    var lo = 0, hi = 1, guard = 0;
+    while(soilCumSec(hi) < E && guard++ < 64) hi *= 2;
+    for(var i = 0; i < 90; i++){
+      var mid = (lo + hi) / 2;
+      if(soilCumSec(mid) < E) lo = mid; else hi = mid;
+    }
+    return (lo + hi) / 2;
+  }
   /* alpha.137: the per-layer rate is ABOLISHED as a concept
      (the 2026-12-05 decision: no fixed magic number) — the
      depth no longer converts to production through any rate;
@@ -50,20 +95,30 @@
      against it; that accounting is history and keeps this
      unit — it is never re-read as a live rate). */
   var LEGACY_SOIL_LOG_PER_STEP = 1.1;
-  var SOIL_STEPS_PER_SEED = 16;     /* harvest bonus: +1 seed per 16 layers */
-  var SOIL_SEED_BONUS_CAP = 2;
+  /* harvest seed bonus (alpha.144 re-cut): +1 seed at each
+     rung of a x5 geometric ladder generated by formula —
+     BASE x RATIO^k (100 / 500 / 2,500 / 12,500 / 62,500),
+     capped at +5. Formula-generated on purpose: extending
+     the ladder later is extending the formula, not editing
+     a hand-listed table. */
+  var SOIL_SEED_BONUS_BASE = 100;
+  var SOIL_SEED_BONUS_RATIO = 5;
+  var SOIL_SEED_BONUS_CAP = 5;
   /* tree soil branch: each so_deep node multiplies the soil
      clock by this (PLACEHOLDER: x2 per node, x32 for the whole
      branch — deliberately NOT bound by the old x4 guideline,
      per the 2026-12-05 decision; test play will tune it) */
   var SOIL_TREE_ACCEL_PER = 2;
-  /* return acceleration: while the depth is below the held
-     peak, the clock runs this many times faster (PLACEHOLDER:
-     a fixed x50 — the peak-77 reference depth returns in
-     S(77)/50 ~ 17 min on this multiplier alone; deeper peaks
-     take longer, and reinforcing those is the primal side's
-     job, per the 2026-12-05 decision) */
-  var SOIL_RETURN_MULT = 50;
+  /* return acceleration (alpha.144): PEAK-LINKED, replacing
+     the fixed x50. The multiplier is proportional to the
+     GAP between the held peak and the current depth, as a
+     share of the peak: at depth 0 it stands at
+     SOIL_RETURN_MAX, and it settles to x1 exactly as the
+     depth reaches the peak — the further behind, the faster
+     the return; the closer, the calmer (the 2026-12-06
+     decision). SOIL_RETURN_MAX keeps the old fixed value as
+     its ceiling and is a PLACEHOLDER pending test play. */
+  var SOIL_RETURN_MAX = 50;
   /* Effective seconds to grow layer n (from depth n-1 to n). */
   function soilLayerSec(n){ return SOIL_LAYER_BASE + SOIL_LAYER_QUAD * n * n; }
   function soilUnlocked(){ return !!((state.tree && state.tree.so_home) || (state.once && state.once.soilbed)); }
@@ -84,7 +139,11 @@
     return m;
   }
   function soilBlessAccelMult(){ return onceAggregates().soilAccel; }
-  function soilReturnMult(){ return soilLevel() < soilPeak() ? SOIL_RETURN_MULT : 1; }
+  function soilReturnMult(){
+    var peak = soilPeak(), lv = soilLevel();
+    if(!(peak > 0) || lv >= peak) return 1;
+    return 1 + (SOIL_RETURN_MAX - 1) * (peak - lv) / peak;
+  }
   function soilAccelMult(){
     return seedMult('soil') * soilPassiveTimeMult() * vine2ChanMult('soil', 'time')
       * soilTreeAccelMult() * soilBlessAccelMult() * soilReturnMult();
@@ -160,6 +219,14 @@
        contribution is DEPTH x STRENGTH (soilBoostLog) — the
        strength is not a multiplier on production and there
        is no per-layer rate anywhere.
+       alpha.144: the effect-side reading is now the
+       CORRECTION （補正） — the strength shape re-read as a
+       1-based multiplier (humusCorrectionFromTotal below),
+       and the composition is log10(DEPTH x CORRECTION).
+       The strength function itself stays: it is the
+       correction mapping's inner shape, and its frozen
+       readers (the alpha.137-era accounting) keep their
+       unit.
      The strength curve is FRONT-LOADED (the 2026-12-05
      addition): it stands up firmly on early consumption, so
      the flower -> soil cycle is felt early, and flattens
@@ -258,6 +325,50 @@
   }
   function humusStrengthFromTotal(total){ return humusStrengthFromH(humusStrengthH(total)); }
   function humusStrength(){ return state.humus ? humusStrengthFromTotal(state.humus.total) : 0; }
+  /* ---- THE correction （補正） — the effect-side reading,
+     alpha.144 ----
+     The 2026-12-06 form: the soil's effect is the plain
+     product DEPTH x CORRECTION, where the correction is a
+     multiplier that starts at 1 (no humus, no correction)
+     and soft-caps around HUMUS_CORR_I = 10 — 10 is an
+     INFLECTION, not a wall: past it the correction keeps
+     growing, with strongly increasing decay, toward
+     I x TAIL_MUL = 12.5. The mapping re-reads the strength
+     shape above as its inner form: on the anchor span
+     (H <= 5) the strength's travel (0.05 -> 1.25) is
+     rescaled linearly onto 1 -> I, and past H = 5 the
+     correction leaves the anchor span and creeps along
+     the exponential tail. The constants are the
+     calibration sweep's common set (I = 10, X0 = 500 —
+     HUMUS_STRENGTH_X0 above — tail 1.25 / tau 1.5), in the
+     band the sweep found insensitive: PLACEHOLDERS pending
+     test play, like everything else here. */
+  var HUMUS_CORR_I = 10;            /* the correction's inflection (PLACEHOLDER) */
+  var HUMUS_CORR_TAIL_MUL = 1.25;  /* past H=5: asymptote I x this = 12.5 (PLACEHOLDER) */
+  var HUMUS_CORR_TAIL_TAU = 1.5;    /* the tail's time constant in H (PLACEHOLDER) */
+  function humusCorrectionFromH(h){
+    if(!(h > 5)){
+      /* the anchor span: strength 0.05..1.25 -> correction 1..I */
+      return 1 + (HUMUS_CORR_I - 1) * (humusStrengthFromH(h) - HUMUS_STRENGTH_ANCHORS[0][1]) / 1.20;
+    }
+    return HUMUS_CORR_I + HUMUS_CORR_I * (HUMUS_CORR_TAIL_MUL - 1) * (1 - Math.exp(-(h - 5) / HUMUS_CORR_TAIL_TAU));
+  }
+  function humusCorrectionFromTotal(total){ return humusCorrectionFromH(humusStrengthH(total)); }
+  function humusCorrection(){ return state.humus ? humusCorrectionFromTotal(state.humus.total) : 1; }
+  /* Invert the correction on the amount: the total whose
+     correction is c (bisection on the monotone mapping) —
+     the humus block's next-milestone bar reads its targets
+     through here. */
+  function humusTotalForCorrection(c){
+    if(!(c > 1)) return 0;
+    var lo = 0, hi = 1, guard = 0;
+    while(humusCorrectionFromTotal(hi) < c && guard++ < 200) hi *= 2;
+    for(var i = 0; i < 90; i++){
+      var mid = (lo + hi) / 2;
+      if(humusCorrectionFromTotal(mid) < c) lo = mid; else hi = mid;
+    }
+    return (lo + hi) / 2;
+  }
   /* dial readers: the tree's humus branch (so_litter doubles
      the litter each used-up flower leaves, so_decomp doubles
      the decomposition rate — both PLACEHOLDER x2, single
@@ -348,7 +459,11 @@
      writes nothing). alpha.137: the figures are the lifetime
      amount and the STRENGTH it reads as; the rate line tells
      the supply story (flowers the bees used up -> litter ->
-     humus) from the last settlement window's rates. Two
+     humus) from the last settlement window's rates.
+     alpha.144: the headline figure is the CORRECTION the
+     amount reads as (the strength is the mapping's inner
+     shape now), and the milestone bar tracks the
+     correction's whole-number rungs. Two
      bars, both in the shared .pbar vocabulary: the
      decomposition bar's width is the share of all fallen
      litter already converted (the converted side estimated
@@ -356,21 +471,22 @@
      estimate, not a ledger); it advances by tick, so it
      wears the flowing stripes, and it never wears
      .pbar-done: the metabolism has no finished state, the
-     pool only empties and refills. The next-anchor bar is
-     plain progress toward the strength curve's next
-     milestone, measured along the strength thickness
-     between the anchors that bracket it. */
+     pool only empties and refills. The next-rung bar is
+     plain progress toward the correction's next whole
+     number, measured along the thickness H between the
+     bracketing rungs. */
   function renderHumusBlock(){
     if(!$('humusBlock')) return;
     var total = state.humus ? (state.humus.total || 0) : 0;
     var litter = state.humus ? (state.humus.litter || 0) : 0;
-    var hS = humusStrengthH(total), str = humusStrengthFromH(hS);
+    var hS = humusStrengthH(total), cor = humusCorrectionFromH(hS);
     setTxtIf($('humusTotalVal'), humusFmt(total));
-    setTxtIf($('humusStrengthVal'), str.toFixed(2));
-    /* alpha.138: the thickness under the strength — the one
-       intermediate step of the amount -> strength reading,
-       so the conversion can be followed (amount, thickness,
-       strength) instead of two figures side by side. */
+    setTxtIf($('humusStrengthVal'), cor.toFixed(2));
+    /* alpha.138: the thickness under the headline figure —
+       the one intermediate step of the amount -> correction
+       reading, so the conversion can be followed (amount,
+       thickness, correction) instead of two figures side
+       by side. */
     setTxtIf($('humusThicknessVal'), '厚み ' + hS.toFixed(2));
     var dl = $('humusDecompLine');
     if(dl){
@@ -386,52 +502,59 @@
       var w = Math.min(100, share).toFixed(1) + '%';
       if(db.style.width !== w) db.style.width = w;
     }
-    var next = null, prev = HUMUS_STRENGTH_ANCHORS[0];
-    for(var i = 1; i < HUMUS_STRENGTH_ANCHORS.length; i++){
-      if(hS < HUMUS_STRENGTH_ANCHORS[i][0] - 1e-9){ next = HUMUS_STRENGTH_ANCHORS[i]; prev = HUMUS_STRENGTH_ANCHORS[i - 1]; break; }
-    }
+    /* alpha.144: the milestones are the correction's whole
+       numbers (2 .. HUMUS_CORR_I) — the same rungs the
+       humus achievements read. Past the last rung the
+       correction only creeps toward its asymptote. */
+    var nextC = 0;
+    for(var ci = 2; ci <= HUMUS_CORR_I; ci++){ if(cor < ci - 1e-9){ nextC = ci; break; } }
     var nl = $('humusNextLine'), nw = $('humusNextBarWrap'), nb = $('humusNextBar');
-    if(next){
+    if(nextC){
       if(nw) nw.style.display = '';
-      var need = HUMUS_STRENGTH_X0 * (Math.pow(10, next[0]) - 1);
-      if(nl) setTxtIf(nl, '次の節目 強さ ' + next[1].toFixed(2) + ' まで：腐葉土 あと ' + humusFmt(Math.max(0, need - total)));
+      var needT = humusTotalForCorrection(nextC);
+      if(nl) setTxtIf(nl, '次の節目 補正 ' + nextC + ' まで：腐葉土 あと ' + humusFmt(Math.max(0, needT - total)));
       if(nb){
-        var pct = Math.min(100, Math.max(0, (hS - prev[0]) / (next[0] - prev[0]) * 100));
+        var hPrev = humusStrengthH(humusTotalForCorrection(nextC - 1)), hNext = humusStrengthH(needT);
+        var pct = hNext > hPrev ? Math.min(100, Math.max(0, (hS - hPrev) / (hNext - hPrev) * 100)) : 100;
         var w2 = pct.toFixed(1) + '%';
         if(nb.style.width !== w2) nb.style.width = w2;
       }
     } else {
       if(nw) nw.style.display = 'none';
-      if(nl) setTxtIf(nl, '節目はすべて通過したわ。あとは蓄積が増すにつれ、強さは少しずつ上限の ' + HUMUS_STRENGTH_CAP.toFixed(2) + ' へ近づいていくわ');
+      if(nl) setTxtIf(nl, '節目はすべて通過したわ。あとは蓄積が増すにつれ、補正は少しずつ上限の ' + (HUMUS_CORR_I * HUMUS_CORR_TAIL_MUL).toFixed(2) + ' へ近づいていくわ');
     }
   }
-  /* THE composition (alpha.137, the 2026-12-05 evening
-     decision): the soil's log contribution is
-       DEPTH x HUMUS STRENGTH + the vine2 soil layer log.
-     The depth enters AS ITSELF — a count of layers time
-     grew, no rate, no knee, no conversion function — and
-     the strength (humusStrength above) is the other
-     factor. Soil grown without the forest's metabolism
-     behind it is weak BY THIS SHAPE: at strength 0.05 a
-     77-layer soil is worth 3.85 log, against ~85 once the
-     strength stands at its graduation value. The other
-     depth readers keep their own rules and do NOT pass
-     through here: soilSeedBonus (a harvest seed-count rule
-     on the grown depth), maturationMs (its own exponential
-     curve on the grown depth), and the achievement / peak
-     records (the depth itself is their metric). The dig
-     soillog property adds no log here either: it turns the
-     humus yield dial (see humusYieldMult), so its
+  /* THE composition (alpha.144, the 2026-12-06 decisions;
+     alpha.137's depth x strength is superseded): the soil's
+     log contribution is
+       log10(DEPTH x HUMUS CORRECTION) + the vine2 soil layer log.
+     The product DEPTH x CORRECTION is the multiplier ITSELF
+     — the correction is a plain 1-based multiplier (1 with
+     no humus), not a log exponent and not a per-layer rate.
+     Soil grown without the forest's metabolism behind it is
+     weak BY THIS SHAPE: at correction 1 a 3,655-layer soil
+     is worth its bare count (log 3.56), rising to log 4.51
+     once the correction stands at its P14-band value ~8.9.
+     The other depth readers keep their own rules and do
+     NOT pass through here: soilSeedBonus (a harvest
+     seed-count rule on the grown depth), maturationMs (its
+     own curve on the grown depth), and the achievement /
+     peak records (the depth itself is their metric). The
+     dig soillog property adds no log here either: it turns
+     the humus yield dial (see humusYieldMult), so its
      production arrives through the humus it helps make. */
   function soilBoostLog(){
-    return soilLevel() * humusStrength() + vine2LayerLog('soil');
+    return Math.log10(Math.max(1, soilLevel() * humusCorrection())) + vine2LayerLog('soil');
   }
-  /* Deep soil feeds the harvest ahead: bonus seeds per harvest.
-     Reads the grown depth, still capped at SOIL_SEED_BONUS_CAP
-     (+2). */
+  /* Deep soil feeds the harvest ahead: bonus seeds per
+     harvest. Reads the grown depth against the formula
+     ladder BASE x RATIO^k (100 / 500 / 2,500 / 12,500 /
+     62,500), capped at SOIL_SEED_BONUS_CAP (+5). */
   function soilSeedBonus(){
     if(!soilUnlocked()) return 0;
-    return Math.min(SOIL_SEED_BONUS_CAP, Math.floor(soilLevel() / SOIL_STEPS_PER_SEED));
+    var lv = soilLevel(), b = 0, th = SOIL_SEED_BONUS_BASE;
+    while(b < SOIL_SEED_BONUS_CAP && lv >= th){ b++; th *= SOIL_SEED_BONUS_RATIO; }
+    return b;
   }
   function checkSoilActive(){
     if(!state.soil) return;
@@ -549,7 +672,7 @@
       if(aVine > 1) aParts.push('巡る蔦 ×' + aVine.toFixed(2));
       if(aTree > 1) aParts.push('根の力 ×' + aTree.toFixed(0));
       if(aBless > 1) aParts.push('恵み ×' + aBless.toFixed(2));
-      if(aRet > 1) aParts.push('復帰 ×' + aRet.toFixed(0));
+      if(aRet > 1) aParts.push('復帰 ×' + (aRet >= 10 ? Math.round(aRet) : aRet.toFixed(2)));
       var aTotal = soilAccelMult();
       /* alpha.133: the quality axis used to ride this line as
          one more clause; alpha.135 moves it into its own
@@ -557,12 +680,14 @@
          still half of the 土の力 figure above (soilBoostLog
          is depth x strength), the block just gives the axis
          a face of its own. */
-      /* alpha.138: the parenthetical now carries the product
-         itself — the 実効値 (the log the two factors make) —
-         so the step from 段数 x 強さ to the multiplier can be
-         followed: x = 10^(効き). */
-      var strNow = humusStrength();
-      setTxtIf(boostEl, '土の力：全生産 ×' + fmtMultCoreBN(bnFromLog10(soilBoostLog())) + '（' + lv + ' 段 × 腐葉土の強さ ' + strNow.toFixed(2) + ' ＝ 効き ' + (lv * strNow).toFixed(2) + '）' + (sb > 0 ? '・果実園の収穫で種 +' + sb + '（土の実り）' : '・土が ' + SOIL_STEPS_PER_SEED + ' 段に届くと、果実園の収穫で種が増え始めるわ') + (soilPt > 0 ? '・土パッシブ ' + fmtPt(soilPt) + 'pt：成長速度 ×' + fmtPassiveMult('soil') : '') + (aTotal > 1 ? '・土壌の加速 ×' + (aTotal >= 100 ? Math.round(aTotal) : aTotal.toFixed(2)) + (aParts.length ? '（' + aParts.join('・') + '）' : '') : '') + ((state.tree && state.tree.so_home) ? '・常駐化済み（転輪で深さは戻るけれど、ピークは残って復帰を助けるわ）' : '・常駐化していない間は、自然転輪で土は森に還るわ'));
+      /* alpha.138: the parenthetical carries the product
+         itself so the step from the two factors to the
+         multiplier can be followed. alpha.144: the factors
+         are 段数 x 補正 and the product IS the soil's own
+         multiplier (the leading figure additionally folds
+         in the vine2 soil layer). */
+      var corNow = humusCorrection();
+      setTxtIf(boostEl, '土の力：全生産 ×' + fmtMultCoreBN(bnFromLog10(soilBoostLog())) + '（' + lv + ' 段 × 腐葉土の補正 ' + corNow.toFixed(2) + ' ＝ ×' + humusFmt(lv * corNow) + '）' + (sb > 0 ? '・果実園の収穫で種 +' + sb + '（土の実り）' : '・土が ' + SOIL_SEED_BONUS_BASE + ' 段に届くと、果実園の収穫で種が増え始めるわ') + (soilPt > 0 ? '・土パッシブ ' + fmtPt(soilPt) + 'pt：成長速度 ×' + fmtPassiveMult('soil') : '') + (aTotal > 1 ? '・土壌の加速 ×' + (aTotal >= 100 ? Math.round(aTotal) : aTotal.toFixed(2)) + (aParts.length ? '（' + aParts.join('・') + '）' : '') : '') + ((state.tree && state.tree.so_home) ? '・常駐化済み（転輪で深さは戻るけれど、ピークは残って復帰を助けるわ）' : '・常駐化していない間は、自然転輪で土は森に還るわ'));
     }
     /* alpha.135: the humus block under the boost line. */
     renderHumusBlock();

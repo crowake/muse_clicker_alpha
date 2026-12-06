@@ -562,6 +562,7 @@
     migrateHumusV1(d);
     migrateHumusV2(d);
     migrateFlockV1(d);
+    migrateSoilV2(d);
     migratePrimalDiscovery(d);
     migratePrimalUnification(d, data);
     sanitizeCapGranted(d);

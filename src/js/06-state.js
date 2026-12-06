@@ -1479,7 +1479,10 @@
     var newLevel = Math.max(0, Math.ceil(eff - 1e-9));
     var ratio = Math.min(1, Math.max(0, (Number(s.frac) || 0) / 300));
     s.level = newLevel;
-    s.frac = ratio * soilLayerSec(newLevel + 1);
+    /* alpha.144: the frac is denominated in the alpha.132
+       curve's seconds — read the FROZEN curve (soilLayerSecV1),
+       never the live soilLayerSec, whose curve has moved on. */
+    s.frac = ratio * soilLayerSecV1(newLevel + 1);
     if((Number(s.peak) || 0) < newLevel) s.peak = newLevel;
     /* alpha.133: record what the round-UP pre-granted, in log —
        (newLevel − eff) × LEGACY_SOIL_LOG_PER_STEP. The humus flight's
@@ -1535,8 +1538,12 @@
        plus the fractional layer's share at its own weight */
     var N = Math.floor(vSteps), f = vSteps - N;
     var tri = N * (N + 1) / 2;
-    var xRaw = 30 * tri + SOIL_LAYER_QUAD * tri * tri
-      + f * soilLayerSec(N + 1) * (N + 1);
+    /* alpha.144: this accounting was written against the
+       alpha.132 curve — read the FROZEN constants and curve
+       (LEGACY_SOIL_LAYER_* / soilLayerSecV1), never the live
+       ones, whose values have moved on. */
+    var xRaw = LEGACY_SOIL_LAYER_BASE * tri + LEGACY_SOIL_LAYER_QUAD * tri * tri
+      + f * soilLayerSecV1(N + 1) * (N + 1);
     var eRaw = Math.log10(Math.max(1, humusMultFromTotal(xRaw)));
     var preGrant = 0;
     if(d.soil && isFinite(Number(d.soil.preGrantLog))){
@@ -1616,6 +1623,46 @@
     if(!d.once || !d.tree) return;
     if(d.once.flockcall) d.tree.bd_flock1 = true;
     if(d.once.flockcall2) d.tree.bd_flock2 = true;
+  }
+  /* One-time migration for the soil form 2 (alpha.144): the
+     depth curve is replaced （案3: T(n) = 10 + 1e-6 n^2), so
+     the stored depth — grown under the alpha.132 curve —
+     converts by TIME: the new depth is the one whose
+     cumulative seconds under the new curve equal the old
+     depth's cumulative seconds under the frozen old curve
+     (soilCumSecV1 / soilCumSec / soilDepthForCumSec in
+     23-soil.js — the calibration sweep's conversion, so a
+     P14-band save's 78 old layers land at ~3,655). The
+     in-progress fraction rides along inside the same total
+     (it is denominated in old-curve seconds, so the total
+     E = S_old(level) + frac converts as one quantity and
+     the new frac is the remainder under the new curve).
+     The peak converts by the same total (it carries no
+     frac of its own) and never drops below the converted
+     depth. Nothing else moves: the humus amount is not
+     part of the depth and is NOT converted (its effect is
+     re-read through the new correction mapping as-is),
+     and totals already inflated by the alpha.137-era
+     migHumusV2 re-application are NOT rewound. Runs after
+     migrateSoilV1, so a pre-alpha.132 save arrives here
+     already normalized to the alpha.132 form. Idempotent
+     via the migSoilV2 flag (declared in defaultState, per
+     the alpha.143 rule). */
+  function migrateSoilV2(d){
+    if(!d || d.migSoilV2) return;
+    d.migSoilV2 = true;
+    var s = d.soil;
+    if(!s) return;
+    var lv = Math.max(0, Math.floor(Number(s.level) || 0));
+    var fr = Math.max(0, Number(s.frac) || 0);
+    var pk = Math.max(0, Math.floor(Number(s.peak) || 0));
+    var eLv = soilCumSecV1(lv) + fr;
+    if(!isFinite(eLv)) return;
+    var nLv = Math.floor(soilDepthForCumSec(eLv));
+    s.level = nLv;
+    s.frac = Math.max(0, eLv - soilCumSec(nLv));
+    var nPk = Math.floor(soilDepthForCumSec(soilCumSecV1(pk)));
+    s.peak = Math.max(nPk, nLv);
   }
   /* ================= settings schema =================
      The single registry of the player settings: every key, its
@@ -1826,6 +1873,14 @@
          flag lives in defaultState. */
       migHumusV2: false,
       migFlockV1: false,
+      /* alpha.144: the soil form-2 time-conversion latch —
+         declared here under the same rule (an undeclared
+         latch never reaches the load pipeline and its
+         migration re-runs on every load; for a CONVERSION
+         migration like this one, a re-run would convert the
+         already-converted depth a second time and inflate
+         it on every load). */
+      migSoilV2: false,
       lastAscAt: 0,
       fruit: { nextAt: 0, plants: [], stock: { all:0, tsuru:0, spirit:0, flower:0, bee:0, soil:0, bird:0, tsuta:0 }, plots: 0, kind: null, started: false, lastLayout: [] },
       passive: { all:0, tsuru:0, spirit:0, flower:0, bee:0, soil:0, bird:0, tsuta:0 },
