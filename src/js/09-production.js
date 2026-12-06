@@ -142,9 +142,13 @@
     if(state.tree.eternal3) m *= 5;
     if(state.tree.eternal4) m *= 5;
     var L = logOf(base) + logOf(m) + buffLog('flower');
-    /* 花の種 lifts the flower REWARD side (not the bloom supply);
-       the 花 harvest passive covers the whole flower category —
-       the reward here, and the bloom supply in bloomAt.
+    /* 花の種 lifts the whole flower category, wide and shallow
+       (alpha.147): its reward share lands here, its bloom-supply
+       share in bloomAt — the two shares are seedChanMult's
+       total-preserving split of the one seed factor (see
+       20-fruit-seeds). The 花 harvest passive covers the whole
+       flower category too — the reward here, and the bloom
+       supply in bloomAt.
        vine2 (beta.14): the flower-family repeatable quests'
        layered accumulation joins this same flower channel, as a
        log add beside the 花 harvest passive's factor.
@@ -152,7 +156,7 @@
        additions in the one bnMulLog — neither is materialised
        as a double any more (the layer log's Math.pow(10, ...)
        round-trip was the same overflow shape in theory). */
-    return bnMulLog(bnMulNum(finishProd(L), seedMult('flower')), passiveLog('flower') + vine2LayerLog('flower'));
+    return bnMulLog(bnMulNum(finishProd(L), seedChanMult('flower', 'bonus')), passiveLog('flower') + vine2LayerLog('flower'));
   }
   /* Two-stage price curve for the five capped upgrades
      （上限突破・参）: up to Lv.75 the raw price follows the normal

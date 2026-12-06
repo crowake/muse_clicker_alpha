@@ -1652,7 +1652,7 @@
     if(boostEl && vinePaneVis){
       var wLog = bnCmp(v.web || BN_ZERO, BN_ZERO) > 0 ? VINE_WEB_LOG * bnLog10p1(v.web || BN_ZERO) : 0;
       var tMult = seedMult('tsuta');
-      setTxtIf(boostEl, '蔦の力：巡りそのもので全生産 ×' + fmtMultCoreBN(bnFromLog10(wLog)) + (tMult > 1 ? '（蔦の種で自前生産 ×' + tMult.toFixed(2) + '）' : '') + '。伸びた蔦は本数になって、重みでクエストへ配れるわ（生涯の巡りの常駐分も別に効いているの）');
+      setTxtIf(boostEl, '蔦の力：巡りそのもので全生産 ×' + fmtMultCoreBN(bnFromLog10(wLog)) + (tMult > 1 ? '（蔦の種 ×' + tMult.toFixed(2) + ' が営み全体へ薄く効いている）' : '') + '。伸びた蔦は本数になって、重みでクエストへ配れるわ（生涯の巡りの常駐分も別に効いているの）');
     }
     /* beta.25: forceV2 marks a player-driven render — the vine2
        panel then rebuilds at once instead of waiting out its

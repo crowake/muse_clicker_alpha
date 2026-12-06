@@ -677,6 +677,10 @@
       if(offline && v2.skills.sk_offline) m *= 2;
     }
     m *= 1 + (v2.selfPow || 0);
+    /* alpha.147: the 蔦 basic seed's growth share joins the
+       rate as its own factor (seedChanMult's split — see
+       20-fruit-seeds), beside the selfPow frame above */
+    m *= seedChanMult('tsuta', 'growth');
     m *= vine2EvtBuffMult('growth');
     /* dig equipment (STAGE 3): equipped growth properties fold
        in multiplicatively, the same style as the event buff */
@@ -701,6 +705,9 @@
     }
     if(v2.oqFlags && v2.oqFlags.oq3) m *= 1.5;
     m *= 1 + (v2.questPow || 0);
+    /* alpha.147: the 蔦 basic seed's quest share, same shape
+       as the growth share in vine2GrowthRate */
+    m *= seedChanMult('tsuta', 'quest');
     m *= vine2EvtBuffMult('quest');
     /* dig equipment (STAGE 3): equipped quest properties fold
        in multiplicatively */
@@ -1177,8 +1184,12 @@
   function vine2RewardMult(){
     var v2 = state.vine2;
     var x = v2 ? Number(v2.rewardPow) : 0;
-    if(!(isFinite(x) && x > 0)) return 1;
-    return 1 + x / (1 + x / VINE2_REWARD_CAP);
+    var eff = (isFinite(x) && x > 0) ? 1 + x / (1 + x / VINE2_REWARD_CAP) : 1;
+    /* alpha.147: the 蔦 basic seed's reward share multiplies
+       the frame's result. The soft cap above still bounds the
+       rewardPow stack's own self-reference; the seed factor is
+       an external, plant-bounded factor of the same frame */
+    return eff * seedChanMult('tsuta', 'reward');
   }
   function vine2CompleteQuest(q){
     var v2 = vine2();

@@ -203,7 +203,11 @@
        simply keeps growing as a BN instead of saturating. */
     if(beeUnlocked()){
       var bloomBase = bloomMult() * onceBloomMult() * vine2ChanMult('flower', 'bloom');
-      state.bee.unpollinated = bnAdd(state.bee.unpollinated, bnMulLog(bnFromNumber(bloomBase), passiveLog('flower') + spBloomLog()));
+      /* alpha.147: the 花 basic seed's bloom-supply share joins
+         here as its log slice (its reward share is in
+         flowerBonus) — the seed used to read into the reward
+         only, never into the supply */
+      state.bee.unpollinated = bnAdd(state.bee.unpollinated, bnMulLog(bnFromNumber(bloomBase), passiveLog('flower') + spBloomLog() + seedChanLog('flower', 'bloom')));
     }
     gainDew(flowerBonus());
     chime();
@@ -252,7 +256,7 @@
     state.stats.totalFlowers = bnAdd(state.stats.totalFlowers || BN_ZERO, bn);
     if(beeUnlocked()){
       var bloomBase = bloomMult() * onceBloomMult() * vine2ChanMult('flower', 'bloom');
-      state.bee.unpollinated = bnAdd(state.bee.unpollinated, bnMulNum(bnMulLog(bnFromNumber(bloomBase), passiveLog('flower') + spBloomLog()), blooms));
+      state.bee.unpollinated = bnAdd(state.bee.unpollinated, bnMulNum(bnMulLog(bnFromNumber(bloomBase), passiveLog('flower') + spBloomLog() + seedChanLog('flower', 'bloom')), blooms));
     }
     gainDew(bnMulNum(flowerBonus(), blooms));
     checkStage();

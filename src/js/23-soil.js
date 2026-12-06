@@ -542,9 +542,20 @@
      peak records (the depth itself is their metric). The
      dig soillog property adds no log here either: it turns
      the humus yield dial (see humusYieldMult), so its
-     production arrives through the humus it helps make. */
+     production arrives through the humus it helps make.
+     alpha.147 (basic-seed widening): the 土 basic seed's
+     production-log weight lands here in full — seedChanLog
+     with the 'power' weight (1.0, the simulation centre
+     candidate's wSoil). The seed's other side, the growth
+     SPEED in soilAccelMult, is a clock factor rather than a
+     production-log channel and keeps the full seedMult it
+     has always read; what this split preserves is the seed's
+     production-log total, which used to reach production
+     only diffusely through faster depth growth and now also
+     stands here directly, inside the log 2-6 support band
+     the new soil form was calibrated to. */
   function soilBoostLog(){
-    return Math.log10(Math.max(1, soilLevel() * humusCorrection())) + vine2LayerLog('soil');
+    return Math.log10(Math.max(1, soilLevel() * humusCorrection())) + vine2LayerLog('soil') + seedChanLog('soil', 'power');
   }
   /* Deep soil feeds the harvest ahead: bonus seeds per
      harvest. Reads the grown depth against the formula

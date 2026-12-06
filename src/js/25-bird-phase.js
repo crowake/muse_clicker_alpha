@@ -244,8 +244,11 @@
     var n = 0;
     ['improve_t100','improve_t3000','improve_t100000'].forEach(function(id){ if(bpAchOn(id)) n++; });
     /* vine2 (beta.16): the bird family's thin-and-wide improve
-       channel adds into this same additive efficiency frame */
-    return 1 + 0.05 * n + vine2Chan('bird', 'improve');
+       channel adds into this same additive efficiency frame.
+       alpha.147: the 鳥 basic seed's improve share multiplies
+       the frame as its own factor (seedChanMult's split — see
+       20-fruit-seeds) */
+    return (1 + 0.05 * n + vine2Chan('bird', 'improve')) * seedChanMult('bird', 'improve');
   }
   function craftEffMult(){
     var n = 0;
@@ -253,8 +256,10 @@
     /* vine2 (beta.16): the bird family's thin-and-wide craft
        channel adds into this same additive efficiency frame
        (the craft DURATION itself is never shortened — only the
-       improvement-pt conversion this multiplier drives) */
-    return 1 + 0.05 * n + vine2Chan('bird', 'craft');
+       improvement-pt conversion this multiplier drives).
+       alpha.147: the 鳥 basic seed's craft share multiplies
+       the frame as its own factor, beside the additive part */
+    return (1 + 0.05 * n + vine2Chan('bird', 'craft')) * seedChanMult('bird', 'craft');
   }
   function breedAchIntervalMult(){
     var n = 0;
@@ -312,8 +317,11 @@
     sec /= spBirdIntervalDiv();
     /* vine2 (beta.16): the bird family's thin-and-wide breed
        channel shortens the interval as its own divisor frame,
-       beside the frames above — the 2-minute floor still last */
+       beside the frames above — the 2-minute floor still last.
+       alpha.147: the 鳥 basic seed's breed share joins as one
+       more divisor frame of the same shape */
     sec /= vine2ChanMult('bird', 'breed');
+    sec /= seedChanMult('bird', 'breed');
     return Math.max(BPHASE.BREED_MIN_SECONDS, sec);
   }
   function breedIntervalMs(j){ return breedIntervalSec(j.type) * 1000; }

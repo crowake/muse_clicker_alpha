@@ -112,7 +112,12 @@
     if(bnCmp(wv, BN_ZERO) > 0) L += VINE_WOVEN_LOG * bnLog10p1(wv);
     if(vineUnlocked()){
       var w = state.vine.web || BN_ZERO;
-      if(bnCmp(w, BN_ZERO) > 0) L += VINE_WEB_LOG * bnLog10p1(w) + Math.log10(seedMult('tsuta')) + passiveLog('tsuta');
+      /* alpha.147: the 蔦 basic seed's SELF share lands here;
+         its growth / quest / reward shares land in the vine2
+         rate frames (27-vine2) — seedChanLog's total-preserving
+         split of the one seed factor (see 20-fruit-seeds). The
+         seed used to read into this term at full weight */
+      if(bnCmp(w, BN_ZERO) > 0) L += VINE_WEB_LOG * bnLog10p1(w) + seedChanLog('tsuta', 'self') + passiveLog('tsuta');
     }
     return L;
   }
