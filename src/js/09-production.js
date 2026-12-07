@@ -326,7 +326,13 @@
      record-value context. The payout math itself lives in
      coreBreakdown above and is unchanged — this is display only. */
   function coreForecastHTML(bd){
-    var reach = bd.L === -Infinity ? 'e0' : 'e' + expStr(Math.floor(bd.L));
+    /* alpha.162: the reach prints through fmt like every other
+       value, so it follows the player's notation setting (the old
+       hand-built 'e' + expStr form ignored it). The meaning is
+       unchanged — the reached exponent tier, 10^floor(L) — and a
+       zero run (L = -Infinity) still reads as tier 0, routed
+       through bnFromLog10(0) so it renders in the same notation. */
+    var reach = fmt(bnFromLog10(bd.L === -Infinity ? 0 : Math.floor(bd.L)));
     var multTxt = fmtMultCore(bd.mult);
     var h = '<span class="core-breakdown">';
     h += '<span class="cb-total">獲得予定の核の花：<b>+' + fmt(bd.total) + '</b></span>';
