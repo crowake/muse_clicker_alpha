@@ -53,12 +53,12 @@
     { id:'sk_swift', name:'速やかな蔓', desc:'蔦の成長速度 ×2' },
     { id:'sk_hands', name:'蔦の手先', desc:'クエスト進行速度 ×1.5' },
     { id:'sk_offline', name:'眠りの根', desc:'オフライン成長速度 ×2' },
-    { id:'sk_bloom', name:'巡りの花', desc:'生産 ×1,000,000' },
+    { id:'sk_bloom', name:'巡りの花', desc:'つるの力・森の精霊のレベルが生産を底上げ（対数スケール）' },
     { id:'sk_tide', name:'満ちる園', desc:'生産 ×2' },
     { id:'sk_weave', name:'編み目', desc:'クエスト進行速度 ×2' },
     { id:'sk_event', name:'兆しの蔦', desc:'兆しの力 +10（取得時）' },
     { id:'sk_eternal', name:'常盤の蔦', desc:'蔦の成長速度 ×3' },
-    { id:'sk_star', name:'星を掴む蔓', desc:'生産 ×1,000,000,000,000' },
+    { id:'sk_star', name:'星を掴む蔓', desc:'壺と星屑のアップグレードの育ちが生産を底上げ（対数スケール）' },
     { id:'sk_world', name:'世界を巡る', desc:'生産 ×3' }
   ];
   var VINE_SKILL_BY_ID = {};

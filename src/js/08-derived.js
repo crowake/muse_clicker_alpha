@@ -141,6 +141,50 @@
     }
     return e;
   }
+  /* alpha.160: the two desperation milestone skills are REPLACED
+     (user decision 2026-12-07). sk_bloom / sk_star used to be flat
+     all-production multipliers (x1e6 / x1e12 = +6 / +12 log — more
+     than the rest of the skill roster combined), which made the
+     milestones themselves a main production source. Each is now a
+     log-scale amplifier of a family of ordinary upgrades: its log
+     add is SKILL_AMP_COEF x the sum of log10(1 + level) over its
+     target upgrades — permanent upgrades reading state.lv, per-run
+     blessings reading owned as level 1 (their part therefore
+     resets with the run and rebuilds as they are rebought). The
+     add grows only logarithmically with the targets' levels, so
+     it can never dominate production, and it lands below the old
+     totals at every yardstick, per skill and combined — P14:
+     bloom ~2.48 vs 6, star ~2.87 vs 12; even the exploded
+     tsugumi-prod save: bloom ~4.85 vs 6, star ~5.36 vs 12.
+     Targets, per the decision: sk_bloom amplifies the
+     vine / spirit permanent upgrades （つるの力・森の精霊）;
+     sk_star amplifies the pot family （露の収穫壺・蜂蜜の壺） and
+     the stardust family （星屑の精霊・星屑の肥料・星屑の連動・
+     星屑の心臓・指数の星屑）. Non-target upgrades never enter
+     either sum. */
+  var SKILL_AMP_COEF = 0.4;
+  var SK_BLOOM_TARGETS = ['power', 'spirit'];
+  var SK_STAR_TARGETS_LV = ['dewpot', 'starspirit'];
+  var SK_STAR_TARGETS_ONCE = ['honey', 'stardust', 'tapstar', 'starheart2', 'expstar'];
+  function skillAmpLog(kind){
+    var sum = 0, i, id;
+    if(kind === 'bloom'){
+      for(i = 0; i < SK_BLOOM_TARGETS.length; i++){
+        id = SK_BLOOM_TARGETS[i];
+        sum += Math.log10(1 + (state.lv[id] || 0));
+      }
+    } else {
+      for(i = 0; i < SK_STAR_TARGETS_LV.length; i++){
+        id = SK_STAR_TARGETS_LV[i];
+        sum += Math.log10(1 + (state.lv[id] || 0));
+      }
+      for(i = 0; i < SK_STAR_TARGETS_ONCE.length; i++){
+        id = SK_STAR_TARGETS_ONCE[i];
+        if(state.once && state.once[id]) sum += Math.log10(2);
+      }
+    }
+    return SKILL_AMP_COEF * sum;
+  }
   /* Second-layer production lift, in log10 space: the mystery tree
      multiplies production by literal powers of ten, which is how the
      forest keeps growing after the old ceiling. */
@@ -200,8 +244,10 @@
       if(vv2.evtBuff && vv2.evtBuff.kind === 'prod' && vv2.evtBuff.until > Date.now()) L += Math.log10(vv2.evtBuff.mult);
       if(vv2.skills){
         if(vv2.skills.sk_sun) L += 3;
-        if(vv2.skills.sk_bloom) L += 6;
-        if(vv2.skills.sk_star) L += 12;
+        /* alpha.160: sk_bloom / sk_star are log-scale upgrade
+           amplifiers now, not flat multipliers — see skillAmpLog. */
+        if(vv2.skills.sk_bloom) L += skillAmpLog('bloom');
+        if(vv2.skills.sk_star) L += skillAmpLog('star');
         if(vv2.skills.sk_sprout) L += Math.log10(1.5);
         if(vv2.skills.sk_tide) L += Math.log10(2);
         if(vv2.skills.sk_world) L += Math.log10(3);
