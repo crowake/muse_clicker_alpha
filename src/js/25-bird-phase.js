@@ -301,9 +301,12 @@
        (PASSIVE_BASE_PT x orchardG x the variety sub-connection x
        the vine2 passive channel — see the two banking sites in
        21-fruit-harvest / 22-fruit-garden), so the passive share
-       rides the same tap: its practical ceiling is set by the
-       orchard multiplier's own growth, and no passive-specific
-       cap exists. Splitting here, inside the one deposit
+       rides the same tap: ACCUMULATION has no passive-specific
+       cap (its pace is set by the orchard multiplier's own
+       growth); the bound on the passive's influence sits on
+       the READ side instead — the strong soft cap on the term
+       (spkPassiveCap / PASSIVE_TERM_CAP, cap follow-up below).
+       Splitting here, inside the one deposit
        function, keeps every present and future banking site on
        the rule by construction. */
     addSpKindPassivePt(key, amt * SPK.PASSIVE_SHARE);
@@ -317,9 +320,11 @@
      passive (wide, super shallow). Each passive pool is a
      lifetime pool beside its main pool (spKindPassive), fed
      only by the share split in addSpKindPt above; its effect
-     is the kind's OWN form evaluated on the passive pool and
-     discounted by SPK.PASSIVE_DEPTH, added onto the same dial
-     as the main effect inside every reader below — the
+     is the kind's OWN form evaluated on the passive pool,
+     discounted by SPK.PASSIVE_DEPTH and folded through the
+     strong soft cap on the term (spkPassiveCap), added onto
+     the same dial as the main effect inside every reader
+     below — the
      2026-12-06 stacking rule (the incrementing side adds on a
      shared dial or decays; it never opens a new frame). The
      dig kinds share the machinery: with no supply line their
@@ -404,7 +409,26 @@
        PASSIVE_DEPTH is how shallow the passive reads against
        the main effect — the passive term is the kind's own form
        on the passive pool, scaled by this. */
-    PASSIVE_SHARE: 0.25, PASSIVE_DEPTH: 0.5
+    PASSIVE_SHARE: 0.25, PASSIVE_DEPTH: 0.5,
+    /* alpha.155 (cap follow-up, あけ 2026-12-07): the passive
+       TERM — not the pool — carries a strong soft cap. Passive
+       accumulation is already fast at production scale (the
+       harvest route banks up to ~383x the tick route, and
+       production-grade saves reach passive pools where the raw
+       term runs to hundreds of thousands of log points on the
+       power-growth kinds), so the term every reader adds is
+       folded through spkPassiveCap below: a rational saturation
+       t / (1 + t / CAP) whose asymptote is this CAP, in term
+       units (log points for the log kinds, the excess over 1
+       for the multiplier / divisor kinds, the raw addition for
+       the additive kinds). Calibrated to bind inside TODAY's
+       reachable range, not a far-future one: at the measured
+       max-drive point (bee.gather, 24h at the tool ceiling,
+       raw term 3.74) it already cuts the term to ~1.30, and
+       production-scale power-growth terms saturate at the
+       asymptote. Small terms (early game) pass nearly whole.
+       Placeholder （仮置き, tight side), like SHARE / DEPTH. */
+    PASSIVE_TERM_CAP: 2
   };
   /* Shared forms. The log form is the base passives' own shape
      (k x pt through softCapLogTail — the beta.54 lesson: raw
@@ -415,15 +439,32 @@
      passive layer can evaluate the kind's own form on the
      PASSIVE pool. Each reader below returns main + passive:
      the passive term is the same form on the passive pool,
-     scaled by SPK.PASSIVE_DEPTH, folded in HERE so every
-     consumer and every display inherits the sum on the same
-     dial — no call site changes. */
+     scaled by SPK.PASSIVE_DEPTH and folded through
+     spkPassiveCap (the strong soft cap on the term — see
+     PASSIVE_TERM_CAP), folded in HERE so every consumer and
+     every display inherits the sum on the same dial — no call
+     site changes. spKindPassiveTerm below is exactly this
+     capped term, so the garden list shows what production
+     receives. */
   function spKindLogKAt(pt, k){ return pt > 0 ? softCapLogTail(k * pt) : 0; }
   function spKindMultExAt(pt, coef, N){ return pt > 0 ? coef * Math.log10(1 + pt / N) : 0; }
   function spKindLogAddAt(pt, per, N){ return pt > 0 ? per * Math.log10(1 + pt / N) : 0; }
-  function spKindLogK(key, k){ return spKindLogKAt(spKindPt(key), k) + SPK.PASSIVE_DEPTH * spKindLogKAt(spKindPassivePt(key), k); }
-  function spKindMultF(key, coef, N){ return 1 + spKindMultExAt(spKindPt(key), coef, N) + SPK.PASSIVE_DEPTH * spKindMultExAt(spKindPassivePt(key), coef, N); }
-  function spKindLogAdd(key, per, N){ return spKindLogAddAt(spKindPt(key), per, N) + SPK.PASSIVE_DEPTH * spKindLogAddAt(spKindPassivePt(key), per, N); }
+  /* The strong soft cap on the passive TERM, shared by every
+     form (the house rational saturation, same family as the
+     vine2 channel conversion): t / (1 + t / CAP), half-value
+     at t = CAP, asymptote CAP. The main side and the base
+     harvest passive layer are NOT routed through here. A
+     non-finite raw term (defensive: the forms are built to
+     stay finite, but an infinite log here is the beta-era
+     production-zeroing shape) reads as the asymptote. */
+  function spkPassiveCap(t){
+    if(!(t > 0)) return 0;
+    if(!isFinite(t)) return SPK.PASSIVE_TERM_CAP;
+    return t / (1 + t / SPK.PASSIVE_TERM_CAP);
+  }
+  function spKindLogK(key, k){ return spKindLogKAt(spKindPt(key), k) + spkPassiveCap(SPK.PASSIVE_DEPTH * spKindLogKAt(spKindPassivePt(key), k)); }
+  function spKindMultF(key, coef, N){ return 1 + spKindMultExAt(spKindPt(key), coef, N) + spkPassiveCap(SPK.PASSIVE_DEPTH * spKindMultExAt(spKindPassivePt(key), coef, N)); }
+  function spKindLogAdd(key, per, N){ return spKindLogAddAt(spKindPt(key), per, N) + spkPassiveCap(SPK.PASSIVE_DEPTH * spKindLogAddAt(spKindPassivePt(key), per, N)); }
   /* 力成長効率型 (the shared power-growth template): the pt
      pool reads as LEVELS (50 pt each), and the per-level
      increment itself grows geometrically — level i adds
@@ -435,7 +476,7 @@
      input side). */
   function spKindPowLevel(key){ return Math.floor(spKindPt(key) / SPK.POW_PT_PER_LV); }
   function spKindPowAcc(key){
-    return spKindPowAccAt(spKindPt(key)) + SPK.PASSIVE_DEPTH * spKindPowAccAt(spKindPassivePt(key));
+    return spKindPowAccAt(spKindPt(key)) + spkPassiveCap(SPK.PASSIVE_DEPTH * spKindPowAccAt(spKindPassivePt(key)));
   }
   function spKindPowAccAt(pt){
     var L = Math.floor(pt / SPK.POW_PT_PER_LV);
@@ -473,8 +514,13 @@
      the combined share can therefore reach DERIVE_MAX x
      (1 + PASSIVE_DEPTH) of the source accumulation. The source
      is still never reduced （按分なし）: main and passive both
-     draw on the full tsuru.pow accumulation, passive included. */
-  function spKindDeriveLog(key){ return spKindPowAcc('tsuru.pow') * (spKindDeriveShareAt(spKindPt(key)) + SPK.PASSIVE_DEPTH * spKindDeriveShareAt(spKindPassivePt(key))); }
+     draw on the full tsuru.pow accumulation, passive included.
+     Cap follow-up: the passive's derived LOG (source x depth x
+     passive share) passes through spkPassiveCap like every
+     other passive term; the share itself is unchanged, so the
+     garden text's share percentage stays truthful and the
+     capped log is what production receives. */
+  function spKindDeriveLog(key){ return spKindPowAcc('tsuru.pow') * spKindDeriveShareAt(spKindPt(key)) + spkPassiveCap(spKindPowAcc('tsuru.pow') * SPK.PASSIVE_DEPTH * spKindDeriveShareAt(spKindPassivePt(key))); }
   /* --- tsuru --- */
   function spKindTapLog(){ return spKindLogK('tsuru.tap', SPK.LOG_K_TAP); }
   function spKindAutoMult(){ return spKindMultF('tsuru.auto', SPK.MULT_COEF, SPK.MULT_N); }
@@ -498,7 +544,17 @@
        the SUM is held under CPOLL_MAX — this dial is the one
        binding constraint the sweep found (the bee channel's
        headroom), so the passive may push the coefficient
-       towards the cap, never past it. */
+       towards the cap, never past it. Cap follow-up: this
+       dial deliberately does NOT also route its passive term
+       through spkPassiveCap. The whole dial (main + passive)
+       is bounded by CPOLL_MAX = 0.1 — two orders of magnitude
+       under PASSIVE_TERM_CAP's asymptote, where the rational
+       cap would move the term by ~2% at most — and CPOLL_MAX
+       already caps the SUM, passive included, which is the
+       stronger and structurally different guard (a coupling
+       constraint, not a term soft cap). One operative cap per
+       dial keeps the structure simple: CPOLL_MAX stays, the
+       generic term cap governs the other 31 kinds. */
     var ppt = spKindPassivePt('flower.poll');
     if(ppt > 0) v = Math.min(SPK.CPOLL_MAX, v + SPK.PASSIVE_DEPTH * SPK.CPOLL_MAX * ppt / (ppt + SPK.CPOLL_K));
     return v;
@@ -582,38 +638,44 @@
      its main reader returns (log points for the log kinds, the
      excess over 1 for the multiplier / divisor kinds, the raw
      addition for the additive kinds, the coefficient addition
-     for flower.poll). Every main reader above is exactly
-     main-form + this term, so what the garden list shows as
-     the passive's contribution is what production receives.
-     dig.reroll has no reader yet, so its term is 0. */
+     for flower.poll) — AFTER the strong soft cap
+     (spkPassiveCap), so this is the term production actually
+     receives. Every main reader above is exactly main-form +
+     this term, so what the garden list shows as the passive's
+     contribution is what production receives. flower.poll is
+     the one exception in shape, not in honesty: its term is
+     the actual increment of spKindPollCoef over the main-only
+     value (that dial's operative cap is CPOLL_MAX on the sum —
+     see spKindPollCoef). dig.reroll has no reader yet, so its
+     term is 0. */
   function spKindPassiveTerm(key){
     var ppt = spKindPassivePt(key);
     if(!(ppt > 0)) return 0;
     var D = SPK.PASSIVE_DEPTH;
     switch(key){
-      case 'tsuru.tap': return D * spKindLogKAt(ppt, SPK.LOG_K_TAP);
-      case 'tsuru.auto': return D * spKindMultExAt(ppt, SPK.MULT_COEF, SPK.MULT_N);
-      case 'tsuru.link': return D * spKindLogAddAt(ppt, SPK.LINK_PER, SPK.LINK_N);
-      case 'tsuru.pow': case 'spirit.pow': case 'soil.corr': return D * spKindPowAccAt(ppt);
-      case 'spirit.vine': case 'spirit.bloom': return D * spKindPowAcc('tsuru.pow') * spKindDeriveShareAt(ppt);
-      case 'spirit.rush': return D * spKindMultExAt(ppt, SPK.MULT_COEF, SPK.MULT_N);
-      case 'flower.bloom': return D * spKindLogKAt(ppt, SPK.LOG_K_BLOOM);
+      case 'tsuru.tap': return spkPassiveCap(D * spKindLogKAt(ppt, SPK.LOG_K_TAP));
+      case 'tsuru.auto': return spkPassiveCap(D * spKindMultExAt(ppt, SPK.MULT_COEF, SPK.MULT_N));
+      case 'tsuru.link': return spkPassiveCap(D * spKindLogAddAt(ppt, SPK.LINK_PER, SPK.LINK_N));
+      case 'tsuru.pow': case 'spirit.pow': case 'soil.corr': return spkPassiveCap(D * spKindPowAccAt(ppt));
+      case 'spirit.vine': case 'spirit.bloom': return spkPassiveCap(D * spKindPowAcc('tsuru.pow') * spKindDeriveShareAt(ppt));
+      case 'spirit.rush': return spkPassiveCap(D * spKindMultExAt(ppt, SPK.MULT_COEF, SPK.MULT_N));
+      case 'flower.bloom': return spkPassiveCap(D * spKindLogKAt(ppt, SPK.LOG_K_BLOOM));
       case 'flower.poll': {
         var pt = spKindPt(key);
         var mainOnly = pt > 0 ? SPK.CPOLL_MAX * pt / (pt + SPK.CPOLL_K) : 0;
         return spKindPollCoef() - mainOnly;
       }
-      case 'flower.humus': case 'flower.bonus': return D * spKindLogKAt(ppt, SPK.LOG_K_FLOWER);
-      case 'bee.poll': case 'bee.bless': case 'bee.grow': return D * spKindMultExAt(ppt, SPK.MULT_COEF, SPK.MULT_N);
-      case 'bee.gather': return D * spKindMultExAt(ppt, SPK.GATHER_COEF, SPK.GATHER_N);
-      case 'soil.growth': return D * spKindMultExAt(ppt, SPK.MULT_COEF, SPK.MULT_N);
-      case 'soil.decomp': case 'soil.litter': return D * spKindLogAddAt(ppt, SPK.MULT_COEF, SPK.MULT_N);
-      case 'bird.breed': return D * spKindMultExAt(ppt, SPK.BREED_COEF, SPK.BREED_N);
-      case 'bird.craft': case 'bird.improve': return D * spKindLogAddAt(ppt, SPK.FRAME_PER, SPK.FRAME_N);
-      case 'bird.speed': return D * spKindMultExAt(ppt, SPK.MULT_COEF, SPK.MULT_N);
-      case 'tsuta.self': case 'tsuta.growth': return D * spKindMultExAt(ppt, SPK.SELF_COEF, SPK.SELF_N);
-      case 'tsuta.quest': case 'tsuta.reward': return D * spKindLogAddAt(ppt, SPK.DIAL_PER, SPK.DIAL_N);
-      case 'dig.survey': case 'dig.disc': case 'dig.dism': return D * spKindMultExAt(ppt, SPK.MULT_COEF, SPK.MULT_N);
+      case 'flower.humus': case 'flower.bonus': return spkPassiveCap(D * spKindLogKAt(ppt, SPK.LOG_K_FLOWER));
+      case 'bee.poll': case 'bee.bless': case 'bee.grow': return spkPassiveCap(D * spKindMultExAt(ppt, SPK.MULT_COEF, SPK.MULT_N));
+      case 'bee.gather': return spkPassiveCap(D * spKindMultExAt(ppt, SPK.GATHER_COEF, SPK.GATHER_N));
+      case 'soil.growth': return spkPassiveCap(D * spKindMultExAt(ppt, SPK.MULT_COEF, SPK.MULT_N));
+      case 'soil.decomp': case 'soil.litter': return spkPassiveCap(D * spKindLogAddAt(ppt, SPK.MULT_COEF, SPK.MULT_N));
+      case 'bird.breed': return spkPassiveCap(D * spKindMultExAt(ppt, SPK.BREED_COEF, SPK.BREED_N));
+      case 'bird.craft': case 'bird.improve': return spkPassiveCap(D * spKindLogAddAt(ppt, SPK.FRAME_PER, SPK.FRAME_N));
+      case 'bird.speed': return spkPassiveCap(D * spKindMultExAt(ppt, SPK.MULT_COEF, SPK.MULT_N));
+      case 'tsuta.self': case 'tsuta.growth': return spkPassiveCap(D * spKindMultExAt(ppt, SPK.SELF_COEF, SPK.SELF_N));
+      case 'tsuta.quest': case 'tsuta.reward': return spkPassiveCap(D * spKindLogAddAt(ppt, SPK.DIAL_PER, SPK.DIAL_N));
+      case 'dig.survey': case 'dig.disc': case 'dig.dism': return spkPassiveCap(D * spKindMultExAt(ppt, SPK.MULT_COEF, SPK.MULT_N));
     }
     return 0;
   }
