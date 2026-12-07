@@ -103,13 +103,20 @@
     if(bnCmp(gain, floorGain) < 0) gain = floorGain;
     /* beta.19: the 露の雫を溜める family's dew boost — the one
        quest-born boost that reaches BOTH event groups — scales
-       this payout (and only this payout) by (1 + evtBoost.dew).
-       It multiplies the finished gain, never perSecond() or any
-       production rate, so it cannot feed back into the next
-       event's size. Only the three bonus events call bonusGain;
-       spirit rush / fever / alraune never see this factor. A
-       save without the vine phase reads the boost as 0 (x1). */
-    var dewBoost = vine2EvtBoost('dew');
+       this payout (and only this payout). It multiplies the
+       finished gain, never perSecond() or any production rate,
+       so it cannot feed back into the next event's size. Only
+       the three bonus events call bonusGain; spirit rush /
+       fever / alraune never see this factor. A save without
+       the vine phase reads the boost as 0 (x1).
+       alpha.160 supplement （あけ's call, 2026-12-07): the seat
+       stays here, but the factor is no longer the raw
+       (1 + evtBoost.dew) — it lands through evtBoostSat at
+       cap +50%, the same grade as 兆しの力's dew-kind cap, so
+       a grown save's five-digit dew stock converges to x1.5
+       on this payout instead of multiplying it whole. Small
+       stocks track the old raw form closely by construction. */
+    var dewBoost = evtBoostSat('dew', 0.5);
     if(dewBoost > 0) gain = bnMulNum(gain, 1 + dewBoost);
     /* alpha.160: 兆しの力 reaches the dew-kind events at its
        stronger grade, and the §7 恵みの器 strengthening family
