@@ -282,7 +282,7 @@
        past the ceiling, gain = 1 + floor(x + x^2/4) + flat —
        echoing the forest-core formula's squared grammar.
        Values (before the flat bonus): L=400 -> 31, L=500 ->
-       111, L=700 -> 423, L=1000 -> 1266, L=2000 -> 7321.
+       112, L=700 -> 423, L=1000 -> 1266, L=2000 -> 7325.
        At the ceiling itself it still pays exactly 1, so the
        cap grant and the first over-ceiling ascension agree.
        Placeholder curve, tuned with the prices as a pair. */

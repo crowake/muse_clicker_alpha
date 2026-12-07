@@ -293,7 +293,7 @@
      orders beyond it), e500 read as ~20 primal cores per run —
      the most the timer may ever be worth; the same flight's
      income rescale (stage 3, in 17-ceiling.js) re-reads the
-     same e500 as 111 cores on the new curve, still a bounded,
+     same e500 as 112 cores on the new curve, still a bounded,
      convergence-sized figure. Normal play never reaches
      the cap: the charge crosses the ceiling's +58.26 log at
      ~30.2s, well before it would reach 250 at ~44.3s, so the

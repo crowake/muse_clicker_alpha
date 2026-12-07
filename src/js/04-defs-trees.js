@@ -413,7 +413,7 @@
     { id:'vn_f1', name:'指の森', log:3, desc:'指先の先に、また指が生える。' },
     { id:'vn_f2', name:'掴む蔦', mult:1.5, desc:'掴んだものは、もう離さない。' },
     { id:'vn_r1', name:'巡る指先', desc:'指先は巡り、巡るたびに森が育つ。効果：全生産の対数 +0.02／レベルから複利で伸び、やがて緩やかに逓減する。',
-      repeat:{ cost:{ curve:'linear', base:3600, step:1.9 }, effect:{ curve:'geo', per:0.02, ratio:1.12, softCap:{ knee:3, tail:1.5 } } } },
+      repeat:{ cost:{ curve:'linear', base:3600, step:1.9 }, effect:{ curve:'geo', per:0.02, ratio:1.12 }, softCap:{ knee:3, tail:1.5 } } },
     { id:'so_s1', name:'湿る土', log:1, desc:'雨の匂いのする、柔らかい土。' },
     { id:'so_m1', name:'眠る根', log:2, desc:'根は眠りながら、深くへ伸びる。' },
     { id:'so_s2', name:'還る土', log:1, desc:'落ちたものは、みな土に還る。' },
@@ -424,7 +424,7 @@
     { id:'w2_s2', name:'戻る蔓', log:1, desc:'一度進んだ蔓が、静かに戻ってくる。' },
     { id:'w2_hub', name:'終わりを拒む輪', mult:2, desc:'終わりの形をしていない輪。回り続けることが、その答え。' },
     { id:'w2_r1', name:'巡り続ける蔦', desc:'巡り続ける蔦が、森を少しずつ押し上げる。効果：全生産の対数 +0.02／レベルから複利で伸び、やがて緩やかに逓減する。',
-      repeat:{ cost:{ curve:'linear', base:1200, step:1.9 }, effect:{ curve:'geo', per:0.02, ratio:1.12, softCap:{ knee:3, tail:1.5 } } } },
+      repeat:{ cost:{ curve:'linear', base:1200, step:1.9 }, effect:{ curve:'geo', per:0.02, ratio:1.12 }, softCap:{ knee:3, tail:1.5 } } },
     { id:'sp_s1', name:'漂う精霊', log:1, desc:'行き場のない光が、ただ漂っている。' },
     { id:'sp_m1', name:'宿る恵み', log:2, desc:'恵みは、呼ばれる前に宿っている。' },
     { id:'sp_s2', name:'静かな光', log:1, desc:'主張しない光ほど、遠くまで届く。' },
@@ -446,7 +446,7 @@
     { id:'be_f1', name:'踊る花', log:3, desc:'咲いた花は、蜂を待つ間に小さく踊る。' },
     { id:'be_f2', name:'蜂の巣', log:2, desc:'巣は森の営みの、もうひとつの中心。' },
     { id:'be_r1', name:'咲き続ける花', desc:'咲いては散り、散っては咲く。効果：全生産の対数 +0.02／レベルから複利で伸び、やがて緩やかに逓減する。',
-      repeat:{ cost:{ curve:'linear', base:3600, step:1.9 }, effect:{ curve:'geo', per:0.02, ratio:1.12, softCap:{ knee:3, tail:1.5 } } } },
+      repeat:{ cost:{ curve:'linear', base:3600, step:1.9 }, effect:{ curve:'geo', per:0.02, ratio:1.12 }, softCap:{ knee:3, tail:1.5 } } },
     { id:'dg_s1', name:'若い果実', log:1, desc:'まだ青い果実が、枝の先で揺れている。' },
     { id:'dg_m1', name:'実る枝', log:2, desc:'実りの重さで、枝が静かにしなる。' },
     { id:'dg_s2', name:'土の匂い', log:1, desc:'掘り返した土の匂いは、深さの知らせ。' },
@@ -467,7 +467,7 @@
     { id:'au_s1', name:'歯車の実', log:2, desc:'実の中で、小さな歯車が回っている。' },
     { id:'au_eq', name:'眠る装備', log:3, desc:'土の下で眠っていた装備が、仕掛けに組み込まれる。' },
     { id:'au_r1', name:'回り続ける仕掛け', desc:'仕掛けは止まらず、回るたびに森が育つ。効果：全生産の対数 +0.02／レベルから複利で伸び、やがて緩やかに逓減する。',
-      repeat:{ cost:{ curve:'linear', base:32400, step:1.9 }, effect:{ curve:'geo', per:0.02, ratio:1.12, softCap:{ knee:3, tail:1.5 } } } },
+      repeat:{ cost:{ curve:'linear', base:32400, step:1.9 }, effect:{ curve:'geo', per:0.02, ratio:1.12 }, softCap:{ knee:3, tail:1.5 } } },
     { id:'au_link', name:'冠への枝', desc:'大樹の冠へ伸びる、最後の枝。' }
   ];
   var PRIMAL_EXTRA_BY_ID = {};
