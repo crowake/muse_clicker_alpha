@@ -307,6 +307,12 @@
   var VINE2_OFFLINE_SEG_TICKS = 240; /* nominal ticks per segment (60s) */
   var VINE2_OFFLINE_ROOTS_GUARD = 4000000; /* real roots1 completions per settlement — emergency valve */
   var v2OfflineRounds = 0, v2OfflineGuardTrips = 0, v2OfflineRootsCalls = 0;
+  /* alpha.152: the base growth the settlement has landed so
+     far, accumulated per segment (see vine2OfflineSegment) —
+     vine2OfflineGrow subtracts it from the growth delta to
+     price the report's quest-reward growth, the role the old
+     single up-front addition's baseRate x sec term played */
+  var v2OfflineBaseLanded = null;
   /* The smallest q in [1, maxQ] with den * q >= num (both
      BN), given den * maxQ >= num. Log-space estimate,
      corrected exactly against BN comparisons. */
@@ -459,6 +465,30 @@
       jobs.push(job);
     }
     var segTicks = (earliest === Infinity) ? T : Math.min(T, earliest);
+    /* alpha.152: the base growth for this segment's ticks
+       lands HERE — at the segment's start, at the offline
+       rate read now — not as one addition for the whole span
+       up front (the pre-alpha.152 shape). Online, the growth
+       accrues tick by tick and the work runs on the total as
+       it stands at each tick; surveying the whole span at the
+       post-growth count ran the settlement's quest progress
+       ahead of the online trajectory by up to the span's
+       whole base growth (measured on a young save: a 24h
+       settlement completed a main quest the online drive of
+       the same span did not reach). Landing per segment puts
+       the growth on the settlement's own 60s grain, the same
+       grain every other channel here already accepts, and
+       the rate is re-read per segment, so a selfPow banked
+       mid-absence lifts the rest of the span's growth as the
+       next tick's would. The grow-type judgement above still
+       reads the total as the previous segment left it — the
+       boundary convention is unchanged. */
+    var bgRate = vine2GrowthRate(true);
+    if(bgRate > 0 && segTicks > 0){
+      var bgAdd = bnFromNumber(bgRate * segTicks * 0.25);
+      v2.growth = bnAdd(v2.growth || BN_ZERO, bgAdd);
+      v2OfflineBaseLanded = bnAdd(v2OfflineBaseLanded || BN_ZERO, bgAdd);
+    }
     /* settle, in the tick's quest order */
     for(var j = 0; j < jobs.length; j++){
       var jb = jobs[j], qq = jb.q, ss = jb.s;
@@ -517,18 +547,19 @@
        rate of the rest. The whole settlement stays ONE batching
        unit, so every completion lands in the single summary
        toast at the end.
-       Two parts deliberately keep their pre-alpha.118 shape:
-       - the base growth lands as ONE addition up front, at the
-         offline rate read once — the exact historical line.
-         Adding it per chunk instead would change the survey
-         total below (the survey reads the live strand count,
-         and the historical settlement surveyed the whole span
-         at the post-growth count), so growth and survey keep
-         matching the old settlement bit for bit wherever no
-         quest completes; quest work then runs on that same
-         post-growth strand count from the first chunk, the
-         convention the survey always used.
+       One part deliberately keeps its pre-alpha.118 shape:
        - events never fire offline (unchanged rule).
+       alpha.152: the base growth no longer lands as one
+       addition up front. It lands per segment inside the
+       work step (see vine2OfflineSegment), at the offline
+       rate re-read per segment — the online trajectory's
+       shape at the settlement's 60s grain. The excavation
+       survey below still reads the live strand count after
+       each chunk's work step; it now sees the growth through
+       that chunk (base + quest-banked) instead of the whole
+       span's base growth from the first chunk — the online
+       direction, as the survey accrues per tick online at
+       the count standing at that tick.
        alpha.121: each chunk's work step now reproduces the
        nominal online tick processing of its hour by
        calculation (see vine2OfflineWorkStep above) — the
@@ -543,6 +574,7 @@
     v2OfflineRounds = 0;
     v2OfflineGuardTrips = 0;
     v2OfflineRootsCalls = 0;
+    v2OfflineBaseLanded = BN_ZERO;
     var growthBefore = { m: (v2.growth || BN_ZERO).m || 0, e: (v2.growth || BN_ZERO).e || 0 };
     var doneBefore = vine2DoneCount();
     var cycleBefore = v2.cycleLog || 0;
@@ -553,8 +585,9 @@
     /* the current main's one-time auto-check attempt, as the
        tick makes it (a no-op once attempted, as there) */
     vine2TryAutoCheckMain();
-    var baseRate = vine2GrowthRate(true);
-    if(baseRate > 0) v2.growth = bnAdd(v2.growth || BN_ZERO, bnFromNumber(baseRate * sec));
+    /* alpha.152: no up-front base-growth addition any more —
+       the work step lands it per segment (see
+       vine2OfflineSegment), tracked in v2OfflineBaseLanded */
     var remaining = sec;
     while(remaining > 0){
       var chunk = Math.min(3600, remaining);
@@ -573,14 +606,15 @@
     var completions = vine2DoneCount() - doneBefore;
     if(completions <= 0) return null;
     /* the growth the completions themselves paid: the growth
-       delta minus the base addition above and minus any
+       delta minus the base growth the segments landed (alpha.152:
+       v2OfflineBaseLanded, accumulated per segment) and minus any
        milestone fallback (+500 m per milestone whose skill
        pool was empty — that growth is the milestone's, not a
        quest reward). Milestones consumed by a pending choice
        are not counted in milestonesHit until the player picks,
        so the hit delta is exactly the fallback count. */
     var rewardGrowth = bnSub(v2.growth || BN_ZERO, growthBefore);
-    if(baseRate > 0) rewardGrowth = bnSub(rewardGrowth, bnFromNumber(baseRate * sec));
+    if(v2OfflineBaseLanded && bnCmp(v2OfflineBaseLanded, BN_ZERO) > 0) rewardGrowth = bnSub(rewardGrowth, v2OfflineBaseLanded);
     var fallback = (v2.milestonesHit || 0) - hitsBefore;
     if(fallback > 0) rewardGrowth = bnSub(rewardGrowth, bnFromNumber(500 * fallback));
     var rgNum = bnNumCapped(rewardGrowth, 1e15);
