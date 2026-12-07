@@ -1216,7 +1216,12 @@
        bucket (breedNow, also used for the rows built below),
        and the rebuild itself is capped at one per second. */
     var breedNow = Math.floor(Date.now() / 1000) * 1000;
-    var sig = (state.settings.breedPay === 'sp' ? 'S' : state.settings.breedPay === 'mix' ? 'M' : 'B') + '|' + (unlocked ? 'U' : 'L' + Math.floor(maxRunLogOf(state.stats))) + '|' + SEED_TYPE_IDS.map(function(id){
+    /* alpha.162 (follow-up): the notation setting joins the sig —
+       the lock line below renders through fmt, so switching the
+       notation is now a display change this list must rebuild for
+       (before, the line was a notation-free 'e' form and the sig
+       rightly ignored the setting). */
+    var sig = (state.settings.notation || 'sci') + '|' + (state.settings.breedPay === 'sp' ? 'S' : state.settings.breedPay === 'mix' ? 'M' : 'B') + '|' + (unlocked ? 'U' : 'L' + Math.floor(maxRunLogOf(state.stats))) + '|' + SEED_TYPE_IDS.map(function(id){
       return varietyLevel(id) + ':' + Math.floor((Number(state.bphase.vprog[id]) || 0) * 10) + ':' + seedStockCount(id) + ':' + spStockCount(id) + ':' + spSeedCountOf(id, breedNow) + ':' + (seedTypeVisible(seedDef(id)) ? 1 : 0);
     }).join(',') + '|D' + Object.keys(breedDetailOpen).filter(function(k){ return breedDetailOpen[k]; }).sort().join(',');
     if(sig === lastBreedSig && box.children.length) return;
@@ -1227,7 +1232,13 @@
     if(!unlocked){
       var lock = document.createElement('div');
       lock.className = 'grove-line';
-      lock.textContent = '品種改良はまだ眠っているわ。到達対数（生涯最大の最終対数）が ' + BPHASE.VARIETY_UNLOCK_LOG + ' に届くと解放されるの（今は e' + expStr(Math.floor(maxRunLogOf(state.stats))) + '）。鳥たちの仕事（増殖と特化型の作成）は、先に始めていて大丈夫よ。';
+      /* alpha.162 (follow-up): the current reach prints through
+         fmt like every other value, so it follows the player's
+         notation setting (the old hand-built 'e' + expStr form
+         ignored it — the same fix as coreForecastHTML's reach).
+         The meaning is unchanged: 10^floor(maxRunLog), and
+         maxRunLogOf floors at 0, so the lowest reading is tier 0. */
+      lock.textContent = '品種改良はまだ眠っているわ。到達対数（生涯最大の最終対数）が ' + BPHASE.VARIETY_UNLOCK_LOG + ' に届くと解放されるの（今は ' + fmt(bnFromLog10(Math.floor(maxRunLogOf(state.stats)))) + '）。鳥たちの仕事（増殖と特化型の作成）は、先に始めていて大丈夫よ。';
       box.appendChild(lock);
       return;
     }
