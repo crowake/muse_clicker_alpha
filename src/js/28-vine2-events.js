@@ -100,11 +100,18 @@
       evtSpeedStart('bird', 2, tdur, '鳥の追い風：鳥の仕事の速度');
       text = '鳥の仕事が速くなった（×2・' + tdur + '秒）';
     }else if(kind === 'soilbreath'){
-      var sdur = Math.round(120 * signF);
+      var sdur = Math.round(120 * signF * (1 + evtBoostSat('soil', 0.2)));
       evtSpeedStart('soil', 2, sdur, '大地の息吹：土壌の速度');
       text = '土壌の巡りが速くなった（×2・' + sdur + '秒）';
     }else if(kind === 'dewrush'){
-      var ddur = Math.round(120 * signF);
+      /* alpha.160 adjustment （あけ confirmed, 2026-12-07): the
+         dew boost's seat moved here from the dew bonuses'
+         payout — 露の雫 (the event) was reworked INTO this
+         event, so its family's boost follows the lineage and
+         lands on this duration, in the same saturating shape
+         as song -> 鳥の追い風 (cap +20%). Banked dew stock
+         from existing saves applies here unchanged. */
+      var ddur = Math.round(120 * signF * (1 + evtBoostSat('dew', 0.2)));
       evtSpeedStart('orchard', 1.5, ddur, '実りを急ぐ露：果樹園の速度');
       text = '果樹園の巡りが速くなった（×1.5・' + ddur + '秒）';
     }else if(kind === 'gather'){
@@ -692,8 +699,11 @@
   /* alpha.160 (§6): the family boost names follow their
      successor events — song now feeds 鳥の追い風, bloom feeds
      香りに集う — and the three §7 strengthening families
-     (fever / rush / bonus) name the dew-side seats they feed. */
-  var VINE2_EVTBOOST_NAME = { sign:'兆し全般の強化', bloom:'香りに集うの恵みの強化', song:'鳥の追い風の恵みの強化', dew:'雫ボーナスの強化', fever:'フィーバー中の恵みの強化', rush:'精霊活性の期間の強化', bonus:'恵みの器の強化' };
+     (fever / rush / bonus) name the dew-side seats they feed.
+     alpha.160 adjustment: dew follows its event's lineage to
+     実りを急ぐ露 (its seat moved off the dew bonuses' payout),
+     and the new soil family names 大地の息吹. */
+  var VINE2_EVTBOOST_NAME = { sign:'兆し全般の強化', bloom:'香りに集うの恵みの強化', song:'鳥の追い風の恵みの強化', dew:'実りを急ぐ露の恵みの強化', soil:'大地の息吹の恵みの強化', fever:'フィーバー中の恵みの強化', rush:'精霊活性の期間の強化', bonus:'恵みの器の強化' };
   function vine2RewardText(q){
     var r = (q && q.reward) || {};
     var parts = [];
@@ -721,7 +731,7 @@
     if(r.rewardPow) parts.push('繰り返し報酬倍率 +' + v2Pct(r.rewardPow) + '%');
     if(r.eventPower) parts.push('兆しの力 +' + r.eventPower);
     if(r.evtBoost && typeof r.evtBoost === 'object'){
-      ['sign','bloom','song','dew','fever','rush','bonus'].forEach(function(k){
+      ['sign','bloom','song','dew','soil','fever','rush','bonus'].forEach(function(k){
         var amt = Number(r.evtBoost[k]);
         if(isFinite(amt) && amt) parts.push((VINE2_EVTBOOST_NAME[k] || k) + ' +' + v2Pct(amt) + '%');
       });
@@ -913,6 +923,9 @@
      keeps its own prog / count and resumes where it left off. */
   var VINE2_TIER_LABELS = ['Ⅰ','Ⅱ','Ⅲ','Ⅳ'];
   function vine2FrameRow(famDef){
+    /* alpha.160 adjustment: an unreleased family (see
+       vine2QuestGated) renders no row at all */
+    if(vine2FamGated(famDef)) return '';
     var fr = vine2FrameState(famDef.fam);
     var q = vine2FrameQuest(famDef);
     if(!q) return '';

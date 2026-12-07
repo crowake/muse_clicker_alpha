@@ -264,6 +264,20 @@
       desc:'溜めた露を巡りの途中で分け合い、乾いた場所を潤す。' },
     { id:'evtd4', kind:'repeat', reqType:'work', dir:'evt', fam:'露の雫を溜める', tier:4, name:'露の雫を溜めるⅣ', req:2500000000, reward:{ growth:6000, eventPower:8, evtBoost:{ dew:0.08 } },
       desc:'露の雫で小さな池ほどの潤いを溜めきる。' },
+    /* alpha.160 adjustment （あけ confirmed, 2026-12-07): the
+       soil event's own family — 大地の息吹 was the one reworked
+       vine event left without a corresponding quest family.
+       Same ladder as evtf / evts / evtd; its banked boost (soil)
+       lands on 大地の息吹's duration through the same
+       saturating shape as song / dew (cap +20%). */
+    { id:'evso1', kind:'repeat', reqType:'work', dir:'evt', fam:'大地の息吹を集める', tier:1, name:'大地の息吹を集めるⅠ', req:750000, reward:{ growth:60, eventPower:1, evtBoost:{ soil:0.01 } },
+      desc:'土の匂いのする風を、蔦の先でそっと集めてくる。' },
+    { id:'evso2', kind:'repeat', reqType:'work', dir:'evt', fam:'大地の息吹を集める', tier:2, name:'大地の息吹を集めるⅡ', req:25000000, reward:{ growth:300, eventPower:1, evtBoost:{ soil:0.01 } },
+      desc:'集めた息吹を根の巡りに流し、大地の巡りを助ける。' },
+    { id:'evso3', kind:'repeat', reqType:'work', dir:'evt', fam:'大地の息吹を集める', tier:3, name:'大地の息吹を集めるⅢ', req:300000000, reward:{ growth:1500, eventPower:3, evtBoost:{ soil:0.03 } },
+      desc:'深い土の層の呼吸まで感じ取り、息吹の通り道を広げる。' },
+    { id:'evso4', kind:'repeat', reqType:'work', dir:'evt', fam:'大地の息吹を集める', tier:4, name:'大地の息吹を集めるⅣ', req:2500000000, reward:{ growth:6000, eventPower:8, evtBoost:{ soil:0.08 } },
+      desc:'森の大地そのものの息吹を、一つの巡りに集約する。' },
     /* alpha.160 (§7): the dew-side events' own strengthening
        families — the vine quests that make the ORIGINAL
        events stronger, beside the four families above that
@@ -275,22 +289,32 @@
        lives (the multiplier itself is never fattened),
        rush -> the spirit rush's duration, bonus -> the dew
        bonuses' payout. Requirements / growth / eventPower
-       mirror the evtf family (PROVISIONAL, tight side). */
-    { id:'evfe1', kind:'repeat', reqType:'work', dir:'evt', fam:'花の熱を集める', tier:1, name:'花の熱を集めるⅠ', req:750000, reward:{ growth:60, eventPower:1, evtBoost:{ fever:0.02 } },
+       mirror the evtf family (PROVISIONAL, tight side).
+       alpha.160 adjustment （あけ confirmed, 2026-12-07): the
+       fever and rush families were NOT part of the confirmed
+       ask — they stay implemented but UNRELEASED, gated behind
+       the single flag 'evtFams2' (gateFlag on every tier): while
+       no oqFlag of that name is set, the families never render,
+       never occupy a parallel slot and never advance or
+       complete (see vine2QuestGated). The bonus family, which
+       answers the confirmed ask, is live from the start.
+       Setting vine2.oqFlags.evtFams2 releases both families
+       exactly as implemented. */
+    { id:'evfe1', kind:'repeat', reqType:'work', dir:'evt', fam:'花の熱を集める', tier:1, name:'花の熱を集めるⅠ', req:750000, reward:{ growth:60, eventPower:1, evtBoost:{ fever:0.02 } }, gateFlag:'evtFams2',
       desc:'開いた花の熱を、蔦の先でそっと集めてくる。' },
-    { id:'evfe2', kind:'repeat', reqType:'work', dir:'evt', fam:'花の熱を集める', tier:2, name:'花の熱を集めるⅡ', req:25000000, reward:{ growth:300, eventPower:1, evtBoost:{ fever:0.02 } },
+    { id:'evfe2', kind:'repeat', reqType:'work', dir:'evt', fam:'花の熱を集める', tier:2, name:'花の熱を集めるⅡ', req:25000000, reward:{ growth:300, eventPower:1, evtBoost:{ fever:0.02 } }, gateFlag:'evtFams2',
       desc:'集めた熱を逃がさないよう、花壇の巡りに編み込んでいく。' },
-    { id:'evfe3', kind:'repeat', reqType:'work', dir:'evt', fam:'花の熱を集める', tier:3, name:'花の熱を集めるⅢ', req:300000000, reward:{ growth:1500, eventPower:3, evtBoost:{ fever:0.05 } },
+    { id:'evfe3', kind:'repeat', reqType:'work', dir:'evt', fam:'花の熱を集める', tier:3, name:'花の熱を集めるⅢ', req:300000000, reward:{ growth:1500, eventPower:3, evtBoost:{ fever:0.05 } }, gateFlag:'evtFams2',
       desc:'季節の熱を重ね合わせ、フィーバーの間の実りを濃くする。' },
-    { id:'evfe4', kind:'repeat', reqType:'work', dir:'evt', fam:'花の熱を集める', tier:4, name:'花の熱を集めるⅣ', req:2500000000, reward:{ growth:6000, eventPower:8, evtBoost:{ fever:0.12 } },
+    { id:'evfe4', kind:'repeat', reqType:'work', dir:'evt', fam:'花の熱を集める', tier:4, name:'花の熱を集めるⅣ', req:2500000000, reward:{ growth:6000, eventPower:8, evtBoost:{ fever:0.12 } }, gateFlag:'evtFams2',
       desc:'森の花すべての熱を、一つの巡りに集約する。' },
-    { id:'evru1', kind:'repeat', reqType:'work', dir:'evt', fam:'精霊の輪を広げる', tier:1, name:'精霊の輪を広げるⅠ', req:750000, reward:{ growth:60, eventPower:1, evtBoost:{ rush:0.02 } },
+    { id:'evru1', kind:'repeat', reqType:'work', dir:'evt', fam:'精霊の輪を広げる', tier:1, name:'精霊の輪を広げるⅠ', req:750000, reward:{ growth:60, eventPower:1, evtBoost:{ rush:0.02 } }, gateFlag:'evtFams2',
       desc:'精霊たちの輪に蔦を添わせ、輪の広がりを助ける。' },
-    { id:'evru2', kind:'repeat', reqType:'work', dir:'evt', fam:'精霊の輪を広げる', tier:2, name:'精霊の輪を広げるⅡ', req:25000000, reward:{ growth:300, eventPower:1, evtBoost:{ rush:0.02 } },
+    { id:'evru2', kind:'repeat', reqType:'work', dir:'evt', fam:'精霊の輪を広げる', tier:2, name:'精霊の輪を広げるⅡ', req:25000000, reward:{ growth:300, eventPower:1, evtBoost:{ rush:0.02 } }, gateFlag:'evtFams2',
       desc:'輪の外の精霊にも声をかけ、活性の時間を延ばしていく。' },
-    { id:'evru3', kind:'repeat', reqType:'work', dir:'evt', fam:'精霊の輪を広げる', tier:3, name:'精霊の輪を広げるⅢ', req:300000000, reward:{ growth:1500, eventPower:3, evtBoost:{ rush:0.05 } },
+    { id:'evru3', kind:'repeat', reqType:'work', dir:'evt', fam:'精霊の輪を広げる', tier:3, name:'精霊の輪を広げるⅢ', req:300000000, reward:{ growth:1500, eventPower:3, evtBoost:{ rush:0.05 } }, gateFlag:'evtFams2',
       desc:'庭じゅうの精霊を一つの輪に迎え入れ、騒ぎを長く保つ。' },
-    { id:'evru4', kind:'repeat', reqType:'work', dir:'evt', fam:'精霊の輪を広げる', tier:4, name:'精霊の輪を広げるⅣ', req:2500000000, reward:{ growth:6000, eventPower:8, evtBoost:{ rush:0.12 } },
+    { id:'evru4', kind:'repeat', reqType:'work', dir:'evt', fam:'精霊の輪を広げる', tier:4, name:'精霊の輪を広げるⅣ', req:2500000000, reward:{ growth:6000, eventPower:8, evtBoost:{ rush:0.12 } }, gateFlag:'evtFams2',
       desc:'森じゅうの精霊が輪になって、長い活性を支える。' },
     { id:'evbo1', kind:'repeat', reqType:'work', dir:'evt', fam:'恵みの器を満たす', tier:1, name:'恵みの器を満たすⅠ', req:750000, reward:{ growth:60, eventPower:1, evtBoost:{ bonus:0.02 } },
       desc:'恵みを受け止める器を、蔦で編んで大きくしていく。' },
@@ -405,6 +429,7 @@
      the selected load (its state then reads st 'prog'); every
      other quest keeps the plain checkbox test. */
   function vine2QuestActive(q){
+    if(vine2QuestGated(q)) return false;
     var s = vine2().quests && vine2().quests[q.id];
     var fd = vine2FrameDefFor(q);
     if(fd){
@@ -443,6 +468,7 @@
     });
   }
   function vine2FrameCanCheck(famDef){
+    if(vine2FamGated(famDef)) return false;
     var fr = vine2FrameState(famDef.fam);
     if(fr.on) return true;
     if(!vine2SideUnlocked()) return false;
@@ -528,10 +554,10 @@
   /* beta.19: evtBoost holds the named-event boosts banked by the
      event-direction repeatable families （気配を集める -> sign,
      花の香りを運ぶ -> bloom, 鳥の歌を集める -> song, 露の雫を溜める
-     -> dew). Read through this accessor everywhere: a missing or
-     broken vine2 / evtBoost reads as 0 and never throws — the
-     main game's bonusGain calls it on saves where the vine phase
-     may not even be unlocked yet. */
+     -> dew, 大地の息吹を集める -> soil). Read through this
+     accessor everywhere: a missing or broken vine2 / evtBoost
+     reads as 0 and never throws — the event code calls it on
+     saves where the vine phase may not even be unlocked yet. */
   function vine2EvtBoost(key){
     var v2 = state.vine2;
     if(!v2 || !v2.evtBoost || typeof v2.evtBoost !== 'object') return 0;
@@ -852,7 +878,7 @@
        slot, like one quest did before; its unselected tiers
        never count. Main / once / cycle quests count themselves
        as before. */
-    VINE2_FAMILIES.forEach(function(f){ if(vine2FrameState(f.fam).on) n++; });
+    VINE2_FAMILIES.forEach(function(f){ if(vine2FamGated(f)) return; if(vine2FrameState(f.fam).on) n++; });
     VINE_QUESTS.forEach(function(q){
       if(vine2FrameDefFor(q)) return;
       var s = vine2().quests && vine2().quests[q.id];
@@ -879,6 +905,7 @@
        their own weight as before. */
     VINE_QUESTS.forEach(function(q){ if(vine2QuestActive(q)) n += vine2QuestWeight(q); });
     VINE2_FAMILIES.forEach(function(f){
+      if(vine2FamGated(f)) return;
       var fr = vine2FrameState(f.fam);
       if(fr.on){
         var q = vine2FrameQuest(f);
@@ -916,6 +943,24 @@
     return null;
   }
   function vine2SideUnlocked(){ var s = vine2().quests && vine2().quests.mq5; return !!(s && s.st === 'done'); }
+  /* alpha.160 adjustment: an UNRELEASED quest — gateFlag set and
+     the flag not yet granted — is fully inert. The pre-existing
+     gateFlag checks already keep it out of vine2QuestVisible and
+     vine2CanStart; vine2QuestGated extends the same gate to
+     activity (the online tick and the offline settlement both
+     route through vine2QuestActive), to the parallel-slot count,
+     to the frame weight total and to the board's frame rows, so
+     a save that checked such a family before the gate existed
+     cannot advance it, complete it or let it hold a slot. One
+     flag releases it: granting vine2.oqFlags[<gateFlag>] makes
+     every gate pass again, with defs and banked state untouched. */
+  function vine2QuestGated(q){
+    return !!(q && q.gateFlag && !(vine2().oqFlags && vine2().oqFlags[q.gateFlag]));
+  }
+  function vine2FamGated(famDef){
+    var q = famDef && famDef.tiers && famDef.tiers[1];
+    return vine2QuestGated(q || null);
+  }
   function vine2QuestVisible(q){
     if(q.kind === 'main') return vine2CurrentMain() === q;
     if(!vine2SideUnlocked()) return false;
@@ -1312,7 +1357,7 @@
          bonus) bank through this same loop — the offline
          settler's bank (28-vine2-events.js) already iterates
          every key generically; the two paths must agree. */
-      ['dew','bloom','song','sign','fever','rush','bonus'].forEach(function(k){
+      ['dew','bloom','song','sign','soil','fever','rush','bonus'].forEach(function(k){
         var amt = Number(r.evtBoost[k]);
         if(isFinite(amt) && amt) v2.evtBoost[k] = (Number(v2.evtBoost[k]) || 0) + amt * rm;
       });
