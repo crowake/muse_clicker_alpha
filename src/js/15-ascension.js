@@ -18,6 +18,13 @@
     var bd = coreBreakdown(capAscensionNow());
     var pend = bd.total;
     var req = ascRequirement();
+    /* alpha.163: the card note's requirement value is filled here
+       through fmt() so it follows the notation setting (the static
+       text used to hardcode 1億, outside the setting entirely).
+       renderAscInfo runs on every refresh, and the notation buttons
+       call refresh(), so a notation switch updates the note too. */
+    var reqEl = $('ascReqVal');
+    if(reqEl) reqEl.textContent = fmt(req);
     var info = '';
     if(canAscend()){
       info = coreForecastHTML(bd);
