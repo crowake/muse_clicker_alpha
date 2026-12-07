@@ -79,6 +79,7 @@
       }
       if(critActive()){
         critCharge += dt * (0.30 + critCharge * 0.10);
+        if(critCharge > CRIT_CHARGE_MAX) critCharge = CRIT_CHARGE_MAX; /* alpha.156: the timer's cap (see 08-derived.js) */
         critT += dt; /* the zone's single clock: drives the warning演出 only */
         if(now - lastCritLineAt > 3500){ lastCritLineAt = now; say(critLine(), 'crit'); }
       }

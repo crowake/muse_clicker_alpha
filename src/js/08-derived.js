@@ -273,6 +273,31 @@
      is staged by critT alone — never by the charge — so her panic
      follows the one timer, like every other式 in the design. */
   var critT = 0;
+  /* alpha.156: the charge now has a CAP (Ake, 2026-12-07: the
+     primal timer gets a ceiling for now — no redesign of the
+     timer itself). The accumulation in the main loop
+     (dC/dt = 0.30 + 0.10*C, i.e. C(t) = 3*(e^{0.1t} - 1)) is
+     exponential in time-in-zone and was unbounded: while the
+     ceiling's re-arm gate holds a thick save's cap event back
+     (up to CAP_REARM_S = 300s of live time), the charge compounds
+     to ~3e13 of production log, and any measurement of a
+     zone-active save lands wherever the wall clock happened to
+     stop — the runaway behind the tsugumi golden scatter.
+     The cap is sized so the timer's total production influence
+     converges at about e500: the zone is entered at CRIT_LOG
+     (e250) and the charge adds directly onto the production
+     log, so a charge of 250 tops the zone's production out at
+     roughly e(250 + 250) = e500. On the game's own
+     production-to-cores yardstick (pendingMystery: 1 core at the
+     old ceiling, +1 per full 10 orders beyond it), e500 reads
+     as 1 + (500 - 308.26)/10 ~= 20 primal cores per run — the
+     most the timer may ever be worth. Normal play never reaches
+     the cap: the charge crosses the ceiling's +58.26 log at
+     ~30.2s, well before it would reach 250 at ~44.3s, so the
+     road to the ceiling keeps its exact old timing; the cap
+     binds only in the degenerate windows (re-arm holds,
+     measurement drives) it exists to close. */
+  var CRIT_CHARGE_MAX = 250;
   /* Panic stage thresholds on critT (seconds, provisional): stage 2
      once the anomaly has had time to spread (10 min in), stage 3 at
      the ~30 min mark where the cascade's last layer (soil) jumps. */
