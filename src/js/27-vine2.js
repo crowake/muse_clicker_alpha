@@ -1308,7 +1308,11 @@
        — a repeatable stack like any other, so rm scales it too. */
     if(r.evtBoost && typeof r.evtBoost === 'object'){
       if(!v2.evtBoost || typeof v2.evtBoost !== 'object') v2.evtBoost = { dew:0, bloom:0, song:0, sign:0 };
-      ['dew','bloom','song','sign'].forEach(function(k){
+      /* alpha.160: the §7 strengthening keys (fever / rush /
+         bonus) bank through this same loop — the offline
+         settler's bank (28-vine2-events.js) already iterates
+         every key generically; the two paths must agree. */
+      ['dew','bloom','song','sign','fever','rush','bonus'].forEach(function(k){
         var amt = Number(r.evtBoost[k]);
         if(isFinite(amt) && amt) v2.evtBoost[k] = (Number(v2.evtBoost[k]) || 0) + amt * rm;
       });
