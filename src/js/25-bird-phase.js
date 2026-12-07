@@ -1305,7 +1305,7 @@
       info.className = 'note';
       info.style.marginBottom = '12px';
       if(d.job === 'breed'){
-        info.textContent = '増殖は ' + fmtTime(breedIntervalSec(d.type)) + ' に1回、' + breedYieldCount() + ' 個ずつ増える仕事よ（間隔は実績や恵み、品種レベルと特化パッシブで縮むわ）。実るたび、その種の品種改良にも微かな進み（1個につき +' + BPHASE.BREED_MICRO_PT + 'pt）が入るの。特化型を対象にすると、特化型の在庫へ増えていくわ。';
+        info.textContent = '増殖は ' + fmtTime(breedIntervalSec(d.type)) + ' に1回、' + breedYieldCount() + ' 個ずつ増える仕事よ（間隔は実績や恵み、品種レベルと特化の種類（増殖間隔）で縮むわ）。実るたび、その種の品種改良にも微かな進み（1個につき +' + BPHASE.BREED_MICRO_PT + 'pt）が入るの。特化型を対象にすると、その種類の特化型の在庫へ増えていくわ。';
       }else{
         info.textContent = '特化型の作成は ' + fmtTime(BPHASE.CRAFT_SECONDS / spKindCraftSpeedDiv()) + ' かかる土壌タイプの仕事——タップでは縮まらないわ（時間は「特化作成の速度」の種類で縮むの）。材料は ' + seedDef(d.type).name + ' ' + BPHASE.CRAFT_COST + ' 個／回で、消費は各回の開始時に1回だけ。作るたび、材料にした種類（ルーツ）の品種改良に ' + Math.round(BPHASE.CRAFT_VPROGRESS * craftEffMult() * improveEffMult()) + 'pt の進みが入るの。指示しておけば自動で繰り返すけれど、材料が足りない間は待機して、揃い次第その場で再開するわ。';
       }

@@ -28,6 +28,9 @@
     if(catId === 'fruit') return fruitUnlocked();
     if(catId === 'bird') return birdUnlocked();
     if(catId === 'improve') return varietyUnlocked();
+    /* alpha.153: 特化の種類は鳥の特化作成から生まれるので、
+       ゲートは鳥フェーズの解放そのもの（品種改良より手前）。 */
+    if(catId === 'spec') return birdUnlocked();
     if(catId === 'vine' || catId === 'replant') return vineUnlocked();
     return true;
   }

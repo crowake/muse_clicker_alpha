@@ -117,7 +117,7 @@
        であり、周回ごとの買い直し対象ではない（2026-12-05 の
        決定）。購入済みセーブへは migrateFlockV1 が対応ノードを
        付与するので、鳥の数が減ることはない。 */
-    { id:'breedswift', name:'速翼の恵み',    costLog:186, breedFast:true,         desc:'鳥たちの翼に速さの加護。この周回、増殖の刻みが 3分に1回 まで短くなる（実績の第1段と重なる・品種連動や特化パッシブの短縮とは別枠）。' },
+    { id:'breedswift', name:'速翼の恵み',    costLog:186, breedFast:true,         desc:'鳥たちの翼に速さの加護。この周回、増殖の刻みが 3分に1回 まで短くなる（実績の第1段と重なる・品種連動や特化の種類（増殖間隔）の短縮とは別枠）。' },
     { id:'breedplenty', name:'豊穣の翼',     costLog:193, breedYield:true,        desc:'豊穣を運ぶ翼の加護。この周回、増殖で実る種が 1回に 3個 になる（実績の第1段と重なる）。' },
     { id:'voidgarden', name:'虚空の庭園',   costLog:161, mult:{flower:25},       desc:'虚空に浮かぶ庭園。この周回、花のごほうびが大きく跳ね上がる。' },
     { id:'genesisseed', name:'創世の種子',  costLog:179, mult:{all:10},          desc:'世界を創る種子。この周回、すべての生産が跳ね上がる。' },
