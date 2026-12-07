@@ -18,6 +18,12 @@
      their game effects are unchanged. */
   var rfStampBudget = 0;
   var RF_STAMP_BUDGET_MAX = 1600;
+  /* alpha.165: while a background-return re-stamp is running,
+     the budget's ghost-fade is suppressed (see recoverVineCanvas
+     below) — the fade exists to thin LIVE growth, and charging
+     it against a restore would thin the very thicket being
+     brought back. */
+  var rfRestoreFlush = false;
   function flushVineVisuals(){
     if(!rfReady.stamp) return;
     for(var i = 0; i < tendrils.length; i++){
@@ -32,13 +38,65 @@
         var a = t.pts[t.drawn], b = t.pts[t.drawn + 1];
         if(painted) rfStampSegment(a.x, a.y, b.x, b.y, t.tone);
         t.drawn++;
-        if(painted && ++rfStampBudget >= RF_STAMP_BUDGET_MAX){ rfStampBudget = 0; rfVineFade(0.12); }
+        if(painted && ++rfStampBudget >= RF_STAMP_BUDGET_MAX){ rfStampBudget = 0; if(!rfRestoreFlush) rfVineFade(0.12); }
       }
     }
     /* fully grown, fully stamped tendrils retire from the array
        (their pixels stay on the canvas until a fade takes them);
        the active tendril is always the last one and never retires */
     while(tendrils.length > 48 && tendrils[0].drawn >= tendrils[0].pts.length - 1) tendrils.shift();
+  }
+  /* alpha.165: background-return recovery for the stamp layer.
+     The layer is strictly incremental (P1/P3): a segment is
+     stamped exactly once, when t.drawn passes it, and what is
+     on the canvas is never drawn again. That contract has no
+     answer to the canvas BITMAP going away — and on a phone it
+     can: while the tab sits backgrounded, mobile Chrome may
+     evict a canvas's backing store under memory pressure. The
+     pts arrays (the source of truth, P5) survive, but with
+     every t.drawn already at its high-water mark nothing ever
+     repaints, so the thicket stays gone while the game plays
+     on (measured on alpha.164: 900 stamped segments lost, 6s
+     of normal play repainted only the 12 new ones). The resets
+     that call resetVineVisuals (ascension / import) never hit
+     this because they wipe tendrils together with the canvas.
+     Detection: with a real thicket standing (>= 40 painted
+     drawn segments — stamps are >= 26px wide and overlap, so a
+     standing thicket always leaves alpha somewhere), a strided
+     readback that finds NO alpha anywhere means the bitmap is
+     gone. A young forest skips the check: little to restore,
+     and new growth covers it quickly anyway. The restore
+     simply rewinds t.drawn and lets flushVineVisuals re-stamp
+     from the pts arrays, budget fade suppressed. Baked leaves
+     and baked flowers were pixels only — no source of truth
+     survives for them, so they are not restored; they regrow.
+     recoverFrameVisuals is the shared entry the main loop
+     calls on visibility return / pageshow (40-main-loop.js). */
+  function vineCanvasLost(){
+    if(!rfReady.stamp) return false;
+    var painted = 0;
+    for(var i = 0; i < tendrils.length; i++){
+      var t = tendrils[i];
+      if((typeof vineStrandPainted === 'function') ? vineStrandPainted(t.rk) : true) painted += t.drawn;
+    }
+    if(painted < 40) return false;
+    var d;
+    try{ d = rfVineCtx().getImageData(0, 0, vineCanvas.width, vineCanvas.height).data; }
+    catch(e){ return false; }
+    for(var p = 3; p < d.length; p += 28){ if(d[p] > 0) return false; }
+    return true;
+  }
+  function recoverVineCanvas(){
+    if(!vineCanvasLost()) return false;
+    for(var i = 0; i < tendrils.length; i++) tendrils[i].drawn = 0;
+    rfRestoreFlush = true;
+    try{ flushVineVisuals(); } finally { rfRestoreFlush = false; }
+    rfStampBudget = 0;
+    return true;
+  }
+  function recoverFrameVisuals(){
+    if(typeof portraitRecover === 'function') portraitRecover();
+    recoverVineCanvas();
   }
   function newTendril(){
     var x = 30 + Math.random() * (W - 60);

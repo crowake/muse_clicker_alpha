@@ -156,6 +156,22 @@
   }, 5125);
   window.addEventListener('beforeunload', function(){ saveGame(true); });
   document.addEventListener('visibilitychange', function(){ if(document.hidden) saveGame(true); });
+  /* alpha.165: the frame's paint has no such anchor — while the
+     tab sat backgrounded, the browser may have discarded the
+     portrait's decoded bitmap and/or the canvases' backing
+     stores, and the incremental painters never redraw what they
+     already painted (see portraitRecover in 10-presentation.js
+     and recoverVineCanvas in 12-classic-layer.js). On return,
+     check and restore. The checks are detection-gated, so an
+     intact frame costs one readback and an img decode() probe.
+     pageshow covers the bfcache restore, where visibility may
+     never have toggled. */
+  document.addEventListener('visibilitychange', function(){
+    if(!document.hidden && typeof recoverFrameVisuals === 'function') recoverFrameVisuals();
+  });
+  window.addEventListener('pageshow', function(){
+    if(typeof recoverFrameVisuals === 'function') recoverFrameVisuals();
+  });
   /* if another screen writes a newer save while this one is open,
      this screen is stale from that moment: flag it at once, so
      its next autosave is already stopped (saveGame double-checks
