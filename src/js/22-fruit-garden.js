@@ -503,6 +503,13 @@
       });
     }
     applyFruitTabSections();
+    /* alpha.158: the plots subtab's news settles here too —
+       applyFruitTab runs on every garden render that passes
+       the signature guard (and the tab is part of the
+       signature, so a tab switch always reaches this), while
+       renderFruit alone is only driven by plant ticks and
+       harvest actions. Same hook, two doors. */
+    if(paneOpen('fruit') && fruitTabNow() === 'plots' && typeof clearNewsSubtab === 'function') clearNewsSubtab('fruit:plots');
   }
   (function initFruitSubtabs(){
     var bar = $('fruitSubtabs');
