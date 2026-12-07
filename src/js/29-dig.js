@@ -1337,12 +1337,18 @@
   function renderDig(force){
     var dbox = $('digBox'), ebox = $('equipBox');
     if(!dbox || !ebox) return;
-    /* beta.51 (spec §7): the soil tab's 新規 badge is driven on
-       every render pass, pane open or not — it lights the moment
-       excavation opens and clears once the soil pane has been
-       opened (renderSoil marks it seen there) */
+    /* beta.51 (spec §7) / alpha.158: the soil tab's 新規 badge
+       is driven on every render pass, pane open or not. It is
+       the soil pane's main-side marker — the sum of its
+       subtabs' pending notifications （あけ決定 2026-12-05):
+       the soil subtab's 'soil' news, the dig subtab's
+       'digfollow' news and the device-local dig marker. It
+       lights the moment any of them appears and clears when
+       the last one is seen (renderSoil settles each on its
+       own subtab now — the dig marker no longer clears at
+       the pane opening). */
     var tabNew = $('soilTabNew');
-    if(tabNew){ var want = digUnseen() ? '' : 'none'; if(tabNew.style.display !== want) tabNew.style.display = want; }
+    if(tabNew){ var want = (digUnseen() || (state.news && (state.news['soil'] || state.news['digfollow']))) ? '' : 'none'; if(tabNew.style.display !== want) tabNew.style.display = want; }
     if(!digUnlocked()){ dbox.style.display = 'none'; ebox.style.display = 'none'; digSig = ''; return; }
     dbox.style.display = '';
     ebox.style.display = '';

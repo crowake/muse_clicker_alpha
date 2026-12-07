@@ -314,6 +314,16 @@
     var box = $('fruitBox');
     if(box) box.style.display = fruitUnlocked() ? '' : 'none';
     if(!fruitUnlocked()){ var orb0 = $('fruitOrb'); if(orb0) orb0.style.display = 'none'; var gm0 = $('gardenManage'); if(gm0) gm0.innerHTML = ''; return; }
+    /* alpha.158 （あけ決定 2026-12-05): the subtab rule — the
+       plot news lives under the 区画 subtab and clears when
+       that subtab is shown, not when the pane opens (the
+       pane-level 'fruit' key still clears at the pane
+       opening, through its registry clear point). Here, not
+       in applyFruitTab: renderGarden's signature guard can
+       skip a rebuild — and with it the apply call — on a
+       pane opening where nothing else moved, while this
+       pass runs on the main loop's cadence regardless. */
+    if(paneOpen('fruit') && fruitTabNow() === 'plots') clearNewsSubtab('fruit:plots');
     var status = $('fruitStatus'), hBtn = $('fruitHarvest'), pBtn = $('fruitPlant');
     if(!status) return;
     if(state.fruit && !state.fruit.nextAt) state.fruit.nextAt = Date.now() + beeTimerDurationMs(fruitCycleMs());

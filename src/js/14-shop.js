@@ -23,6 +23,12 @@
       b.classList.toggle('active', on2);
       b.setAttribute('aria-pressed', on2 ? 'true' : 'false');
     });
+    /* alpha.158 （あけ決定 2026-12-05): the subtab rule — the
+       shown subtab's news clears here, at the moment the
+       subtab is what the open pane displays (pane open on
+       this subtab, or a switch onto it); the other subtab's
+       news survives a pane opening untouched. */
+    if(paneOpen('shop')) clearNewsSubtab('shop:' + t);
   }
   function buildShop(){
     var subBar = $('shopSubtabs');

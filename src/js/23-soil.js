@@ -669,13 +669,27 @@
     $('stSoil').textContent = lv + ' 段';
     if(!force && !paneOpen('soil')) return;
     var nt = $('soilNew');
-    /* beta.51 (spec §7): this block only runs while the soil
-       pane is open (or forced) — so reaching it with the pane
-       open is exactly "the player has seen the soil pane", and
-       the dig marker is marked seen here. The card's newtag
-       lights for the dig opening over the same span as the tab
-       badge (digUnseen), alongside the soil news tag as before. */
-    if(paneOpen('soil')) digSeenSet();
+    /* beta.51 (spec §7) / alpha.158 （あけ決定 2026-12-05):
+       the subtab rule — a subtab's news clears when THAT
+       subtab is shown, not when the pane opens. The dig
+       marker is the case the rule was decided for: until
+       alpha.158 the pane opening settled it (the old line
+       below this comment); now only the 発掘 subtab being
+       shown marks it seen, and the soil / dig news keys
+       clear on their own subtabs the same way. This block
+       only runs while the soil pane is open (or forced).
+       The card's newtag lights for the dig opening over the
+       same span as the tab badge (digUnseen), alongside the
+       soil news tag as before. */
+    if(paneOpen('soil')){
+      var stab = soilTabNow();
+      if(stab === 'dig'){
+        clearNewsSubtab('soil:dig');
+        if(digUnseen()){ digSeenSet(); renderNewsBadges(); }
+      }else if(stab === 'soil'){
+        clearNewsSubtab('soil:soil');
+      }
+    }
     if(nt) nt.style.display = ((state.news && state.news['soil']) || digUnseen()) ? '' : 'none';
     var sumEl = $('soilSummary');
     if(sumEl){

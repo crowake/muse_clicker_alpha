@@ -8,8 +8,11 @@
     var page = $('page-' + name);
     if(page) page.classList.add('active');
     /* Opening a tab means the player has seen its items: that
-       category's 新規 badges clear (the log entry stays). */
-    if(name === 'shop') clearNews(SHOP_NEWS_PREFIXES);
+       category's 新規 badges clear (the log entry stays).
+       alpha.158: the shop page no longer exists as a tab page
+       (it is a drawer pane); its news clears per subtab from
+       applyShopTab, like the pane opening below. */
+    if(name === 'shop') applyShopTab();
     if(name === 'asc') clearNews(ASC_NEWS_PREFIXES);
     if(name === 'ach') renderAchievements();
     if(name === 'wiki') renderWiki();
@@ -183,11 +186,15 @@
     if(typeof toastDrawerBegin === 'function') toastDrawerBegin();
     /* opening a panel means the player has seen its items: that
        category's 新規 badges clear (the log entry stays), the
-       same rule the old tabs applied */
-    if(key === 'shop') clearNews(SHOP_NEWS_PREFIXES);
+       same rule the old tabs applied.
+       alpha.158 （あけ決定 2026-12-05): panes with subtabs no
+       longer settle everything at the opening — applyShopTab /
+       renderSoil settle only the subtab actually shown, and
+       the rest waits for its own subtab to be opened. */
+    if(key === 'shop') applyShopTab();
     if(key === 'asc'){ clearNews(ASC_NEWS_PREFIXES); renderTree(); }
     if(key === 'bee') clearNewsAt('panel:bee');
-    if(key === 'soil'){ clearNewsAt('panel:soil'); renderSoil(true); }
+    if(key === 'soil'){ renderSoil(true); }
     if(key === 'fruit'){ clearNewsAt('panel:fruit'); renderFruit(true); }
     if(key === 'bird'){ clearNewsAt('panel:bird'); renderBird(true); }
     if(key === 'vine'){ clearNewsAt('panel:vine'); renderVine(true); }

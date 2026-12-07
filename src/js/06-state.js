@@ -1893,6 +1893,15 @@
        Sanitizes to 'soil' on old saves — the section the pane
        has always opened with. Display only. */
     { key:'soilTab',        def:'soil',   type:'string', values:['soil','dig','equip'], fix:'enum' },
+    /* alpha.158: the settings page's remembered subtab, same
+       mould ('play' = ゲームプレイ / 'view' = 描画・音 /
+       'notify' = 通知). The settings page is a tab page, not
+       a drawer pane, so its bar stays inside the settings
+       card (no PANEL_SUBTABS relocation); the mould — a bar,
+       a persisted key, an apply function owned by the page's
+       own code (34-settings) — is the panes' own. Sanitizes
+       to 'play' on old saves. Display only. */
+    { key:'settingsTab',    def:'play',   type:'string', values:['play','view','notify'], fix:'enum' },
     /* alpha.129: the equipment inventory's remembered cell /
        row sizes for the mail-style UI — one key per view mode,
        in the digView mould ('A' = large / 'B' = standard /

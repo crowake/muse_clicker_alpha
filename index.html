@@ -83,7 +83,7 @@ if ('serviceWorker' in navigator) {
           <h2>果実園<button class="helpbtn" type="button" data-help="help-fruit" aria-label="果実と種のヘルプ">？</button></h2>
           <p class="note">株は成熟してから15分ごとに実を実らせるわ。収穫と植え付けはここでできるの。詳しくはヘルプへ。</p>
           <div class="subtabs" id="fruitSubtabs" aria-label="果実園の切り替え">
-            <button type="button" data-fruittab="plots">区画</button>
+            <button type="button" data-fruittab="plots">区画<span class="newcnt" id="newsCntFruitPlots"></span></button>
             <button type="button" data-fruittab="stock">所持種</button>
             <button type="button" data-fruittab="passive">パッシブ</button>
           </div>
@@ -107,11 +107,11 @@ if ('serviceWorker' in navigator) {
   <nav class="taskbar" id="taskbar" aria-label="メニュー">
     <div class="taskbar-inner">
       <button type="button" class="task-btn" data-panel="shop" id="taskShop" aria-haspopup="true" aria-expanded="false">購入<span class="newcnt" id="newsCntShop"></span></button>
-      <button type="button" class="task-btn" data-panel="bee" id="taskBee" style="display:none;" aria-haspopup="true" aria-expanded="false">蜂</button>
+      <button type="button" class="task-btn" data-panel="bee" id="taskBee" style="display:none;" aria-haspopup="true" aria-expanded="false">蜂<span class="newcnt" id="newsCntBee"></span></button>
       <button type="button" class="task-btn" data-panel="soil" id="taskSoil" style="display:none;" aria-haspopup="true" aria-expanded="false">土壌<span class="newtag" id="soilTabNew" style="display:none;">新規</span></button>
-      <button type="button" class="task-btn" data-panel="fruit" id="taskFruit" style="display:none;" aria-haspopup="true" aria-expanded="false">果実園</button>
-      <button type="button" class="task-btn" data-panel="bird" id="taskBird" style="display:none;" aria-haspopup="true" aria-expanded="false">鳥</button>
-      <button type="button" class="task-btn" data-panel="vine" id="taskVine" style="display:none;" aria-haspopup="true" aria-expanded="false">蔦</button>
+      <button type="button" class="task-btn" data-panel="fruit" id="taskFruit" style="display:none;" aria-haspopup="true" aria-expanded="false">果実園<span class="newcnt" id="newsCntFruit"></span></button>
+      <button type="button" class="task-btn" data-panel="bird" id="taskBird" style="display:none;" aria-haspopup="true" aria-expanded="false">鳥<span class="newcnt" id="newsCntBird"></span></button>
+      <button type="button" class="task-btn" data-panel="vine" id="taskVine" style="display:none;" aria-haspopup="true" aria-expanded="false">蔦<span class="newcnt" id="newsCntVine"></span></button>
       <button type="button" class="task-btn" data-panel="asc" id="taskAsc" aria-haspopup="true" aria-expanded="false">自然転輪<span class="newcnt" id="newsCntAsc"></span></button>
     </div>
   </nav>
@@ -179,8 +179,8 @@ if ('serviceWorker' in navigator) {
 
       <div class="tabpage" id="page-shop">
         <div class="subtabs" id="shopSubtabs" aria-label="購入の切り替え">
-          <button type="button" data-shoptab="upg">通常強化</button>
-          <button type="button" data-shoptab="once">恵み</button>
+          <button type="button" data-shoptab="upg">通常強化<span class="newcnt" id="newsCntShopUpg"></span></button>
+          <button type="button" data-shoptab="once">恵み<span class="newcnt" id="newsCntShopOnce"></span></button>
         </div>
         <div class="shop" id="shopUpgrades">
           <h2>森の恵み（通常強化）<button class="helpbtn" type="button" data-help="help-upgrades" aria-label="通常強化のヘルプ">？</button></h2>
@@ -249,8 +249,8 @@ if ('serviceWorker' in navigator) {
         <div class="shop" id="soilCard" style="display:none;">
           <h2>土壌<button class="helpbtn" type="button" data-help="help-soil" aria-label="土壌のヘルプ">？</button><span class="newtag" id="soilNew" style="display:none;">新規</span></h2>
           <div class="subtabs" id="soilSubtabs" aria-label="土壌の切り替え">
-            <button type="button" data-soiltab="soil">土壌</button>
-            <button type="button" data-soiltab="dig">発掘</button>
+            <button type="button" data-soiltab="soil">土壌<span class="newcnt" id="newsCntSoilSoil"></span></button>
+            <button type="button" data-soiltab="dig">発掘<span class="newcnt" id="newsCntSoilDig"></span></button>
             <button type="button" data-soiltab="equip">装備</button>
           </div>
           <div id="soilSecSoil">
@@ -1090,6 +1090,12 @@ if ('serviceWorker' in navigator) {
       <div class="tabpage" id="page-settings">
         <div class="card">
           <h2>設定<button class="helpbtn" type="button" data-help="help-save" aria-label="設定とセーブのヘルプ">？</button></h2>
+          <div class="subtabs" id="settingsSubtabs" aria-label="設定の切り替え">
+            <button type="button" data-settab="play">ゲームプレイ</button>
+            <button type="button" data-settab="view">描画・音</button>
+            <button type="button" data-settab="notify">通知</button>
+          </div>
+          <div id="settingsSecPlay">
           <div class="setrow">
             <div><div class="sname">プレイヤー名</div><div class="sdesc">ミューが呼ぶ名前。挨拶や呼びかけに反映されて、セーブにも残るわ。</div></div>
             <div class="seg">
@@ -1097,6 +1103,22 @@ if ('serviceWorker' in navigator) {
               <button type="button" id="nameApply" class="active">変更する</button>
             </div>
           </div>
+          <div class="setrow">
+            <div><div class="sname">オフラインプロセス</div><div class="sdesc">離れている間の進行を、次に開いたときに精算するかどうか。オフにすると、離れている間は森の時間が止まって、開いた時点から再開するわ。</div></div>
+            <div class="seg">
+              <button type="button" id="offlineOn">オン</button>
+              <button type="button" id="offlineOff">オフ</button>
+            </div>
+          </div>
+          <div class="setrow">
+            <div><div class="sname">まとめて解放の確認</div><div class="sdesc">ツリーのノードを前提込みでまとめて解放するとき、実行前に確認を出すかどうか。オフにすると、確認なしでそのまま解放されるわ。</div></div>
+            <div class="seg">
+              <button type="button" id="chainConfirmOn">オン</button>
+              <button type="button" id="chainConfirmOff">オフ</button>
+            </div>
+          </div>
+          </div>
+          <div id="settingsSecView">
           <div class="setrow">
             <div><div class="sname">数値表記</div><div class="sdesc">大きな数の見せ方を切り替えるわ。</div></div>
             <div class="seg">
@@ -1136,20 +1158,8 @@ if ('serviceWorker' in navigator) {
               <button type="button" id="vineDensityNone">なし</button>
             </div>
           </div>
-          <div class="setrow">
-            <div><div class="sname">オフラインプロセス</div><div class="sdesc">離れている間の進行を、次に開いたときに精算するかどうか。オフにすると、離れている間は森の時間が止まって、開いた時点から再開するわ。</div></div>
-            <div class="seg">
-              <button type="button" id="offlineOn">オン</button>
-              <button type="button" id="offlineOff">オフ</button>
-            </div>
           </div>
-          <div class="setrow">
-            <div><div class="sname">まとめて解放の確認</div><div class="sdesc">ツリーのノードを前提込みでまとめて解放するとき、実行前に確認を出すかどうか。オフにすると、確認なしでそのまま解放されるわ。</div></div>
-            <div class="seg">
-              <button type="button" id="chainConfirmOn">オン</button>
-              <button type="button" id="chainConfirmOff">オフ</button>
-            </div>
-          </div>
+          <div id="settingsSecNotify">
           <div class="setrow">
             <div><div class="sname">通知設定</div><div class="sdesc">トースト（画面に出る通知）を、種類ごとにオン・オフできるわ。発掘の発見だけ止める、みたいな細かい切り分けは専用の画面でどうぞ。保存の警告はここでは切れないの。</div></div>
             <div class="seg">
@@ -1190,6 +1200,7 @@ if ('serviceWorker' in navigator) {
               <span class="tms-unit">秒</span>
               <button type="button" id="toastMsPlus" aria-label="表示時間を0.5秒長くする">＋</button>
             </div>
+          </div>
           </div>
         </div>
         <div class="card">
