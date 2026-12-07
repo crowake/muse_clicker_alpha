@@ -342,7 +342,12 @@
     /* alpha.134: the tree's 受粉の巡り lane multiplies the
        pollinate demand itself (flowers visited per second) —
        processing speed, not yield; the gather side is untouched. */
-    var demG = (a.gather || 0) * dt, demP = (a.pollinate || 0) * dt * beeTreePollMult() * spKindPollSpeedMult();
+    /* alpha.160: 香りに集う (the reworked vine event) speeds
+       the bees' WORK itself while it lives — both demands
+       scale by it, so visits per second rise on both sides.
+       The auto-click job is a different seat and is untouched. */
+    var beeWorkBoost = (typeof evtSpeedMult === 'function') ? evtSpeedMult('bloombee') : 1;
+    var demG = (a.gather || 0) * dt * beeWorkBoost, demP = (a.pollinate || 0) * dt * beeTreePollMult() * spKindPollSpeedMult() * beeWorkBoost;
     var dem = demG + demP;
     if(dem > 0 && bnCmp(b.unpollinated || BN_ZERO, BN_ZERO) > 0){
       /* the demand scale factor, read off the pool's log so the

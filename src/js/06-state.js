@@ -265,7 +265,10 @@
     { fam:'気配を集める', ids:['evt1','evt2','evt3','evt4'] },
     { fam:'花の香りを運ぶ', ids:['evtf1','evtf2','evtf3','evtf4'] },
     { fam:'鳥の歌を集める', ids:['evts1','evts2','evts3','evts4'] },
-    { fam:'露の雫を溜める', ids:['evtd1','evtd2','evtd3','evtd4'] }
+    { fam:'露の雫を溜める', ids:['evtd1','evtd2','evtd3','evtd4'] },
+    { fam:'花の熱を集める', ids:['evfe1','evfe2','evfe3','evfe4'] },
+    { fam:'精霊の輪を広げる', ids:['evru1','evru2','evru3','evru4'] },
+    { fam:'恵みの器を満たす', ids:['evbo1','evbo2','evbo3','evbo4'] }
   ];
   /* beta.16 thin-and-wide channels: the environment families'
      repeatable bonuses no longer land on their layer's production
@@ -325,7 +328,7 @@
      BigNumber { m, e } now, not a plain double. The log shelves
      (cycleLog / layerLog / envLog) and tapBank keep their shapes —
      they are Phase 3 / out-of-scope respectively. */
-  function defaultVine2(){ return { v:3, growth:{ m:0, e:0 }, quests:{}, frames:{}, skills:{}, pendingSkill:null, bonusSkill:null, milestonesHit:0, envLog:0, layerLog:{ flower:0, bee:0, bird:0, seed:0, soil:0 }, chan:{ flower:{ bloom:0 }, bee:{ grow:0, poll:0, honey:0, hbuff:0 }, bird:{ work:0, breed:0, craft:0, improve:0 }, seed:{ gain:0, passive:0 }, soil:{ steps:0, time:0 } }, collapsed:{}, selfPow:0, questPow:0, retPow:0, rewardPow:0, eventPower:0, evtBoost:{ dew:0, bloom:0, song:0, sign:0 }, oqFlags:{}, parallelBonus:0, tapBank:0, lastSeg:0, evtBuff:null, evtTimer:0, evtNext:0, evtHistory:[], cycleLog:0, cycleTurns:0 }; }
+  function defaultVine2(){ return { v:3, growth:{ m:0, e:0 }, quests:{}, frames:{}, skills:{}, pendingSkill:null, bonusSkill:null, milestonesHit:0, envLog:0, layerLog:{ flower:0, bee:0, bird:0, seed:0, soil:0 }, chan:{ flower:{ bloom:0 }, bee:{ grow:0, poll:0, honey:0, hbuff:0 }, bird:{ work:0, breed:0, craft:0, improve:0 }, seed:{ gain:0, passive:0 }, soil:{ steps:0, time:0 } }, collapsed:{}, selfPow:0, questPow:0, retPow:0, rewardPow:0, eventPower:0, evtBoost:{ dew:0, bloom:0, song:0, sign:0, fever:0, rush:0, bonus:0 }, oqFlags:{}, parallelBonus:0, tapBank:0, lastSeg:0, evtBuff:null, evtTimer:0, evtNext:0, evtHistory:[], cycleLog:0, cycleTurns:0 }; }
   function sanitizeVine2(src, segNow){
     var v2 = defaultVine2();
     var segN = Number(segNow) || 0;
@@ -345,7 +348,7 @@
        boosts banked by the event-direction families) reads the
        same way per key: missing or broken keys start from 0. */
     if(src.evtBoost && typeof src.evtBoost === 'object'){
-      ['dew','bloom','song','sign'].forEach(function(k){ var v = Number(src.evtBoost[k]); if(isFinite(v) && v > 0) v2.evtBoost[k] = v; });
+      ['dew','bloom','song','sign','fever','rush','bonus'].forEach(function(k){ var v = Number(src.evtBoost[k]); if(isFinite(v) && v > 0) v2.evtBoost[k] = v; });
     }
     /* beta.14: the per-layer environment accumulation (layerLog)
        and the quest-panel collapse state (collapsed) ride the same

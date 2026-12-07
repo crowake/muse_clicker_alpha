@@ -149,8 +149,13 @@
        decaying-form factor (1 + 0.3 log10(1 + pt/50)) — the
        soil TIME side is the kind's seat; the power side keeps
        the 便2 channel split untouched */
+    /* alpha.160: 大地の息吹 (the reworked vine event) joins
+       as one more factor while it lives — the layer-growth
+       half of the soil's two speeds (the decomposition half
+       rides humusDecompMult below) */
     return seedMult('soil') * soilPassiveTimeMult() * vine2ChanMult('soil', 'time')
-      * soilTreeAccelMult() * soilBlessAccelMult() * soilReturnMult() * spKindSoilGrowthMult();
+      * soilTreeAccelMult() * soilBlessAccelMult() * soilReturnMult() * spKindSoilGrowthMult()
+      * ((typeof evtSpeedMult === 'function') ? evtSpeedMult('soil') : 1);
   }
   /* Advance the soil by ACCELERATED (effective) seconds: whole
      layers fold into level — each costing its own T(n) — and
@@ -397,7 +402,16 @@
      the incrementing side shares the dial additively instead
      of opening a second multiplicative frame */
   function humusLitterMult(){ return ((state.tree && state.tree.so_litter) ? 2 : 1) + spKindLitterAdd(); }
-  function humusDecompMult(){ return ((state.tree && state.tree.so_decomp) ? 2 : 1) + spKindDecompAdd(); }
+  function humusDecompMult(){
+    var m = ((state.tree && state.tree.so_decomp) ? 2 : 1) + spKindDecompAdd();
+    /* alpha.160: 大地の息吹 multiplies the decomposition rate
+       while it lives — the humus-production half of the
+       soil's two speeds. It multiplies the DIAL (not add into
+       it): a timed event is its own frame, like the return
+       multiplier on the layer side. */
+    if(typeof evtSpeedMult === 'function') m *= evtSpeedMult('soil');
+    return m;
+  }
   /* alpha.148: the flower.humus kind （腐葉土生産効率） joins
      the equipment's soillog term on the ONE yield dial — the
      kind's log adds beside the property sum before the PER

@@ -159,6 +159,26 @@
      its next cycle is not consumed early — the player
      harvests the waiting fruit first. Maturing株 are handled
      by shortenMaturation above (their r slides with m/u). */
+  /* alpha.160: 実りを急ぐ露 (the reworked vine event) speeds
+     the orchard while it lives. Orchard timers are baked
+     timestamps (m / u / r per株, plus the garden's nextAt), so
+     a rate cannot be re-read the way the birds' durations
+     are — instead the boost PULLS every running timer
+     earlier by (mult - 1) x the elapsed tick, through the
+     very same pull the player's taps use: over the boost's
+     life the timers advance at exactly the boosted speed,
+     and nothing is re-priced when it ends. Called from the
+     main loop beside vine2Tick. */
+  function evtOrchardTick(dt){
+    if(!state.fruit || !(dt > 0)) return;
+    var m = (typeof evtSpeedMult === 'function') ? evtSpeedMult('orchard') : 1;
+    if(!(m > 1)) return;
+    var now = Date.now();
+    var pull = dt * 1000 * (m - 1);
+    if(state.fruit.nextAt > now) state.fruit.nextAt = Math.max(now, state.fruit.nextAt - pull);
+    shortenMaturation(pull, now);
+    shortenRipening(pull, now);
+  }
   function shortenRipening(ms, now){
     if(!(ms > 0) || !state.fruit || !state.fruit.plants) return;
     state.fruit.plants.forEach(function(p){

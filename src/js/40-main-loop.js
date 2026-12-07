@@ -62,6 +62,7 @@
     if(birdUnlocked()){ birdGrow(dt); birdWork(dt); bphaseWork(now); }
     if(vineUnlocked()) vineGrow(dt);
     vine2Tick(dt);
+    evtOrchardTick(dt); /* alpha.160: 実りを急ぐ露's orchard pull (20-fruit-seeds.js) */
     /* ---- progress zones, critical runaway, the ceiling ---- */
     if(!state.limitBroken && !capInProgress){
       var z = zoneFor(bnLog10(state.run.dew));

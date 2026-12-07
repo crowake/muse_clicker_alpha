@@ -227,7 +227,13 @@
        source of truth, P5) */
     state.segments++;
     if(Math.random() < 0.3) addLeaf(nx, ny);
-    sinceFlower++;
+    /* alpha.160: 香りに集う speeds flower PRODUCTION while
+       it lives — the bloom cadence counter advances by the
+       boost, so blooms arrive proportionally sooner (the
+       per-bloom supply is untouched). sinceFlower is a pure
+       cadence counter, so advancing it fractionally is safe;
+       the bulk form below shares the same step size. */
+    sinceFlower += (typeof evtSpeedMult === 'function') ? evtSpeedMult('bloombee') : 1;
     if(sinceFlower >= bloomEvery()){ sinceFlower = 0; bloomAt(nx, ny, false); }
   }
   /* alpha.142: the offline settlement's bulk form of growStep.
@@ -248,7 +254,10 @@
     if(!(n > 0)) return;
     state.segments = (state.segments || 0) + n;
     var every = bloomEvery();
-    var tot = sinceFlower + n;
+    /* alpha.160: the same 香りに集う cadence step as growStep
+       (offline settlements run with no live boost, so this
+       reads x1 there, as every runtime-buff reader does) */
+    var tot = sinceFlower + n * ((typeof evtSpeedMult === 'function') ? evtSpeedMult('bloombee') : 1);
     var blooms = Math.floor(tot / every);
     sinceFlower = tot - blooms * every;
     if(blooms <= 0) return;

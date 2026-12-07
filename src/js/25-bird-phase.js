@@ -820,7 +820,16 @@
        more divisor frame of the same shape */
     sec /= vine2ChanMult('bird', 'breed');
     sec /= seedChanMult('bird', 'breed');
-    return Math.max(BPHASE.BREED_MIN_SECONDS, sec);
+    sec = Math.max(BPHASE.BREED_MIN_SECONDS, sec);
+    /* alpha.160: 鳥の追い風 (the reworked vine event) divides
+       the interval while it lives. It sits AFTER the floor on
+       purpose: the floor fences the permanent divisor stack,
+       not a 120-second event — read live at every settle like
+       the frames above, so a job mid-flight speeds up and
+       the progress it banked while boosted is never handed
+       back when the boost ends. */
+    if(typeof evtSpeedMult === 'function') sec /= evtSpeedMult('bird');
+    return sec;
   }
   function breedIntervalMs(j){ return breedIntervalSec(j.type) * 1000; }
   function birdJobDurationMs(j){
@@ -828,7 +837,11 @@
     /* alpha.148: the craft duration reads the bird.speed
        kind's divisor — the one place the 6h base moves, and
        only within the seed system's grain （横並び） */
-    return BPHASE.CRAFT_SECONDS * 1000 / spKindCraftSpeedDiv();
+    var dur = BPHASE.CRAFT_SECONDS * 1000 / spKindCraftSpeedDiv();
+    /* alpha.160: 鳥の追い風 shortens a running craft's
+       remaining span the same live-read way (see above) */
+    if(typeof evtSpeedMult === 'function') dur /= evtSpeedMult('bird');
+    return dur;
   }
   function birdJobLabel(j){
     if(!j || j.job === 'idle') return '待機中';

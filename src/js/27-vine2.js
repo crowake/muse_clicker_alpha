@@ -264,6 +264,42 @@
       desc:'溜めた露を巡りの途中で分け合い、乾いた場所を潤す。' },
     { id:'evtd4', kind:'repeat', reqType:'work', dir:'evt', fam:'露の雫を溜める', tier:4, name:'露の雫を溜めるⅣ', req:2500000000, reward:{ growth:6000, eventPower:8, evtBoost:{ dew:0.08 } },
       desc:'露の雫で小さな池ほどの潤いを溜めきる。' },
+    /* alpha.160 (§7): the dew-side events' own strengthening
+       families — the vine quests that make the ORIGINAL
+       events stronger, beside the four families above that
+       feed the vine-added ones. Their banked boosts land
+       through the saturating shape in 18-events.js
+       (evtBoostSat), each with its own cap, so no count of
+       completions can multiply an event without limit:
+       fever -> a rider on the player's taps while fever
+       lives (the multiplier itself is never fattened),
+       rush -> the spirit rush's duration, bonus -> the dew
+       bonuses' payout. Requirements / growth / eventPower
+       mirror the evtf family (PROVISIONAL, tight side). */
+    { id:'evfe1', kind:'repeat', reqType:'work', dir:'evt', fam:'花の熱を集める', tier:1, name:'花の熱を集めるⅠ', req:750000, reward:{ growth:60, eventPower:1, evtBoost:{ fever:0.02 } },
+      desc:'開いた花の熱を、蔦の先でそっと集めてくる。' },
+    { id:'evfe2', kind:'repeat', reqType:'work', dir:'evt', fam:'花の熱を集める', tier:2, name:'花の熱を集めるⅡ', req:25000000, reward:{ growth:300, eventPower:1, evtBoost:{ fever:0.02 } },
+      desc:'集めた熱を逃がさないよう、花壇の巡りに編み込んでいく。' },
+    { id:'evfe3', kind:'repeat', reqType:'work', dir:'evt', fam:'花の熱を集める', tier:3, name:'花の熱を集めるⅢ', req:300000000, reward:{ growth:1500, eventPower:3, evtBoost:{ fever:0.05 } },
+      desc:'季節の熱を重ね合わせ、フィーバーの間の実りを濃くする。' },
+    { id:'evfe4', kind:'repeat', reqType:'work', dir:'evt', fam:'花の熱を集める', tier:4, name:'花の熱を集めるⅣ', req:2500000000, reward:{ growth:6000, eventPower:8, evtBoost:{ fever:0.12 } },
+      desc:'森の花すべての熱を、一つの巡りに集約する。' },
+    { id:'evru1', kind:'repeat', reqType:'work', dir:'evt', fam:'精霊の輪を広げる', tier:1, name:'精霊の輪を広げるⅠ', req:750000, reward:{ growth:60, eventPower:1, evtBoost:{ rush:0.02 } },
+      desc:'精霊たちの輪に蔦を添わせ、輪の広がりを助ける。' },
+    { id:'evru2', kind:'repeat', reqType:'work', dir:'evt', fam:'精霊の輪を広げる', tier:2, name:'精霊の輪を広げるⅡ', req:25000000, reward:{ growth:300, eventPower:1, evtBoost:{ rush:0.02 } },
+      desc:'輪の外の精霊にも声をかけ、活性の時間を延ばしていく。' },
+    { id:'evru3', kind:'repeat', reqType:'work', dir:'evt', fam:'精霊の輪を広げる', tier:3, name:'精霊の輪を広げるⅢ', req:300000000, reward:{ growth:1500, eventPower:3, evtBoost:{ rush:0.05 } },
+      desc:'庭じゅうの精霊を一つの輪に迎え入れ、騒ぎを長く保つ。' },
+    { id:'evru4', kind:'repeat', reqType:'work', dir:'evt', fam:'精霊の輪を広げる', tier:4, name:'精霊の輪を広げるⅣ', req:2500000000, reward:{ growth:6000, eventPower:8, evtBoost:{ rush:0.12 } },
+      desc:'森じゅうの精霊が輪になって、長い活性を支える。' },
+    { id:'evbo1', kind:'repeat', reqType:'work', dir:'evt', fam:'恵みの器を満たす', tier:1, name:'恵みの器を満たすⅠ', req:750000, reward:{ growth:60, eventPower:1, evtBoost:{ bonus:0.02 } },
+      desc:'恵みを受け止める器を、蔦で編んで大きくしていく。' },
+    { id:'evbo2', kind:'repeat', reqType:'work', dir:'evt', fam:'恵みの器を満たす', tier:2, name:'恵みの器を満たすⅡ', req:25000000, reward:{ growth:300, eventPower:1, evtBoost:{ bonus:0.02 } },
+      desc:'器の縁を高くし、降ってくる恵みをこぼさないようにする。' },
+    { id:'evbo3', kind:'repeat', reqType:'work', dir:'evt', fam:'恵みの器を満たす', tier:3, name:'恵みの器を満たすⅢ', req:300000000, reward:{ growth:1500, eventPower:3, evtBoost:{ bonus:0.05 } },
+      desc:'器の底に巡りを掘り、恵みが深く溜まるようにする。' },
+    { id:'evbo4', kind:'repeat', reqType:'work', dir:'evt', fam:'恵みの器を満たす', tier:4, name:'恵みの器を満たすⅣ', req:2500000000, reward:{ growth:6000, eventPower:8, evtBoost:{ bonus:0.12 } },
+      desc:'森の恵みすべてを受け止めきる、大器を満たす。' },
     /* ---- one-time quests (oq1-oq3 from STAGE 1, oq4-oq13 STAGE 2) ---- */
     { id:'oq1', kind:'once', reqType:'work', name:'根の気配', req:45000000, reward:{ growth:4000, flag:'records' },
       desc:'土の下から、かすかな気配がする。' },
