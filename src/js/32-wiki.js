@@ -34,9 +34,23 @@
       + (desc ? '<div class="wdesc">' + wEsc(desc) + '</div>' : '')
       + '</div></div>';
   }
-  function wSection(title, count, note, rowsHtml){
-    return '<div class="wiki-sec"><h3>' + wEsc(title) + '<span class="wcnt">' + count + '</span></h3>'
-      + (note ? '<p class="note">' + wEsc(note) + '</p>' : '') + rowsHtml + '</div>';
+  /* alpha.157: wiki sections fold per category. The fold state
+     is a view-only variable (never saved), keyed by section;
+     achievement sections start CLOSED (the catalog is long and
+     the blessings now live with their own sections), everything
+     else starts open. While a search / owned-only filter is
+     active, applyWikiFilter forces sections open so matches are
+     never hidden inside a fold. */
+  var wikiClosed = {};
+  function wikiSectionClosed(key){
+    if(key in wikiClosed) return !!wikiClosed[key];
+    return key.indexOf('ach-') === 0;
+  }
+  function wSection(title, count, note, rowsHtml, key){
+    key = key || title;
+    var closed = wikiSectionClosed(key);
+    return '<div class="wiki-sec' + (closed ? ' wclosed' : '') + '" data-wkey="' + wEsc(key) + '"><h3><button type="button" class="wiki-fold" data-wkey="' + wEsc(key) + '" aria-expanded="' + (closed ? 'false' : 'true') + '">' + (closed ? '▶' : '▼') + '</button>' + wEsc(title) + '<span class="wcnt">' + count + '</span></h3>'
+      + '<div class="wiki-rows"' + (closed ? ' style="display:none"' : '') + '>' + (note ? '<p class="note">' + wEsc(note) + '</p>' : '') + rowsHtml + '</div></div>';
   }
   function achNeedText(a){
     if(a.cat === 'dew') return '条件：累計生産が 10^' + a.threshold + ' しずくに到達';
@@ -46,10 +60,20 @@
   }
   function achBonusText(a){
     var parts = [];
+    /* alpha.157: the two parts are independent now — a merged
+       primal rung pays BOTH its log bonus and the absorbed
+       cap +2%, and the old else-if silently dropped the pct
+       half (it would have misreported every overlapping rung) */
     if(a.logBonus) parts.push('全生産の対数 +' + a.logBonus + '（全生産 ×10）');
-    else if(a.bonus && a.bonus.pct) parts.push((BONUS_LABEL[a.bonus.type] || a.bonus.type) + ' +' + a.bonus.pct + '%');
+    if(a.bonus && a.bonus.pct) parts.push((BONUS_LABEL[a.bonus.type] || a.bonus.type) + ' +' + a.bonus.pct + '%');
     if(a.reward) parts.push(a.reward);
     return parts.join(' ・ ');
+  }
+  function achWikiRow(a){
+    var meta = achNeedText(a);
+    var bt = achBonusText(a);
+    if(bt) meta += ' ・ ' + bt;
+    return wRow(a.name, meta, '', !!state.ach[a.id], state.ach[a.id] ? '達成' : '未達成');
   }
   function treeRowsFlat(){
     var seen = {}, out = [];
@@ -66,29 +90,40 @@
       var meta = '素価格 ' + fmt(u.base) + ' しずく ・ 価格倍率 ×' + u.growth + '／Lv ・ ' + cap + (u.late ? ' ・ 根の力「大樹の根源」で解放' : '');
       return wRow(u.name, meta, u.desc, (state.lv[u.id] || 0) > 0, '現在 Lv.' + (state.lv[u.id] || 0));
     }).join(''));
-    /* 一度きりの恵み */
+    /* 一度きりの恵み (alpha.157: the 一度きり achievement
+       ladder lives in this section now — 恵みを図鑑側へ寄せる.
+       The bonuses themselves are untouched; only the catalog
+       grouping moves, and the standalone 実績―恵み section is
+       no longer emitted.) */
     var onceSorted = ONCE.slice().sort(function(a, b){ return onceLogOf(a) - onceLogOf(b); });
-    html += wSection('一度きりの恵み', ONCE.length + ' 種', '周回ごとに一度だけ受けられる加護。価格は素価格（恵みの割引前）。', onceSorted.map(function(def){
+    var onceAchRows = ACHS.filter(function(a){ return a.cat === 'once'; });
+    html += wSection('一度きりの恵み', ONCE.length + ' 種 ＋ 実績 ' + onceAchRows.length + ' 件', '周回ごとに一度だけ受けられる加護。価格は素価格（恵みの割引前）。後半は「一度きり」の実績——恵みを受けるたびに進む。', onceSorted.map(function(def){
       var price = def.costLog != null ? ('10^' + def.costLog) : fmt(def.cost);
       return wRow(def.name, '価格 ' + price + ' しずく ・ ' + fxText(def), def.desc, !!state.once[def.id], state.once[def.id] ? '受けた' : '未入手');
-    }).join(''));
-    /* 節目の恵み */
-    html += wSection('節目の恵み', MILESTONES.length + ' 種', '通常強化が節目のレベルに達すると現れる恵み。価格は到達レベルの素価格 ×10。', MILESTONES.map(function(def){
+    }).join('') + onceAchRows.map(achWikiRow).join(''), 'bless-once');
+    /* 節目の恵み (alpha.157: same move for the 節目 ladder) */
+    var msAchRows = ACHS.filter(function(a){ return a.cat === 'milestone'; });
+    html += wSection('節目の恵み', MILESTONES.length + ' 種 ＋ 実績 ' + msAchRows.length + ' 件', '通常強化が節目のレベルに達すると現れる恵み。価格は到達レベルの素価格 ×10。後半は「節目」の実績。', MILESTONES.map(function(def){
       var u = UPG_BY_ID[def.upg];
       var owned = !!(state.ms && state.ms[def.id]);
       var reached = (state.lv[def.upg] || 0) >= def.need;
       var meta = '対象：' + u.name + ' Lv.' + def.need + ' 到達 ・ 価格 約' + sciOfLog(msLogOf(def)) + ' しずく ・ 効果：' + u.name + 'の生産 ×' + def.mult;
       return wRow(def.name, meta, msDesc(def), owned, owned ? '受けた' : (reached ? '到達済み・未入手' : '未到達'));
-    }).join(''));
+    }).join('') + msAchRows.map(achWikiRow).join(''), 'bless-ms');
     /* 実績（カテゴリ別） */
     ACH_CATS.forEach(function(cat){
+      /* alpha.157: 恵み / 節目 are catalogued with their
+         blessing sections above, not as standalone sections */
+      if(cat.id === 'once' || cat.id === 'milestone') return;
       var rows = ACHS.filter(function(a){ return a.cat === cat.id; });
-      html += wSection('実績 ― ' + cat.label, rows.length + ' 種', 'ボーナスはカテゴリ共通：' + (cat.logBonus ? '全生産の対数 +' + cat.logBonus + '（1段ごと）' : (BONUS_LABEL[cat.bonus.type] || cat.bonus.type) + ' +' + cat.bonus.pct + '%（1段ごと）') + '。実績は自然転輪しても消えない。', rows.map(function(a){
-        var meta = achNeedText(a);
-        var bt = achBonusText(a);
-        if(bt) meta += ' ・ ' + bt;
-        return wRow(a.name, meta, '', !!state.ach[a.id], state.ach[a.id] ? '達成' : '未達成');
-      }).join(''));
+      /* alpha.157: ladder categories (and primal, whose rungs
+         now vary) have no single category-wide bonus — the
+         note says so instead of reading a bonus that is not
+         there */
+      var note = (cat.ladders || cat.stepBonus)
+        ? 'ボーナスは段ごとに異なる（各行の表示どおり）。実績は自然転輪しても消えない。'
+        : 'ボーナスはカテゴリ共通：' + (cat.logBonus ? '全生産の対数 +' + cat.logBonus + '（1段ごと）' : (BONUS_LABEL[cat.bonus.type] || cat.bonus.type) + ' +' + cat.bonus.pct + '%（1段ごと）') + '。実績は自然転輪しても消えない。';
+      html += wSection('実績 ― ' + cat.label, rows.length + ' 種', note, rows.map(achWikiRow).join(''), 'ach-' + cat.id);
     });
     /* 根の力 */
     var flat = treeRowsFlat();
@@ -125,6 +160,7 @@
   function applyWikiFilter(){
     var input = $('wikiSearch');
     var q = input ? input.value.trim() : '';
+    var filtering = !!q || wikiOwnedOnly;
     document.querySelectorAll('#wikiBody .wrow').forEach(function(r){
       var okQ = !q || r.textContent.indexOf(q) !== -1;
       var okO = !wikiOwnedOnly || r.getAttribute('data-owned') === '1';
@@ -134,6 +170,14 @@
       var any = false;
       sec.querySelectorAll('.wrow').forEach(function(r){ if(r.style.display !== 'none') any = true; });
       sec.style.display = any ? '' : 'none';
+      /* alpha.157: while filtering, a section with a visible
+         match is forced open (a match must never hide inside
+         a fold); with no filter active the fold state rules */
+      var wrap = sec.querySelector('.wiki-rows');
+      if(wrap){
+        var key = sec.getAttribute('data-wkey');
+        wrap.style.display = (filtering && any) ? '' : (wikiSectionClosed(key) ? 'none' : '');
+      }
     });
   }
   /* ---- growth curve: base scenario, computed in log space ---- */
@@ -303,6 +347,22 @@
   (function initWiki(){
     var search = $('wikiSearch');
     if(search) search.addEventListener('input', applyWikiFilter);
+    /* alpha.157: the per-section fold toggle (delegated — the
+       wiki body is rebuilt on every open) */
+    var wbody = $('wikiBody');
+    if(wbody) wbody.addEventListener('click', function(e){
+      var btn = e.target && e.target.closest ? e.target.closest('.wiki-fold') : null;
+      if(!btn) return;
+      var key = btn.getAttribute('data-wkey');
+      wikiClosed[key] = !wikiSectionClosed(key);
+      var sec = btn.closest('.wiki-sec');
+      if(sec){
+        sec.classList.toggle('wclosed', wikiClosed[key]);
+        btn.textContent = wikiClosed[key] ? '▶' : '▼';
+        btn.setAttribute('aria-expanded', wikiClosed[key] ? 'false' : 'true');
+      }
+      applyWikiFilter();
+    });
     var bAll = $('wikiShowAll'), bOwn = $('wikiShowOwned');
     if(bAll) bAll.addEventListener('click', function(){ wikiOwnedOnly = false; bAll.classList.add('active'); if(bOwn) bOwn.classList.remove('active'); applyWikiFilter(); });
     if(bOwn) bOwn.addEventListener('click', function(){ wikiOwnedOnly = true; bOwn.classList.add('active'); if(bAll) bAll.classList.remove('active'); applyWikiFilter(); });

@@ -150,6 +150,12 @@
   .shop h2,.card h2{font-family:"Kaisei Decol",serif;font-size:20px;margin:0 0 4px;color:var(--emerald-deep);}
   .shop p.note,.card p.note{margin:0 0 12px;font-size:13px;color:var(--ink-soft);line-height:1.6;}
   .card{background:var(--card);border:1px solid var(--card-line);border-radius:14px;padding:16px;}
+  /* alpha.157: home-screen card folding (33-panels.js adds the
+     .foldbtn to the h2 of every [data-foldcard] card). A closed
+     card shows its heading only; the state is view-only and is
+     never saved. */
+  .foldbtn{background:none;border:none;cursor:pointer;font-size:12px;color:var(--ink-soft);padding:2px 4px;margin-left:6px;vertical-align:baseline;}
+  .card.card-closed > *:not(h2){display:none;}
   .upgrades{display:flex;flex-direction:column;gap:10px;}
   .upg{display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--card-line);border-radius:14px;padding:12px 14px;}
   .upg .ic{flex:0 0 44px;width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:var(--bg);overflow:hidden;}

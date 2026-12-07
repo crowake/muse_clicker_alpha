@@ -201,6 +201,8 @@ if ('serviceWorker' in navigator) {
           <p class="note" id="beeSummary" style="margin-bottom:6px;"></p>
           <p class="note" id="beeBoostInfo" style="margin-bottom:6px;"></p>
           <p class="note" id="beeLifeInfo" style="margin-bottom:10px;"></p>
+          <!-- alpha.157: 植え継ぎ's achievement row lives in this pane now (it also stays in the achievements tab, under 巡る蔦） -->
+          <div id="beeAchSpot" style="margin-bottom:10px;"></div>
           <!-- alpha.124: the bee composition bar is a ratio bar (the jobs' current shares), not a progress bar — plain, no stripe flow -->
           <div class="pbar pbar-plain" aria-hidden="true"><div id="beeBar_gather" style="background:#c9a227;"></div><div id="beeBar_pollinate" style="background:#e58bb1;"></div><div id="beeBar_auto" style="background:#5b8fd6;"></div></div>
           <div id="beeJobs">
@@ -321,6 +323,8 @@ if ('serviceWorker' in navigator) {
           <p class="note">蔦は時間とともに伸び、伸びた長さが「本数」になるわ。詳しくはヘルプへ。</p>
           <p class="note" id="vineSummary" style="margin-bottom:6px;"></p>
           <p class="note" id="vineBoostInfo" style="margin-bottom:0;"></p>
+          <!-- alpha.157: 蜂群's achievement row lives in this pane now (it also stays in the achievements tab, under 蜂） -->
+          <div id="vineAchSpot" style="margin:10px 0;"></div>
           <div class="subtabs" id="vine2Subtabs" aria-label="巡る蔦の切り替え">
             <button type="button" data-v2tab="main">メイン</button>
             <button type="button" data-v2tab="repeat">繰り返し</button>
@@ -344,17 +348,18 @@ if ('serviceWorker' in navigator) {
       </div>
 
       <div class="tabpage active" id="page-ach">
-        <div class="card">
+        <div class="card" id="achCard" data-foldcard>
           <h2>実績<button class="helpbtn" type="button" data-help="help-ach" aria-label="実績のヘルプ">？</button></h2>
           <div class="ach-summary" id="achSummary"></div>
           <div class="bigbar"><div id="achBigBar" style="width:0%"></div></div>
           <div class="subtabs" id="achSubtabs"></div>
+          <div class="subtabs" id="achStatusTabs" aria-label="実績の達成状態で絞り込む"></div>
           <div class="ach-list" id="achList"></div>
         </div>
       </div>
 
       <div class="tabpage" id="page-wiki">
-        <div class="card">
+        <div class="card" id="wikiCard" data-foldcard>
           <h2>図鑑（全一覧）</h2>
           <p class="note">恵み・実績・ツリーの全定義一覧よ。ネタバレが気になるときは下の切り替えで隠してちょうだい。</p>
           <div class="wiki-tools">
@@ -366,19 +371,19 @@ if ('serviceWorker' in navigator) {
           </div>
           <div id="wikiBody"></div>
         </div>
-        <div class="card">
+        <div class="card" id="growthCard" data-foldcard>
           <h2>雫の成長曲線</h2>
           <p class="note" data-named>通常強化9種をそろえて育てた場合の理論曲線よ（横軸＝累計投資しずくの桁、縦軸＝毎秒生産の桁。節目の恵みの倍化は含むけれど、一度きりの恵み・ツリー・実績・生産指数は含まない「素」の姿）。金の点は今の{PlayerName}の位置（横＝生涯の累計生産の桁、縦＝現在の毎秒生産の桁）で、曲線より上に離れている分が、恵みやツリーや指数の上乗せよ。開くたびに今の値で描き直すわ。</p>
           <div id="growthChart"></div>
           <p class="note" id="growthCaption" style="margin-top:10px;"></p>
         </div>
-        <div class="card">
+        <div class="card" id="priceCard" data-foldcard>
           <h2>恵みの価格の推移</h2>
           <p class="note">恵みを安い順に並べたときの価格の桁（log10）の伸びよ。緑の線が一度きりの恵み（価格順）、金の点が節目の恵み（到達レベルの素価格×10）。どちらも定義からそのまま計算しているから、価格を触れば次に開いたときに曲線も追随するわ。</p>
           <div id="priceChart"></div>
           <p class="note" id="priceCaption" style="margin-top:10px;"></p>
         </div>
-        <div class="card">
+        <div class="card" id="treeCard" data-foldcard>
           <h2>ツリーの累積コスト</h2>
           <p class="note" data-named>根の力のノードを安い順に解放していった場合の、森の核の累積コストよ。全ノード解放までの総量と、今の{PlayerName}の解放済みコスト（解放したノード分の合計）の位置が分かるわ。</p>
           <div id="treeChart"></div>
@@ -1278,7 +1283,7 @@ if ('serviceWorker' in navigator) {
         </div>
 <!-- ALPHA-CHEAT:END -->
 <!-- LINE-BUILDVER:BEGIN -->
-                <p class="build-ver" id="buildVer">森のミューズ クリッカー α v3.6.6-alpha.155</p>
+                <p class="build-ver" id="buildVer">森のミューズ クリッカー α v3.6.6-alpha.159</p>
 <!-- LINE-BUILDVER:END -->
       </div>
     </section>

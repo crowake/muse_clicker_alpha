@@ -409,6 +409,32 @@
   var achListEl = $('achList');
   if(achListEl) achListEl.addEventListener('click', function(){ openHelpPopup('help-ach'); });
 
+  /* alpha.157: home-screen card folding. The achievements card
+     and the wiki page's cards carry data-foldcard; a small
+     toggle in the card's h2 collapses the card body. The state
+     lives in this closure only — never in the save, never in
+     localStorage — and every card starts open, so a reload
+     always lands on the full home screen. */
+  var cardClosed = {};
+  document.querySelectorAll('[data-foldcard]').forEach(function(card){
+    var h2 = card.querySelector('h2');
+    if(!h2) return;
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'foldbtn';
+    btn.textContent = '▼';
+    btn.setAttribute('aria-expanded', 'true');
+    btn.setAttribute('aria-label', 'カードを折り畳む');
+    btn.addEventListener('click', function(){
+      var closed = !cardClosed[card.id];
+      cardClosed[card.id] = closed;
+      card.classList.toggle('card-closed', closed);
+      btn.textContent = closed ? '▶' : '▼';
+      btn.setAttribute('aria-expanded', closed ? 'false' : 'true');
+    });
+    h2.appendChild(btn);
+  });
+
   /* ---- Help search: the wiki's pattern — one input, the sections
      filtered by whether their text contains the keyword, and an
      empty state when nothing matches. ---- */

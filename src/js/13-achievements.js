@@ -1,6 +1,10 @@
 "use strict";
   /* ================= achievements ================= */
   var achFilter = 'all';
+  /* alpha.157: the status filter （すべて／達成済み／未達成） —
+     a view-only variable like achFilter, AND-combined with the
+     category chip; never saved. */
+  var achStatusFilter = 'all';
   /* Category spoiler gate (unified in alpha.141): every
      category belongs to a system, and a category shows its
      name and contents only once that system has been
@@ -20,18 +24,23 @@
      chip stays ？？？ until the system itself opens — again
      the primal-three rule. */
   function achCatUnlocked(catId){
-    if(catId === 'cap' || catId === 'primal') return capRevealed();
+    /* alpha.157: the categories are the merged ones now (cap
+       lives inside primal, hive inside bee, humus inside soil,
+       improve / spec inside bird, replant inside vine), so the
+       gate is per merged system. Note the bird category's gate
+       is the bird phase itself: the improve ladder's rows used
+       to mask until 品種改良 (varietyUnlocked), one step later
+       than the phase unlock — under the one-system-one-category
+       rule the whole 鳥 category now shares the phase gate
+       (the spec ladder already gated on birdUnlocked). */
+    if(catId === 'primal') return capRevealed();
     if(catId === 'break') return !!state.limitBroken;
-    if(catId === 'bee' || catId === 'hive') return beeUnlocked();
-    if(catId === 'soil' || catId === 'humus') return soilUnlocked();
+    if(catId === 'bee') return beeUnlocked();
+    if(catId === 'soil') return soilUnlocked();
     if(catId === 'dig') return digUnlocked();
     if(catId === 'fruit') return fruitUnlocked();
     if(catId === 'bird') return birdUnlocked();
-    if(catId === 'improve') return varietyUnlocked();
-    /* alpha.153: 特化の種類は鳥の特化作成から生まれるので、
-       ゲートは鳥フェーズの解放そのもの（品種改良より手前）。 */
-    if(catId === 'spec') return birdUnlocked();
-    if(catId === 'vine' || catId === 'replant') return vineUnlocked();
+    if(catId === 'vine') return vineUnlocked();
     return true;
   }
   /* Progress numbers: a decimal-metric category (the humus
@@ -124,12 +133,28 @@
       b.addEventListener('click', function(){ achFilter = c.id; renderAchievements(); });
       sub.appendChild(b);
     });
+    /* alpha.157: the status filter row — すべて／達成済み／
+       未達成， AND-combined with the category chips above.
+       A masked (？？？) row is an unearned row, so it falls
+       under 未達成 like any other locked row. */
+    var stabs = $('achStatusTabs');
+    if(stabs){
+      stabs.innerHTML = '';
+      [['all','すべて'],['done','達成済み'],['todo','未達成']].forEach(function(pair){
+        var b = document.createElement('button');
+        b.type = 'button'; b.textContent = pair[1];
+        if(achStatusFilter === pair[0]) b.className = 'active';
+        b.addEventListener('click', function(){ achStatusFilter = pair[0]; renderAchievements(); });
+        stabs.appendChild(b);
+      });
+    }
     var list = $('achList');
     list.innerHTML = '';
     ACHS.forEach(function(a){
       if(achFilter !== 'all' && a.cat !== achFilter) return;
       var unlocked = !!state.ach[a.id];
-      var cur = a.metric(state);
+      if(achStatusFilter === 'done' && !unlocked) return;
+      if(achStatusFilter === 'todo' && unlocked) return;
       var row = document.createElement('div');
       row.className = 'ach ' + (unlocked ? 'unlocked' : 'locked');
       row.setAttribute('role', 'button');
@@ -137,41 +162,77 @@
       row.addEventListener('keydown', function(e){
         if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); openHelpPopup('help-ach'); }
       });
-      var pct = Math.min(100, cur / a.threshold * 100);
-      var bonusTxt = achRewardText(a);
-      var thTxt = a.logMetric ? fmt(bnFromLog10(a.threshold)) : achValText(a, a.threshold);
-      var curTxt = a.logMetric ? fmt(bnFromLog10(Math.max(0, Math.min(cur, a.threshold)))) : achValText(a, Math.min(cur, a.threshold));
-      /* Spoiler gate (alpha.141, unified): an unearned row
-         stays masked while its category's system is locked
-         (achCatUnlocked). The dew / reach ladders additionally
-         keep their own top-rung gate — the ceiling names stay
-         hidden until the first ceiling hit — exactly as
-         before. */
-      var achHidden = !unlocked && (!achCatUnlocked(a.cat) || (a.cat === 'dew' && a.threshold >= 250 && !capRevealed()) || (a.cat === 'reach' && a.threshold >= 250 && !capRevealed()));
-      if(achHidden){
-        row.innerHTML =
-          '<div class="medal">？</div>' +
-          '<div class="abody">' +
-            '<div class="aname">？？？</div>' +
-            '<div class="adesc">まだ見ぬ実績</div>' +
-            '<div class="aprog">？？？</div>' +
-          '</div>';
-        row.innerHTML = named(row.innerHTML);
-        list.appendChild(row);
-        return;
-      }
-      row.innerHTML =
-        '<div class="medal">' + a.medal + '</div>' +
-        '<div class="abody">' +
-          '<div class="aname">' + a.name + ' <span class="abonus">' + bonusTxt + '</span></div>' +
-          '<div class="adesc">' + a.catLabel + '：' + thTxt + ' ' + a.unit + ' に到達</div>' +
-          (unlocked
-            ? '<div class="aprog">解放済み</div>'
-            : '<div class="abar"><div style="width:' + pct.toFixed(1) + '%"></div></div>' +
-              '<div class="aprog">' + curTxt + ' / ' + thTxt + '（' + pct.toFixed(0) + '%）</div>') +
-        '</div>';
-      row.innerHTML = named(row.innerHTML);
+      /* clicks are the delegated #achList handler's job
+         (33-panels.js), exactly as before */
+      row.innerHTML = named(achRowHTML(a));
       list.appendChild(row);
     });
+  }
+  /* alpha.157: one achievement row's inner HTML, shared by the
+     achievements tab and the pane spots (renderAchSpot below)
+     so the two can never drift. The mask logic is the
+     alpha.141 gate, unchanged. */
+  function achRowHTML(a){
+    var unlocked = !!state.ach[a.id];
+    var cur = a.metric(state);
+    var pct = Math.min(100, cur / a.threshold * 100);
+    var bonusTxt = achRewardText(a);
+    var thTxt = a.logMetric ? fmt(bnFromLog10(a.threshold)) : achValText(a, a.threshold);
+    var curTxt = a.logMetric ? fmt(bnFromLog10(Math.max(0, Math.min(cur, a.threshold)))) : achValText(a, Math.min(cur, a.threshold));
+    /* Spoiler gate (alpha.141, unified): an unearned row
+       stays masked while its category's system is locked
+       (achCatUnlocked). The dew / reach ladders additionally
+       keep their own top-rung gate — the ceiling names stay
+       hidden until the first ceiling hit — exactly as
+       before. */
+    var achHidden = !unlocked && (!achCatUnlocked(a.cat) || (a.cat === 'dew' && a.threshold >= 250 && !capRevealed()) || (a.cat === 'reach' && a.threshold >= 250 && !capRevealed()));
+    if(achHidden){
+      return '<div class="medal">？</div>' +
+        '<div class="abody">' +
+          '<div class="aname">？？？</div>' +
+          '<div class="adesc">まだ見ぬ実績</div>' +
+          '<div class="aprog">？？？</div>' +
+        '</div>';
+    }
+    return '<div class="medal">' + a.medal + '</div>' +
+      '<div class="abody">' +
+        '<div class="aname">' + a.name + ' <span class="abonus">' + bonusTxt + '</span></div>' +
+        '<div class="adesc">' + a.catLabel + '：' + thTxt + ' ' + a.unit + ' に到達</div>' +
+        (unlocked
+          /* alpha.157 (bar fix, あけ 2026-12-06): a finished
+             row wears a full GOLD bar with the flow stopped —
+             the same done vocabulary as the big bar and the
+             pane bars; an unfinished row keeps the flowing
+             striped progress bar. */
+          ? '<div class="abar done"><div style="width:100%"></div></div>' +
+            '<div class="aprog">解放済み</div>'
+          : '<div class="abar"><div style="width:' + pct.toFixed(1) + '%"></div></div>' +
+            '<div class="aprog">' + curTxt + ' / ' + thTxt + '（' + pct.toFixed(0) + '%）</div>') +
+      '</div>';
+  }
+  /* alpha.157: render one achievement as a live element inside
+     another pane — the pane moves of this flight （植え継ぎ's
+     row lives in the 蜂 pane, 蜂群's row in the 蔦 pane; both
+     rows also stay in the achievements tab under their merged
+     categories). The row is the achievements tab's own row
+     (achRowHTML), mask included, and clicking it opens the
+     achievement help like a tab row does. */
+  function renderAchSpot(elId, achId){
+    var host = $(elId);
+    if(!host) return;
+    var a = ACH_BY_ID[achId];
+    if(!a){ host.innerHTML = ''; return; }
+    var unlocked = !!state.ach[a.id];
+    host.innerHTML = '';
+    var row = document.createElement('div');
+    row.className = 'ach ' + (unlocked ? 'unlocked' : 'locked');
+    row.setAttribute('role', 'button');
+    row.setAttribute('tabindex', '0');
+    row.addEventListener('keydown', function(e){
+      if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); openHelpPopup('help-ach'); }
+    });
+    row.addEventListener('click', function(){ openHelpPopup('help-ach'); });
+    row.innerHTML = named(achRowHTML(a));
+    host.appendChild(row);
   }
 
