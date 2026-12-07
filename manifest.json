@@ -17,6 +17,7 @@
   "js": [
     "src/js/00-line-header.js",
     "src/js/01-prelude.js",
+    "src/js/01b-i18n.js",
     "src/js/02-numbers.js",
     "src/js/03-defs-upgrades.js",
     "src/js/04-defs-trees.js",
