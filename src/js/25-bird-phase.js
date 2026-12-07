@@ -292,6 +292,48 @@
     var p = bphase();
     if(!p.spKinds || typeof p.spKinds !== 'object') p.spKinds = {};
     p.spKinds[key] = spKindPt(key) + amt;
+    /* alpha.155: the SAME deposit also feeds the kind's PASSIVE
+       pool at SPK.PASSIVE_SHARE — あけ's standing rule (design
+       memo 2026-11-25, reaffirmed 2026-12-07): harvesting a kind
+       earns that SAME kind's passive at a fixed proportion,
+       accumulated per kind, never as a whole-type pool. The
+       deposit itself is already priced through the orchard tap
+       (PASSIVE_BASE_PT x orchardG x the variety sub-connection x
+       the vine2 passive channel — see the two banking sites in
+       21-fruit-harvest / 22-fruit-garden), so the passive share
+       rides the same tap: its practical ceiling is set by the
+       orchard multiplier's own growth, and no passive-specific
+       cap exists. Splitting here, inside the one deposit
+       function, keeps every present and future banking site on
+       the rule by construction. */
+    addSpKindPassivePt(key, amt * SPK.PASSIVE_SHARE);
+  }
+  /* ---- per-kind PASSIVE pools (alpha.155) ---------------------
+     The floor under each kind （あけ, 2026-12-07): a passive is
+     what keeps a kind's ability faintly in force while that
+     kind is not being grown. Depth order by design: the main
+     effect (narrow, deep) > the kind passive (the kind's own
+     ability, narrow, a little shallow) > the base harvest
+     passive (wide, super shallow). Each passive pool is a
+     lifetime pool beside its main pool (spKindPassive), fed
+     only by the share split in addSpKindPt above; its effect
+     is the kind's OWN form evaluated on the passive pool and
+     discounted by SPK.PASSIVE_DEPTH, added onto the same dial
+     as the main effect inside every reader below — the
+     2026-12-06 stacking rule (the incrementing side adds on a
+     shared dial or decays; it never opens a new frame). The
+     dig kinds share the machinery: with no supply line their
+     passive pools sit at 0 and every term is the identity. */
+  function spKindPassivePt(key){
+    if(!state.bphase || !state.bphase.spKindPassive) return 0;
+    var v = Number(state.bphase.spKindPassive[key]);
+    return (isFinite(v) && v > 0) ? v : 0;
+  }
+  function addSpKindPassivePt(key, amt){
+    if(!(amt > 0) || !SP_KIND_BY_ID[key]) return;
+    var p = bphase();
+    if(!p.spKindPassive || typeof p.spKindPassive !== 'object') p.spKindPassive = {};
+    p.spKindPassive[key] = spKindPassivePt(key) + amt;
   }
   function spPassivePt(id){
     if(id !== 'all'){
@@ -354,16 +396,34 @@
     DERIVE_MAX: 0.30, DERIVE_K: 2000,
     LINK_PER: 0.005, LINK_N: 50,
     FRAME_PER: 0.05, FRAME_N: 50,
-    DIAL_PER: 0.5, DIAL_N: 50
+    DIAL_PER: 0.5, DIAL_N: 50,
+    /* alpha.155 placeholders （仮置き, tight side like the rest
+       of set A): PASSIVE_SHARE is the fixed proportion of every
+       kind deposit that also lands in the kind's passive pool
+       (the one number the 2026-11-25 decision left open);
+       PASSIVE_DEPTH is how shallow the passive reads against
+       the main effect — the passive term is the kind's own form
+       on the passive pool, scaled by this. */
+    PASSIVE_SHARE: 0.25, PASSIVE_DEPTH: 0.5
   };
   /* Shared forms. The log form is the base passives' own shape
      (k x pt through softCapLogTail — the beta.54 lesson: raw
      logs overflow the double range, the capped log never
      does). The multiplier form is the old specialized shape
      (1 + coef x log10(1 + pt/N)): logarithmic decay, no cap. */
-  function spKindLogK(key, k){ var pt = spKindPt(key); return pt > 0 ? softCapLogTail(k * pt) : 0; }
-  function spKindMultF(key, coef, N){ var pt = spKindPt(key); return pt > 0 ? 1 + coef * Math.log10(1 + pt / N) : 1; }
-  function spKindLogAdd(key, per, N){ var pt = spKindPt(key); return pt > 0 ? per * Math.log10(1 + pt / N) : 0; }
+  /* alpha.155: every form exists in an At(pt) shape so the
+     passive layer can evaluate the kind's own form on the
+     PASSIVE pool. Each reader below returns main + passive:
+     the passive term is the same form on the passive pool,
+     scaled by SPK.PASSIVE_DEPTH, folded in HERE so every
+     consumer and every display inherits the sum on the same
+     dial — no call site changes. */
+  function spKindLogKAt(pt, k){ return pt > 0 ? softCapLogTail(k * pt) : 0; }
+  function spKindMultExAt(pt, coef, N){ return pt > 0 ? coef * Math.log10(1 + pt / N) : 0; }
+  function spKindLogAddAt(pt, per, N){ return pt > 0 ? per * Math.log10(1 + pt / N) : 0; }
+  function spKindLogK(key, k){ return spKindLogKAt(spKindPt(key), k) + SPK.PASSIVE_DEPTH * spKindLogKAt(spKindPassivePt(key), k); }
+  function spKindMultF(key, coef, N){ return 1 + spKindMultExAt(spKindPt(key), coef, N) + SPK.PASSIVE_DEPTH * spKindMultExAt(spKindPassivePt(key), coef, N); }
+  function spKindLogAdd(key, per, N){ return spKindLogAddAt(spKindPt(key), per, N) + SPK.PASSIVE_DEPTH * spKindLogAddAt(spKindPassivePt(key), per, N); }
   /* 力成長効率型 (the shared power-growth template): the pt
      pool reads as LEVELS (50 pt each), and the per-level
      increment itself grows geometrically — level i adds
@@ -375,7 +435,10 @@
      input side). */
   function spKindPowLevel(key){ return Math.floor(spKindPt(key) / SPK.POW_PT_PER_LV); }
   function spKindPowAcc(key){
-    var L = spKindPowLevel(key);
+    return spKindPowAccAt(spKindPt(key)) + SPK.PASSIVE_DEPTH * spKindPowAccAt(spKindPassivePt(key));
+  }
+  function spKindPowAccAt(pt){
+    var L = Math.floor(pt / SPK.POW_PT_PER_LV);
     if(L <= 0) return 0;
     var acc = SPK.POW_A * (Math.pow(1 + SPK.POW_B, L) - 1) / SPK.POW_B;
     if(isFinite(acc)) return softCapLogTail(acc);
@@ -400,11 +463,18 @@
      along a saturating curve. The source is NEVER reduced —
      derivation, not transfer （按分なし, 2026-12-06): the same
      accumulation also lands in full on the tap channel. */
-  function spKindDeriveShare(key){
-    var pt = spKindPt(key);
+  function spKindDeriveShareAt(pt){
     return pt > 0 ? SPK.DERIVE_MAX * pt / (pt + SPK.DERIVE_K) : 0;
   }
-  function spKindDeriveLog(key){ return spKindPowAcc('tsuru.pow') * spKindDeriveShare(key); }
+  function spKindDeriveShare(key){
+    return spKindDeriveShareAt(spKindPt(key));
+  }
+  /* alpha.155: the passive pool derives too, at PASSIVE_DEPTH —
+     the combined share can therefore reach DERIVE_MAX x
+     (1 + PASSIVE_DEPTH) of the source accumulation. The source
+     is still never reduced （按分なし）: main and passive both
+     draw on the full tsuru.pow accumulation, passive included. */
+  function spKindDeriveLog(key){ return spKindPowAcc('tsuru.pow') * (spKindDeriveShareAt(spKindPt(key)) + SPK.PASSIVE_DEPTH * spKindDeriveShareAt(spKindPassivePt(key))); }
   /* --- tsuru --- */
   function spKindTapLog(){ return spKindLogK('tsuru.tap', SPK.LOG_K_TAP); }
   function spKindAutoMult(){ return spKindMultF('tsuru.auto', SPK.MULT_COEF, SPK.MULT_N); }
@@ -423,7 +493,15 @@
      candidate's value, approached along pt/(pt+K). */
   function spKindPollCoef(){
     var pt = spKindPt('flower.poll');
-    return pt > 0 ? SPK.CPOLL_MAX * pt / (pt + SPK.CPOLL_K) : 0;
+    var v = pt > 0 ? SPK.CPOLL_MAX * pt / (pt + SPK.CPOLL_K) : 0;
+    /* alpha.155: the passive term is added the same way, but
+       the SUM is held under CPOLL_MAX — this dial is the one
+       binding constraint the sweep found (the bee channel's
+       headroom), so the passive may push the coefficient
+       towards the cap, never past it. */
+    var ppt = spKindPassivePt('flower.poll');
+    if(ppt > 0) v = Math.min(SPK.CPOLL_MAX, v + SPK.PASSIVE_DEPTH * SPK.CPOLL_MAX * ppt / (ppt + SPK.CPOLL_K));
+    return v;
   }
   function spKindHumusLog(){ return spKindLogK('flower.humus', SPK.LOG_K_FLOWER); }
   function spKindBonusLog(){ return spKindLogK('flower.bonus', SPK.LOG_K_FLOWER); }
@@ -496,6 +574,86 @@
       case 'dig.survey': return '調査速度 ×' + spKindSurveyMult().toFixed(3);
       case 'dig.disc': return '要求調査ポイント ÷' + spKindDiscDiv().toFixed(3);
       case 'dig.dism': return '分解ポイント ×' + spKindDismMult().toFixed(3);
+      case 'dig.reroll': return 'リロール値引き（効きの接続はこれから）';
+    }
+    return '';
+  }
+  /* alpha.155: the PASSIVE term of one kind, in the same unit
+     its main reader returns (log points for the log kinds, the
+     excess over 1 for the multiplier / divisor kinds, the raw
+     addition for the additive kinds, the coefficient addition
+     for flower.poll). Every main reader above is exactly
+     main-form + this term, so what the garden list shows as
+     the passive's contribution is what production receives.
+     dig.reroll has no reader yet, so its term is 0. */
+  function spKindPassiveTerm(key){
+    var ppt = spKindPassivePt(key);
+    if(!(ppt > 0)) return 0;
+    var D = SPK.PASSIVE_DEPTH;
+    switch(key){
+      case 'tsuru.tap': return D * spKindLogKAt(ppt, SPK.LOG_K_TAP);
+      case 'tsuru.auto': return D * spKindMultExAt(ppt, SPK.MULT_COEF, SPK.MULT_N);
+      case 'tsuru.link': return D * spKindLogAddAt(ppt, SPK.LINK_PER, SPK.LINK_N);
+      case 'tsuru.pow': case 'spirit.pow': case 'soil.corr': return D * spKindPowAccAt(ppt);
+      case 'spirit.vine': case 'spirit.bloom': return D * spKindPowAcc('tsuru.pow') * spKindDeriveShareAt(ppt);
+      case 'spirit.rush': return D * spKindMultExAt(ppt, SPK.MULT_COEF, SPK.MULT_N);
+      case 'flower.bloom': return D * spKindLogKAt(ppt, SPK.LOG_K_BLOOM);
+      case 'flower.poll': {
+        var pt = spKindPt(key);
+        var mainOnly = pt > 0 ? SPK.CPOLL_MAX * pt / (pt + SPK.CPOLL_K) : 0;
+        return spKindPollCoef() - mainOnly;
+      }
+      case 'flower.humus': case 'flower.bonus': return D * spKindLogKAt(ppt, SPK.LOG_K_FLOWER);
+      case 'bee.poll': case 'bee.bless': case 'bee.grow': return D * spKindMultExAt(ppt, SPK.MULT_COEF, SPK.MULT_N);
+      case 'bee.gather': return D * spKindMultExAt(ppt, SPK.GATHER_COEF, SPK.GATHER_N);
+      case 'soil.growth': return D * spKindMultExAt(ppt, SPK.MULT_COEF, SPK.MULT_N);
+      case 'soil.decomp': case 'soil.litter': return D * spKindLogAddAt(ppt, SPK.MULT_COEF, SPK.MULT_N);
+      case 'bird.breed': return D * spKindMultExAt(ppt, SPK.BREED_COEF, SPK.BREED_N);
+      case 'bird.craft': case 'bird.improve': return D * spKindLogAddAt(ppt, SPK.FRAME_PER, SPK.FRAME_N);
+      case 'bird.speed': return D * spKindMultExAt(ppt, SPK.MULT_COEF, SPK.MULT_N);
+      case 'tsuta.self': case 'tsuta.growth': return D * spKindMultExAt(ppt, SPK.SELF_COEF, SPK.SELF_N);
+      case 'tsuta.quest': case 'tsuta.reward': return D * spKindLogAddAt(ppt, SPK.DIAL_PER, SPK.DIAL_N);
+      case 'dig.survey': case 'dig.disc': case 'dig.dism': return D * spKindMultExAt(ppt, SPK.MULT_COEF, SPK.MULT_N);
+    }
+    return 0;
+  }
+  /* The passive's own line for the garden kind list, phrased
+     like spKindEffectText: the value shown is the passive term
+     ALONE (the main line above it already carries the sum). */
+  function spKindPassiveEffectText(key){
+    var t = spKindPassiveTerm(key);
+    switch(key){
+      case 'tsuru.tap': return 'タップ系の対数 +' + t.toFixed(3);
+      case 'tsuru.auto': return 'オートクリックの速さと庭タイマーの割引 ×' + (1 + t).toFixed(3) + ' 分';
+      case 'tsuru.link': return 'タップ連動 +' + (t * 100).toFixed(2) + '%';
+      case 'tsuru.pow': return 'タップ系の対数 +' + t.toFixed(3) + '（パッシブの力成長効率 Lv' + Math.floor(spKindPassivePt(key) / SPK.POW_PT_PER_LV) + '）';
+      case 'spirit.pow': return '自動生産の対数 +' + t.toFixed(3) + '（パッシブの力成長効率 Lv' + Math.floor(spKindPassivePt(key) / SPK.POW_PT_PER_LV) + '）';
+      case 'spirit.vine': return '巡る蔦の成長へ、つるの力成長効率の蓄積の ' + (SPK.PASSIVE_DEPTH * spKindDeriveShareAt(spKindPassivePt(key)) * 100).toFixed(1) + '% を派生（対数 +' + t.toFixed(3) + '）';
+      case 'spirit.bloom': return '開花の供給へ、つるの力成長効率の蓄積の ' + (SPK.PASSIVE_DEPTH * spKindDeriveShareAt(spKindPassivePt(key)) * 100).toFixed(1) + '% を派生（対数 +' + t.toFixed(3) + '）';
+      case 'spirit.rush': return '精霊活性の倍率 ×' + (1 + t).toFixed(3) + ' 分';
+      case 'flower.bloom': return '開花の供給側の対数 +' + t.toFixed(3);
+      case 'flower.poll': return '受粉した花の効果量の係数 +' + t.toFixed(3);
+      case 'flower.humus': return '腐葉土の変換効率の対数 +' + t.toFixed(3);
+      case 'flower.bonus': return '花のご褒美の対数 +' + t.toFixed(3);
+      case 'bee.poll': return '受粉の作業速度 ×' + (1 + t).toFixed(3) + ' 分';
+      case 'bee.gather': return '採蜜量 ×' + (1 + t).toFixed(3) + ' 分';
+      case 'bee.bless': return '蜜の加護の倍率 ×' + (1 + t).toFixed(3) + ' 分';
+      case 'bee.grow': return '蜂の増殖速度 ×' + (1 + t).toFixed(3) + ' 分';
+      case 'soil.growth': return '土壌の成長速度 ×' + (1 + t).toFixed(3) + ' 分';
+      case 'soil.decomp': return '落ち葉の分解の促し +' + t.toFixed(3);
+      case 'soil.litter': return '落ち葉の集い +' + t.toFixed(3);
+      case 'soil.corr': return '腐葉土補正の伸び：蓄積の入力側 ×' + pow10Sat(t).toFixed(3) + ' 分（パッシブの力成長効率 Lv' + Math.floor(spKindPassivePt(key) / SPK.POW_PT_PER_LV) + '）';
+      case 'bird.breed': return '増殖の間隔 ÷' + (1 + t).toFixed(3) + ' 分';
+      case 'bird.craft': return '特化作成の効率の枠 +' + t.toFixed(3);
+      case 'bird.speed': return '特化作成の時間 ÷' + (1 + t).toFixed(3) + ' 分';
+      case 'bird.improve': return '品種改良の効率の枠 +' + t.toFixed(3);
+      case 'tsuta.self': return '自前蓄積の速度 ×' + (1 + t).toFixed(3) + ' 分';
+      case 'tsuta.quest': return 'クエスト達成速度の枠 +' + t.toFixed(3);
+      case 'tsuta.reward': return 'クエスト獲得報酬量の蓄積 +' + t.toFixed(3);
+      case 'tsuta.growth': return '巡る蔦の成長速度 ×' + (1 + t).toFixed(3) + ' 分';
+      case 'dig.survey': return '調査速度 ×' + (1 + t).toFixed(3) + ' 分';
+      case 'dig.disc': return '要求調査ポイント ÷' + (1 + t).toFixed(3) + ' 分';
+      case 'dig.dism': return '分解ポイント ×' + (1 + t).toFixed(3) + ' 分';
       case 'dig.reroll': return 'リロール値引き（効きの接続はこれから）';
     }
     return '';

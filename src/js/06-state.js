@@ -1075,7 +1075,7 @@
      The jobs also ride in a dedicated backup save, reconciled
      at load like the bee and fruit gardens' — see
      reconcileBPhaseBackup. */
-  function defaultBPhase(){ return { jobs: [], jobsTouchedAt: 0, levels: emptySeedStock(), vprog: emptySeedStock(), spStock: emptySeedStock(), spPassive: emptySeedStock(), spKinds: {}, spKindStock: {}, impTotal: 0 }; }
+  function defaultBPhase(){ return { jobs: [], jobsTouchedAt: 0, levels: emptySeedStock(), vprog: emptySeedStock(), spStock: emptySeedStock(), spPassive: emptySeedStock(), spKinds: {}, spKindStock: {}, spKindPassive: {}, impTotal: 0 }; }
   function sanitizeBPhaseJob(j){
     var o = { job:'idle', type:'all', start:0, stopAfter:false, sp:false, spk:null };
     if(!j || typeof j !== 'object') return o;
@@ -1149,6 +1149,18 @@
         SP_KIND_DEFS.forEach(function(kd){
           var ks = Math.floor(Number(src.spKindStock[kd.key]) || 0);
           if(ks > 0) p.spKindStock[kd.key] = Math.min(ks, 1000000);
+        });
+      }
+      /* alpha.155: the per-kind PASSIVE pools (spKindPassive),
+         sanitized exactly like spKinds. This is purely additive
+         new state — old saves have no field and start at 0 (no
+         retroactive grant, no migration latch: nothing is
+         converted, the pool only ever fills from deposits made
+         after this build). */
+      if(src.spKindPassive && typeof src.spKindPassive === 'object'){
+        SP_KIND_DEFS.forEach(function(kd){
+          var pv = Number(src.spKindPassive[kd.key]);
+          if(isFinite(pv) && pv > 0) p.spKindPassive[kd.key] = Math.min(pv, 1e12);
         });
       }
     }

@@ -86,7 +86,7 @@
     if(p.sp){
       var hk2 = spKindKeyOf(p.t, p.spk);
       if(hk2){
-        say(def.fruitName + '（特化型・' + spKindDef(hk2).name + '）を収穫したわ。「' + spKindDef(hk2).name + '」に +' + fmtPt(gain) + 'pt。累計 ' + fmtPt(spKindPt(hk2)) + 'pt・' + spKindEffectText(hk2) + ' よ。');
+        say(def.fruitName + '（特化型・' + spKindDef(hk2).name + '）を収穫したわ。「' + spKindDef(hk2).name + '」に +' + fmtPt(gain) + 'pt、そのパッシブにも +' + fmtPt(gain * SPK.PASSIVE_SHARE) + 'pt。累計 ' + fmtPt(spKindPt(hk2)) + 'pt・' + spKindEffectText(hk2) + ' よ。');
         toast(def.fruitName + '（特化型）を収穫 <b>' + spKindDef(hk2).name + ' +' + fmtPt(gain) + 'pt</b>（累計 ' + fmtPt(spKindPt(hk2)) + 'pt）', 'ntFruitHarvest');
       }else{
         say(def.fruitName + '（特化型）を収穫したわ。特化パッシブに +' + fmtPt(gain) + 'pt。' + def.short + 'の特化パッシブは累計 ' + fmtPt(spPassivePt(p.t)) + 'pt よ。');
@@ -520,7 +520,7 @@
       alive.map(function(p){ return p.t + (p.sp ? 's' : '') + (p.spk || '') + ':' + Math.floor(p.m / 60000) + ':' + Math.floor(p.u / 60000) + ':' + Math.floor(p.r / 60000) + ':' + (p.f ? 1 : 0); }).join(',') + '|' +
       groves.map(function(g){ return g.t + Math.floor(g.u / 60000); }).join(',') + '|' + fruitSlots() + '|' + orchardG() + '|' + plantMult() + '|' + lastPlantReturnNote + '|' +
       SEED_TYPE_IDS.map(function(id){ return Math.floor(passivePt(id) * 10); }).join(',') + '|' +
-      SP_KIND_DEFS.map(function(kd){ return Math.floor(spKindPt(kd.key) * 10) + ':' + spKindStockCount(kd.key); }).join(',') + '|' + Math.floor(spPassivePt('all') * 10) + '|' +
+      SP_KIND_DEFS.map(function(kd){ return Math.floor(spKindPt(kd.key) * 10) + ':' + spKindStockCount(kd.key) + ':' + Math.floor(spKindPassivePt(kd.key) * 10); }).join(',') + '|' + Math.floor(spPassivePt('all') * 10) + '|' +
       (state.replantCfg || []).map(function(e){ return e ? (e.t || '-') + (e.sp ? 's' : '') + (e.spk || '') + (e.on ? '1' : '0') : '.'; }).join(',') + '|' + replantEditIdx + '|' + lastAutoPlantNote + '|' + (state.primal && state.primal.m_replant ? 'R' : '') + '|' +
       (birdUnlocked() ? 'B' : '') + (vineUnlocked() ? 'V' : '') + (typeof digUnlocked === 'function' && digUnlocked() ? 'D' : '') + '|' +
       SEED_TYPE_IDS.map(function(id){ return spStockCount(id); }).join(',') + '|' +
@@ -649,6 +649,12 @@
           var ds0 = document.createElement('div'); ds0.className = 'sdesc';
           ds0.textContent = spKindEffectText(kd.key);
           bd.appendChild(ds0);
+          /* alpha.155: the kind's passive line — its pool and
+             the effect it currently adds on the same dial (the
+             main line above already includes this term). */
+          var dsp = document.createElement('div'); dsp.className = 'sdesc';
+          dsp.textContent = 'パッシブ ' + fmtPt(spKindPassivePt(kd.key)) + ' pt：' + spKindPassiveEffectText(kd.key) + '（同じ種類を収穫するたび、その ' + Math.round(SPK.PASSIVE_SHARE * 100) + '% がこちらにも積み上がるわ）';
+          bd.appendChild(dsp);
           if(gardenDetailIsOpen('spk:' + kd.key)){
             var ds = document.createElement('div'); ds.className = 'sdesc';
             ds.textContent = type === 'dig'
