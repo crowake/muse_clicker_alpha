@@ -288,10 +288,13 @@
      (e250) and the charge adds directly onto the production
      log, so a charge of 250 tops the zone's production out at
      roughly e(250 + 250) = e500. On the game's own
-     production-to-cores yardstick (pendingMystery: 1 core at the
-     old ceiling, +1 per full 10 orders beyond it), e500 reads
-     as 1 + (500 - 308.26)/10 ~= 20 primal cores per run — the
-     most the timer may ever be worth. Normal play never reaches
+     production-to-cores yardstick (pendingMystery at the time
+     the cap was set: 1 core at the old ceiling, +1 per full 10
+     orders beyond it), e500 read as ~20 primal cores per run —
+     the most the timer may ever be worth; the same flight's
+     income rescale (stage 3, in 17-ceiling.js) re-reads the
+     same e500 as 111 cores on the new curve, still a bounded,
+     convergence-sized figure. Normal play never reaches
      the cap: the charge crosses the ceiling's +58.26 log at
      ~30.2s, well before it would reach 250 at ~44.3s, so the
      road to the ceiling keeps its exact old timing; the cap

@@ -271,7 +271,23 @@
     if(!state.limitBroken) return 0;
     var L = bnLog10(state.run.dew);
     if(L === -Infinity || L < CAP_LOG) return 0;
-    return 1 + Math.floor((L - CAP_LOG) / 10) + mysteryBonusFlat();
+    /* alpha.156: the income side of the primal repricing pair.
+       The old form paid 1 core per full 10 orders past the
+       ceiling — linear in the over-ceiling distance. Against
+       the new depth-band prices (x~3 per depth, one-shot total
+       ~190k cores) a linear income could never inflate, and
+       core-income inflation IS the primal phase's gate (no
+       separate unlock gates by design). The new form adds a
+       quadratic term in the same units — x = tens of orders
+       past the ceiling, gain = 1 + floor(x + x^2/4) + flat —
+       echoing the forest-core formula's squared grammar.
+       Values (before the flat bonus): L=400 -> 31, L=500 ->
+       111, L=700 -> 423, L=1000 -> 1266, L=2000 -> 7321.
+       At the ceiling itself it still pays exactly 1, so the
+       cap grant and the first over-ceiling ascension agree.
+       Placeholder curve, tuned with the prices as a pair. */
+    var x = (L - CAP_LOG) / 10;
+    return 1 + Math.floor(x + x * x / 4) + mysteryBonusFlat();
   }
   function doCap(){
     if(capInProgress || state.limitBroken) return;
