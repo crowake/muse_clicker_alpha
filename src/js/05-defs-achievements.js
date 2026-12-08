@@ -85,15 +85,23 @@
        gate) is shared now. See the ladders form in the ACHS
        builder below. */
     { id:'bee', label:'蜂', medal:'🐝', ladders:[
-      { prefix:'bee', metric:function(s){ return s.bee ? bnFloorNumCapped(s.bee.offered || BN_ZERO, 1000000000) : 0; },
-      steps:[100,1000,5000,10000,50000,100000,500000,1000000,5000000,10000000,50000000,100000000,500000000,1000000000],
-      names:['初めての捧げ物','蜜の小川','蜜の泉','蜜の大河','蜜の湖','蜜の海','蜜の星海','百万の捧げ物','蜜の森羅','蜜の天蓋','五千万の蜜','一億の捧げ物','蜜の円環','十億の蜜の極み'],
-      bonus:{type:'all', pct:2}, unit:'個（捧げた蜂蜜・累計）' },
+      /* alpha.169 (あけ決定 2026-12-08): the hive ladder leads
+         the category — 千匹の羽音 carries the hive bulk-buy
+         unlock, the bee system's one feature-gated achievement,
+         and must not sit buried under the 14 offering rungs.
+         Display order only: ids, metrics, steps, names, bonuses
+         and rewards of both ladders are unchanged, and no code
+         reads ladder position (every hive gate reads the id
+         state.ach.hive_t1000 directly). */
       { prefix:'hive', flowMetric:true, metric:function(s){ return Math.floor((s.bee && s.bee.bees) || 0); },
       steps:[1000],
       names:['千匹の羽音'],
       rewards:['報酬：巣箱のまとめ買いが解放（全生産 +2%）'],
-      bonus:{type:'all', pct:2}, unit:'匹（蜂の数・この周回）' }
+      bonus:{type:'all', pct:2}, unit:'匹（蜂の数・この周回）' },
+      { prefix:'bee', metric:function(s){ return s.bee ? bnFloorNumCapped(s.bee.offered || BN_ZERO, 1000000000) : 0; },
+      steps:[100,1000,5000,10000,50000,100000,500000,1000000,5000000,10000000,50000000,100000000,500000000,1000000000],
+      names:['初めての捧げ物','蜜の小川','蜜の泉','蜜の大河','蜜の湖','蜜の海','蜜の星海','百万の捧げ物','蜜の森羅','蜜の天蓋','五千万の蜜','一億の捧げ物','蜜の円環','十億の蜜の極み'],
+      bonus:{type:'all', pct:2}, unit:'個（捧げた蜂蜜・累計）' }
     ] },
     /* 土壌 (alpha.157): 腐葉土 (humus) is integrated into
        土壌 — one system, one category, the same inventory
