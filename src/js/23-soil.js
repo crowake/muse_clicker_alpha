@@ -651,6 +651,14 @@
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
       if(v !== 'soil') b.style.display = unl ? '' : 'none';
     });
+    /* alpha.171: this function owns the buttons' shown state,
+       so it also owns telling the strip about it — while the
+       pane is open, re-sync so the dig unlock landing (or the
+       first render after the pane opens) raises / folds the
+       strip without a reopen. The alpha.158 news clearing
+       keys off soilTabNow() — the subtab actually shown —
+       and is untouched by whether the strip is visible. */
+    if(paneOpen('soil') && typeof syncSubtaskbar === 'function') syncSubtaskbar('soil');
   }
   (function initSoilSubtabs(){
     var bar = $('soilSubtabs');

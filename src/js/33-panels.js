@@ -150,9 +150,30 @@
      that one) while such a pane is open; any other pane — and
      a closed drawer — folds it back behind the taskbar. The
      drawer also carries .has-subtabs meanwhile, so its body
-     keeps clear of the strip (see 02-shell). */
+     keeps clear of the strip (see 02-shell).
+     alpha.171 （あけ提案・承認 2026-12-08): the strip is a
+     switcher, and a switcher with fewer than two choices is
+     furniture, not a control — the strip now rises only while
+     the open pane's bar has at least two buttons actually on
+     offer. The count reads the buttons' shown state, not the
+     registered total: soil and vine hide their locked-side
+     buttons （発掘／装備 until dig unlocks, 繰り返し／一回限り
+     until the side lists open), so until then those panes
+     present exactly one subtab and get no strip — the soil
+     pane's lone 土壌 strip was the reported case. A pane with
+     a single shown subtab simply opens onto it, exactly as
+     before; the apply paths that flip button visibility
+     re-run this sync while their pane is open, so an unlock
+     landing mid-visit raises the strip on the spot. */
+  function subtabShownCount(bar){
+    if(!bar) return 0;
+    var n = 0;
+    bar.querySelectorAll('button').forEach(function(b){ if(b.style.display !== 'none') n++; });
+    return n;
+  }
   function syncSubtaskbar(key){
     var def = key ? PANEL_SUBTABS[key] : null;
+    if(def && subtabShownCount($(def.bar)) < 2) def = null;
     Object.keys(PANEL_SUBTABS).forEach(function(k){
       var bar = $(PANEL_SUBTABS[k].bar);
       if(bar) bar.style.display = (def && PANEL_SUBTABS[k] === def) ? '' : 'none';

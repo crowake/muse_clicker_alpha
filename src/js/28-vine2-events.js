@@ -1078,6 +1078,12 @@
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
       if(v !== 'main') b.style.display = side ? '' : 'none';
     });
+    /* alpha.171: same duty as the soil pane's apply path —
+       while the vine pane is open, keep the subtaskbar strip
+       in step with how many buttons are actually on offer
+       (one while the side lists are locked, three after), so
+       the strip rises the moment mq5 lands. */
+    if(paneOpen('vine') && typeof syncSubtaskbar === 'function') syncSubtaskbar('vine');
   }
   (function initVine2Subtabs(){
     var bar = $('vine2Subtabs');
