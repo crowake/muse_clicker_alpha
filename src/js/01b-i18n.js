@@ -34,7 +34,12 @@
   /* ---- asc: 転輪ペイン (15-ascension.js, renderAscInfo) ---- */
   STRINGS.ja['asc.treeSummary'] = 'ツリー解放状況：{owned} / {total} ノード（総コスト {cost} 核）・所持している森の核 {cores} 個';
   STRINGS.ja['asc.coresHeld'] = '森の核 {cores} 個';
-  STRINGS.ja['asc.requirement'] = '自然転輪には、この周回で <b>1億（{req}）しずく</b> の生産が必要よ（現在：{now} ／ {req}、{pct}%）。';
+  /* alpha.170: the requirement is stated ONCE, through {req}
+     (already fmt-formatted by the caller). alpha.164's first
+     draft hardcoded 1億 next to {req}, so the same value showed
+     twice in two notations (1億（100M）, or 1億（1.00億）under
+     the ja notation). */
+  STRINGS.ja['asc.requirement'] = '自然転輪には、この周回で <b>{req} しずく</b> の生産が必要よ（現在：{now} ／ {req}、{pct}%）。';
   /* 天井の語りの e250 / 約1.8e308 は設計定数の言及なので、出力規格
      （設計書 §5）の例外として指数表記のままテーブルに置く。 */
   STRINGS.ja['asc.capHintRevealed'] = '……それと、森のざわめきが強くなってきてる。生産が <b>e250</b> を超えると臨界が始まって、森は止まらなくなるわ。<b>旧き天井（約1.8e308）</b>に届いた周回は、無秩序の自然に呑まれて強制自然転輪になるの。核は通常の計算で得られるし、天井に届くたびに謎の通貨も手に入るわ。';
