@@ -4,13 +4,12 @@
      moment the tab opens — UPGRADES, ONCE, MILESTONES, ACHS, TREE,
      CEILTREE, MTREE — so the wiki can never drift from the game:
      rebalance a definition and the list (and the CSV exports, which
-     are built from the same rows) follow on the next open. The
-     growth curve is the base scenario only: all nine regular
-     upgrades levelled together, milestone doublings included, no
-     one-time blessings / trees / achievements / production exponent
-     — with the player's current position plotted on top from the
-     live perSecond(), so the gap between the curve and the dot is
-     exactly what those other systems add. */
+     are built from the same rows) follow on the next open.
+     alpha.173: the growth-curve card (base scenario only: all nine
+     regular upgrades levelled together) was removed by あけ's
+     decision — its endpoint (all upgrades Lv.1000: cumulative cost
+     e326) had drifted far outside the designed e250 frame, so the
+     chart no longer carried information worth its place. */
   var wikiOwnedOnly = false;
   var ACH_CAT_BY_ID = {};
   ACH_CATS.forEach(function(c){ ACH_CAT_BY_ID[c.id] = c; });
@@ -153,7 +152,6 @@
     }
     host.innerHTML = named(html);
     applyWikiFilter();
-    renderGrowthChart();
     renderPriceChart();
     renderTreeChart();
   }
@@ -179,94 +177,6 @@
         wrap.style.display = (filtering && any) ? '' : (wikiSectionClosed(key) ? 'none' : '');
       }
     });
-  }
-  /* ---- growth curve: base scenario, computed in log space ---- */
-  var WIKI_LEVELS = [1, 2, 3, 5, 7, 10, 15, 20, 25, 30, 40, 50, 75, 100, 150, 200, 300, 400, 500, 750, 1000];
-  function wikiMsMultAt(upgId, L){
-    var m = 1;
-    MS_TABLE.forEach(function(t){
-      if(t.upg !== upgId) return;
-      t.steps.forEach(function(s){ if(L >= s[0]) m *= 2; });
-    });
-    return m;
-  }
-  function wikiGrowthPoints(){
-    return WIKI_LEVELS.map(function(L){
-      var logs = [];
-      UPGRADES.forEach(function(u){
-        var n = Math.min(L, u.max || Infinity);
-        if(n <= 0) return;
-        logs.push(Math.log10(u.base) + n * Math.log10(u.growth) - Math.log10(u.growth - 1) + Math.log10(1 - Math.pow(u.growth, -n)));
-      });
-      var mx = Math.max.apply(null, logs), sum = 0;
-      logs.forEach(function(x){ sum += Math.pow(10, x - mx); });
-      var lv = function(id){ return Math.min(L, UPG_BY_ID[id].max || Infinity); };
-      var base = lv('spirit') * wikiMsMultAt('spirit', lv('spirit')) + lv('starspirit') * 8 * wikiMsMultAt('starspirit', lv('starspirit'));
-      var psLog = -Infinity;
-      if(base > 0){
-        var pct = 1 + lv('roots') * 0.25 * wikiMsMultAt('roots', lv('roots')) + lv('mycelium') * 0.12 * wikiMsMultAt('mycelium', lv('mycelium'));
-        var all = (1 + lv('crystal') * 0.20 * wikiMsMultAt('crystal', lv('crystal'))) * (1 + lv('sunres') * 0.15 * wikiMsMultAt('sunres', lv('sunres')));
-        psLog = Math.log10(base) + Math.log10(pct) + Math.log10(all);
-      }
-      return { L: L, costLog: mx + Math.log10(sum), psLog: psLog };
-    }).filter(function(p){ return isFinite(p.psLog); });
-  }
-  /* alpha.125: hard ceiling for the growth chart's axes, in log10
-     units. bnLog10 itself has no ceiling (the BN exponent is a raw
-     double), so an axis that simply follows the player's position
-     lets the grid loops below mint one line per 50 log without
-     bound: past log10 ~2.5e8 the SVG string hit the engine's
-     length limit and opening the wiki threw (RangeError), taking
-     all three charts with it. With this cap the loop counts are
-     derivable constants (<= cap/50 + 1 per axis), and a position
-     beyond the cap is pinned to the edge — the exact values stay
-     in the dot label and in the caption. The cap sits far above
-     the designed range (the pre-breakthrough ceiling is log10
-     ~308; the base curve itself ends at costLog 326.5), so inside
-     the normal range the rendering is unchanged. */
-  var WIKI_AXIS_LOG_CAP = 1000;
-  function renderGrowthChart(){
-    var host = $('growthChart');
-    if(!host) return;
-    var pts = wikiGrowthPoints();
-    var curX = bnLog10(state.stats.totalDew); if(curX === -Infinity) curX = 0;
-    var curY = bnLog10(perSecond()); if(curY === -Infinity) curY = 0;
-    var Wd = 660, Ht = 380, pl = 48, pr = 16, pTop = 18, pb = 36;
-    var xMax = Math.min(WIKI_AXIS_LOG_CAP, Math.max(60, Math.ceil((Math.max(pts[pts.length - 1].costLog, curX) + 10) / 50) * 50));
-    var yStep = 50;
-    var yMax = Math.min(WIKI_AXIS_LOG_CAP, Math.max(20, Math.ceil((Math.max(pts[pts.length - 1].psLog, curY) + 5) / yStep) * yStep));
-    if(yMax <= 100) yStep = 20;
-    var X = function(v){ return pl + (v / xMax) * (Wd - pl - pr); };
-    var Y = function(v){ return Ht - pb - (v / yMax) * (Ht - pTop - pb); };
-    var s = '<svg class="wiki-chart" viewBox="0 0 ' + Wd + ' ' + Ht + '" role="img" aria-label="雫の成長曲線：横軸は累計投資しずくの桁、縦軸は毎秒生産の桁">';
-    for(var gx = 0; gx <= xMax; gx += 50){
-      s += '<line class="grid" x1="' + X(gx) + '" y1="' + pTop + '" x2="' + X(gx) + '" y2="' + (Ht - pb) + '"/>';
-      s += '<text class="axis" x="' + X(gx) + '" y="' + (Ht - pb + 18) + '" text-anchor="middle">e' + gx + '</text>';
-    }
-    for(var gy = 0; gy <= yMax; gy += yStep){
-      s += '<line class="grid" x1="' + pl + '" y1="' + Y(gy) + '" x2="' + (Wd - pr) + '" y2="' + Y(gy) + '"/>';
-      s += '<text class="axis" x="' + (pl - 6) + '" y="' + (Y(gy) + 4) + '" text-anchor="end">e' + gy + '</text>';
-    }
-    s += '<text class="axis" x="' + ((pl + Wd - pr) / 2) + '" y="' + (Ht - 4) + '" text-anchor="middle">累計投資しずく（桁）</text>';
-    s += '<text class="axis" x="14" y="' + ((pTop + Ht - pb) / 2) + '" text-anchor="middle" transform="rotate(-90 14 ' + ((pTop + Ht - pb) / 2) + ')">毎秒生産（桁）</text>';
-    var d = pts.map(function(p, i){ return (i ? 'L' : 'M') + X(p.costLog).toFixed(1) + ' ' + Y(p.psLog).toFixed(1); }).join(' ');
-    s += '<path class="curve" d="' + d + '"/>';
-    pts.forEach(function(p){
-      if([10, 50, 200, 1000].indexOf(p.L) === -1) return;
-      s += '<circle cx="' + X(p.costLog) + '" cy="' + Y(p.psLog) + '" r="3" fill="var(--emerald)"/>';
-      s += '<text class="ptlab" x="' + (X(p.costLog) + 6) + '" y="' + (Y(p.psLog) - 6) + '">全強化 Lv.' + p.L + '</text>';
-    });
-    /* alpha.125: a position past the axis cap is pinned to the
-       edge; the label still prints the exact values. */
-    var dotX = Math.min(curX, xMax), dotY = Math.min(curY, yMax);
-    s += '<circle class="cdot" cx="' + X(dotX) + '" cy="' + Y(dotY) + '" r="6"/>';
-    var labX = Math.min(X(dotX) + 10, Wd - 130), labAnchor = 'start';
-    s += '<text class="clab" x="' + labX + '" y="' + Math.max(Y(dotY) - 10, 14) + '" text-anchor="' + labAnchor + '">今の' + playerName() + '（e' + curX.toFixed(1) + ' ／ 毎秒 e' + curY.toFixed(1) + '）</text>';
-    s += '</svg>';
-    host.innerHTML = s;
-    var cap = $('growthCaption');
-    if(cap) cap.textContent = '今の' + playerName() + '：生涯の累計生産 ' + sciOfLog(curX) + ' しずく ・ 現在の毎秒生産 ' + fmt(perSecond()) + ' しずく。素の曲線の到達点（全強化 Lv.1000 そろい）は累計投資 約' + sciOfLog(pts[pts.length - 1].costLog) + ' しずくで毎秒 約' + sciOfLog(pts[pts.length - 1].psLog) + ' しずく——その先は恵み・ツリー・実績・生産指数が運ぶ領域よ。'
-      + ((curX > xMax || curY > yMax) ? '今の' + playerName() + 'の位置はこの図の軸の範囲を超えているため、ドットは端に寄せて描いているわ。' : '');
   }
   /* ---- blessing price curve: price digit (log10) in price order ---- */
   function renderPriceChart(){

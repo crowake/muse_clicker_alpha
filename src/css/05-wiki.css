@@ -27,8 +27,6 @@
   .wiki-chart .curve{fill:none;stroke:var(--emerald);stroke-width:2.5;stroke-linejoin:round;}
   .wiki-chart .curve-gold{fill:none;stroke:var(--gold);stroke-width:2;stroke-linejoin:round;}
   .wiki-chart .mdot{fill:var(--gold);opacity:.75;}
-  .wiki-chart .cdot{fill:var(--gold-bright);stroke:var(--gold);stroke-width:1.5;}
-  .wiki-chart .clab{font-size:11.5px;font-weight:700;fill:var(--gold);font-family:inherit;}
   .wiki-chart .ptlab{font-size:10px;fill:var(--ink-soft);font-family:inherit;}
 
   .asc-head{display:flex;gap:14px;align-items:center;flex-wrap:wrap;}
