@@ -1198,6 +1198,21 @@
        render as before. */
     if(vis === false) return;
     bphase();
+    /* alpha.167 (follow-up): the breed bar's stripes follow the
+       bar vocabulary's second stage (see .bar-still in
+       01-base.css) — stripes claim "this value is moving by
+       tick", and a type's vprog moves by tick only while a bird
+       is actively CRAFTING that type (craft completions feed it
+       in bphaseWork; a craft job waiting on materials, start
+       === 0, feeds nothing). The per-type verdict joins the
+       signature below, so the stamp is re-taken at this list's
+       own rebuild moments — when crafting starts or stops, the
+       sig moves and the bar is re-stamped within the usual
+       one-second cap, exactly the pane's decision points. */
+    var craftByType = {};
+    (state.bphase.jobs || []).forEach(function(j){
+      if(j && j.job === 'craft' && j.start > 0) craftByType[j.type] = true;
+    });
     var unlocked = varietyUnlocked();
     var payRow = $('breedPayRow');
     if(payRow){
@@ -1222,7 +1237,7 @@
        (before, the line was a notation-free 'e' form and the sig
        rightly ignored the setting). */
     var sig = (state.settings.notation || 'sci') + '|' + (state.settings.breedPay === 'sp' ? 'S' : state.settings.breedPay === 'mix' ? 'M' : 'B') + '|' + (unlocked ? 'U' : 'L' + Math.floor(maxRunLogOf(state.stats))) + '|' + SEED_TYPE_IDS.map(function(id){
-      return varietyLevel(id) + ':' + Math.floor((Number(state.bphase.vprog[id]) || 0) * 10) + ':' + seedStockCount(id) + ':' + spStockCount(id) + ':' + spSeedCountOf(id, breedNow) + ':' + (seedTypeVisible(seedDef(id)) ? 1 : 0);
+      return varietyLevel(id) + ':' + Math.floor((Number(state.bphase.vprog[id]) || 0) * 10) + ':' + seedStockCount(id) + ':' + spStockCount(id) + ':' + spSeedCountOf(id, breedNow) + ':' + (seedTypeVisible(seedDef(id)) ? 1 : 0) + ':' + (craftByType[id] ? 'C' : '-');
     }).join(',') + '|D' + Object.keys(breedDetailOpen).filter(function(k){ return breedDetailOpen[k]; }).sort().join(',');
     if(sig === lastBreedSig && box.children.length) return;
     if(lastBreedSig !== null && Date.now() - lastBreedBuiltAt < 1000) return;
@@ -1309,7 +1324,11 @@
           '・直接改良は ' + seedCost + ' 個で即時（使う種：' + breedPayName() + (discount > 0 ? '・鳥の改良ポイント −' + discount : '') + '）';
         body.appendChild(ds);
       }
-      var bar = document.createElement('div'); bar.className = 'pbar'; bar.setAttribute('aria-hidden', 'true');
+      /* alpha.167 (follow-up): still unless a bird is crafting
+         this type (craftByType above) — the flow is the tick
+         claim, and with no craft running the progress only
+         moves on the player's own direct-improvement taps. */
+      var bar = document.createElement('div'); bar.className = 'pbar' + (craftByType[def.id] ? '' : ' bar-still'); bar.setAttribute('aria-hidden', 'true');
       var fill = document.createElement('div'); fill.style.background = '#57b87e'; fill.style.width = (prog * 100).toFixed(1) + '%';
       bar.appendChild(fill);
       body.appendChild(bar);
