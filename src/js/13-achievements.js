@@ -119,6 +119,16 @@
        done look (all gold, stripe flow stopped) — a class toggle
        only; the count and width above are untouched */
     $('achBigBar').parentNode.classList.toggle('pbar-done', n >= ACHS.length);
+    /* alpha.167 (bar unification, second stage — あけ決定
+       2026-12-05/06): the rate count changes only at the
+       moment an achievement unlocks — it never moves by
+       tick — so below full completion the big bar wears the
+       still state (stripes frozen; see .bar-still in
+       01-base.css). At completion .pbar-done takes over, as
+       before. The class is stamped here, at render, and the
+       rate cannot start moving while the pane stands open,
+       so the state is fixed for the pane's life. */
+    $('achBigBar').parentNode.classList.toggle('bar-still', n < ACHS.length);
     var sums = achBonusSummary();
     $('achSummary').innerHTML = '達成 <b>' + n + ' / ' + ACHS.length + '</b>　実績ボーナス合計： 全生産 <b>+' + sums.all + '%</b> ／ タップ <b>+' + sums.click + '%</b> ／ 自動 <b>+' + sums.auto + '%</b> ／ 花 <b>+' + sums.flower + '%</b>' + (sums.log ? ' ／ 全生産の対数 <b>+' + sums.log + '</b>（原初の核実績：全生産 ×10<sup>' + sums.log + '</sup>）' : '') + '<br>実績は自然転輪しても消えない、森の年輪みたいなものよ。';
     var sub = $('achSubtabs');
@@ -206,7 +216,18 @@
              striped progress bar. */
           ? '<div class="abar done"><div style="width:100%"></div></div>' +
             '<div class="aprog">解放済み</div>'
-          : '<div class="abar"><div style="width:' + pct.toFixed(1) + '%"></div></div>' +
+          /* alpha.167 (bar unification, second stage): an
+             unfinished row whose metric accumulates by tick
+             (flowMetric — production, blooms, taps, time,
+             the per-tick systems) keeps the flowing stripes;
+             a discrete metric (ascensions, cores, purchases,
+             event sightings...) wears .bar-still instead, so
+             its stripes stand frozen — stripes are the
+             "moving right now" marker and this value is not
+             moving. The classification is a fixed property
+             of the ladder, stamped at render; it cannot flip
+             while the pane stands open. */
+          : '<div class="abar' + (a.flowMetric ? '' : ' bar-still') + '"><div style="width:' + pct.toFixed(1) + '%"></div></div>' +
             '<div class="aprog">' + curTxt + ' / ' + thTxt + '（' + pct.toFixed(0) + '%）</div>') +
       '</div>';
   }

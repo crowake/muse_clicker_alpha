@@ -1,14 +1,14 @@
 "use strict";
   var ACH_CATS = [
-    { id:'click', label:'指先', medal:'✦', metric:function(s){ return s.stats ? bnFloorNumCapped(s.stats.totalClicks || BN_ZERO, 1000000000000) : 0; },
+    { id:'click', label:'指先', medal:'✦', flowMetric:true, metric:function(s){ return s.stats ? bnFloorNumCapped(s.stats.totalClicks || BN_ZERO, 1000000000000) : 0; },
       steps:[1,50,100,250,500,1000,2500,5000,10000,25000,50000,100000,250000,500000,1000000,2500000,5000000,10000000,25000000,50000000,100000000,250000000,500000000,1000000000,2500000000,5000000000,10000000000,25000000000,50000000000,100000000000],
       names:['はじめの一触れ','指先の慣れ','森の顔なじみ','休みない指','蔦を呼ぶ手','千回の挨拶','森の常連','鼓動のリズム','万の指さき','絡まる運命','指先の達人','森と一心同体','十万の絆','伝説の庭師','森そのもの','二百五十万の鼓動','五百万の絆','千万の指さき','二千五百万の森羅','五千万の天蓋','一億の触れ合い','二億五千万の鼓動','五億の絆','十億の指さき','二十五億の森羅','五十億の天蓋','百億の触れ合い','二百五十億の鼓動','五百億の絆','千億の森'],
       bonus:{type:'click', pct:2}, unit:'タップ' },
-    { id:'flower', label:'開花', medal:'❀', metric:function(s){ return s.stats ? bnFloorNumCapped(s.stats.totalFlowers || BN_ZERO, 1000000000) : 0; },
+    { id:'flower', label:'開花', medal:'❀', flowMetric:true, metric:function(s){ return s.stats ? bnFloorNumCapped(s.stats.totalFlowers || BN_ZERO, 1000000000) : 0; },
       steps:[1,10,25,50,100,200,350,500,750,1000,1500,2500,4000,6000,10000,15000,25000,40000,60000,100000,150000,250000,400000,600000,1000000,1500000,2500000,4000000],
       names:['最初の一輪','小さな花壇','花ざかり','小径の彩り','百輪の庭','香りの森','花の絨毯','五百輪の祝祭','花吹雪','千輪万花','花の海','咲き誇る森','四千の花冠','花園の主','万花繚乱','花の星海','二万五千の祝祭','花の大河','六万輪の森羅','十万輪の極み','花の天蓋','二十五万輪の繚乱','四十万輪の祝祭','六十万輪の星海','百万輪の繚乱','百五十万輪の大河','二百五十万輪の森羅','四百万輪の極み'],
       bonus:{type:'flower', pct:3}, unit:'輪' },
-    { id:'dew', label:'生産', medal:'💧', logMetric:true,
+    { id:'dew', label:'生産', medal:'💧', logMetric:true, flowMetric:true,
       metric:function(s){ var L = bnLog10(s.stats.totalDew); return L === -Infinity ? 0 : L; },
       steps:[2,3,4,5,6,7,8,9,10,12,14,16,18,21,24,30,40,50,60,80,100,125,150,175,200,225,250,275,308],
       names:['しずくの雫','小さな泉','潤う森','しずくの川','実りの兆し','百万の雫','森の宝庫','しずくの湖','億の恵み','実りの大河','兆の収穫','尽きない源泉','京の実り','天文学的庭園','無量の森','三十桁の実り','彼方の泉','五十桁の森','星海の実り','八十桁の庭','百桁の森','百二十五桁の泉','無辺の庭','百七十五桁の海','二百桁の主','二百二十五桁の冠','臨界の庭師','二百七十五桁の門','旧き天井に触れた者'],
@@ -42,7 +42,7 @@
       steps:[1,5,15,30,60,100,200,400,700,1200,2000,3000,4500,5598],
       names:['最初の核','核の貯蔵庫','実る心核','三十の心','核の鉱脈','百の核','核の山脈','世界樹の実り','核の大地','核の大河','核の星海','核の天蓋','核の森羅','大樹の全実り'],
       bonus:{type:'all', pct:2}, unit:'個（累計）' },
-    { id:'time', label:'時間', medal:'⏳', metric:function(s){ return Math.floor(s.stats.playSeconds/60); },
+    { id:'time', label:'時間', medal:'⏳', flowMetric:true, metric:function(s){ return Math.floor(s.stats.playSeconds/60); },
       steps:[5,30,60,180,600,1440,4320,10080,20160,43200],
       names:['ひとときの森','腰を据えて','一時間の庭','森の住人','十時間の絆','一日の絆','三日の森','一週間の庭','二週間の住人','一月の森'],
       bonus:{type:'all', pct:2}, unit:'分プレイ' },
@@ -50,7 +50,7 @@
       steps:[1,5,15,30,60,120],
       names:['初めての兆し','兆しの常連','森の気まぐれ','兆しに愛されて','運命の庭','兆しの主'],
       bonus:{type:'all', pct:1}, unit:'回' },
-    { id:'reach', label:'到達', medal:'🌄', logMetric:true,
+    { id:'reach', label:'到達', medal:'🌄', logMetric:true, flowMetric:true,
       metric:function(s){ return maxRunLogOf(s.stats); },
       steps:[17,50,100,125,150,175,200,225,250,308],
       names:['上限を押し上げた者','上限の彼方に立つ者','果実園に届く者','区画を拓く者','鳥の帯に届く者','畑を押し広げる者','蔦の帯に届く者','畑を完成させる者','臨界に立つ者','旧き天井に届く者'],
@@ -89,7 +89,7 @@
       steps:[100,1000,5000,10000,50000,100000,500000,1000000,5000000,10000000,50000000,100000000,500000000,1000000000],
       names:['初めての捧げ物','蜜の小川','蜜の泉','蜜の大河','蜜の湖','蜜の海','蜜の星海','百万の捧げ物','蜜の森羅','蜜の天蓋','五千万の蜜','一億の捧げ物','蜜の円環','十億の蜜の極み'],
       bonus:{type:'all', pct:2}, unit:'個（捧げた蜂蜜・累計）' },
-      { prefix:'hive', metric:function(s){ return Math.floor((s.bee && s.bee.bees) || 0); },
+      { prefix:'hive', flowMetric:true, metric:function(s){ return Math.floor((s.bee && s.bee.bees) || 0); },
       steps:[1000],
       names:['千匹の羽音'],
       rewards:['報酬：巣箱のまとめ買いが解放（全生産 +2%）'],
@@ -108,11 +108,11 @@
        category is shared. The carry maps are below
        (SOIL_ACH_CARRY / HUMUS_ACH_CARRY / HUMUS_ACH_CARRY2). */
     { id:'soil', label:'土壌', medal:'🌍', ladders:[
-      { prefix:'soil', metric:function(s){ return s.soil ? Math.floor(s.soil.peak || s.soil.level || 0) : 0; },
+      { prefix:'soil', flowMetric:true, metric:function(s){ return s.soil ? Math.floor(s.soil.peak || s.soil.level || 0) : 0; },
       steps:[10,15,23,34,52,78,117,176,264,396,594,891,1337,2006,3009,4513,6770,10155,15232,22848,34272,51408,77112,100000],
       names:['最初の土','十五段の土','二十三段の深さ','三十四段の土壌','土の恵み','深まる大地','百十七段の沃土','土壌の極み','二百六十四段の深淵','大地の底','五百九十四段の沃土','八百九十一段の深淵','千三百三十七段の大地','二千六段の底','三千九段の森羅','四千五百十三段の極み','六千七百七十段の沃土','一万百五十五段の大地','一万五千二百三十二段の深淵','二万二千八百四十八段の森羅','三万四千二百七十二段の沃土','五万千四百八段の深淵','七万七千百十二段の大地','十万段の極み'],
       bonus:{type:'all', pct:2}, unit:'段（土壌のピークの深さ）' },
-      { prefix:'humus', decMetric:true, metric:function(s){ return humusCorrectionFromTotal(s.humus ? (s.humus.total || 0) : 0); },
+      { prefix:'humus', decMetric:true, flowMetric:true, metric:function(s){ return humusCorrectionFromTotal(s.humus ? (s.humus.total || 0) : 0); },
       steps:[2,3,4,5,6,7,8,9,10],
       names:['質の芽生え','腐葉土の香り','根づく強さ','深まる質','巡りの強さ','豊かな腐葉土','土を支える質','質の森羅','強さの極み'],
       bonus:{type:'all', pct:2}, unit:'（腐葉土の補正・生涯）' }
@@ -139,7 +139,7 @@
        keeps its own metric, ids (bird_t* / improve_t* /
        spec_t*) and effects; only the category is shared. */
     { id:'bird', label:'鳥', medal:'🐦', ladders:[
-      { prefix:'bird', metric:function(s){ return s.bird ? bnFloorNumCapped(s.bird.carried || BN_ZERO, 1000000000) : 0; },
+      { prefix:'bird', flowMetric:true, metric:function(s){ return s.bird ? bnFloorNumCapped(s.bird.carried || BN_ZERO, 1000000000) : 0; },
       steps:[1,3,5,10,20,40,80,150,300],
       names:['最初の一粒','三粒の旅','五粒の便り','十粒の広がり','種の小径','種の大河','種の星屑','種の森羅','三百粒の世界'],
       rewards:[null,null,null,null,'報酬：仕事を任せられる鳥 +1羽','報酬：増殖の実りが 2個 に増加','報酬：仕事を任せられる鳥 +1羽・増殖の間隔が 4分 に短縮','報酬：仕事を任せられる鳥 +1羽・遠方の株の返却が 3個 に増加','報酬：遠方の株の返却が 4個 に増加'],
@@ -149,7 +149,7 @@
        3軸ローテーション——改良効率／増殖／作成効率が順に
        +5% ずつ、各軸 最大 +15%。効率の倍率は鳥フェーズ側の
        計算（improveEffMult 等）が実績の到達から直接読む。 */
-      { prefix:'improve', metric:function(s){ return Math.floor((s.bphase && s.bphase.impTotal) || 0); },
+      { prefix:'improve', flowMetric:true, metric:function(s){ return Math.floor((s.bphase && s.bphase.impTotal) || 0); },
       steps:[100,300,1000,3000,10000,30000,100000,300000,1000000],
       names:['改良のはじまり','品種の手入れ','改良の腕前','千の実りの工夫','改良の達人','品種の匠','十万の改良','改良の森羅','百万の品種改良'],
       rewards:['報酬：改良効率 +5%（直接・作成で得る改良pt ×1.05）','報酬：増殖 +5%（増殖の間隔が別枠で短縮）','報酬：作成効率 +5%（作成で得る改良pt の換算 ×1.05）','報酬：改良効率 累計+10%','報酬：増殖 累計+10%','報酬：作成効率 累計+10%','報酬：改良効率 累計+15%','報酬：増殖 累計+15%','報酬：作成効率 累計+15%'],
@@ -159,7 +159,7 @@
        特化株の時間供給で積み上がる生涯累計で、自然転輪でも消え
        ない。刻みと報酬は改良（同じ鳥フェーズの生涯 pt ラダー）の
        流儀に合わせ、尾は発掘ラダーと同じく上限のない側へ伸ばす。 */
-      { prefix:'spec', metric:function(s){ var t = 0, bp = s.bphase || {}; if(bp.spKinds && typeof bp.spKinds === 'object'){ for(var k in bp.spKinds){ var v = Number(bp.spKinds[k]); if(isFinite(v) && v > 0) t += v; } } if(bp.spPassive && typeof bp.spPassive === 'object'){ var a = Number(bp.spPassive.all); if(isFinite(a) && a > 0) t += a; } return Math.floor(t); },
+      { prefix:'spec', flowMetric:true, metric:function(s){ var t = 0, bp = s.bphase || {}; if(bp.spKinds && typeof bp.spKinds === 'object'){ for(var k in bp.spKinds){ var v = Number(bp.spKinds[k]); if(isFinite(v) && v > 0) t += v; } } if(bp.spPassive && typeof bp.spPassive === 'object'){ var a = Number(bp.spPassive.all); if(isFinite(a) && a > 0) t += a; } return Math.floor(t); },
       steps:[100,300,1000,3000,10000,30000,100000,300000,1000000,3000000,10000000,30000000],
       names:['特化のはじまり','種類の芽生え','千の特化','特化の腕前','種類の匠','深まる特化','十万の特化','特化の森羅','百万の特化','種類の天蓋','千万の特化','特化の極み'],
       bonus:{type:'all', pct:2}, unit:'pt（特化の累計）' }
@@ -170,7 +170,7 @@
        id (replant_t4500) and its feature-unlock reward; only
        the category is shared. */
     { id:'vine', label:'巡る蔦', medal:'🍃', ladders:[
-      { prefix:'vine', metric:function(s){ return s.vine ? bnFloorNumCapped(s.vine.woven || BN_ZERO, 1000000000) : 0; },
+      { prefix:'vine', flowMetric:true, metric:function(s){ return s.vine ? bnFloorNumCapped(s.vine.woven || BN_ZERO, 1000000000) : 0; },
       steps:[100,500,1000,2500,5000,10000,25000,50000,100000,250000],
       names:['百の巡り','五百の巡り','千の巡り','蔦の小径','蔦の大河','万の巡り','蔦の森羅','五万の巡り','十万の巡り','蔦の天蓋'],
       bonus:{type:'all', pct:2}, unit:'（生涯で巡らせた蔦）' },
@@ -187,7 +187,7 @@
        doAscend) — the reward text and the grant announcement
        below say both halves. Condition, pct:0 and the total
        achievement count are unchanged. */
-      { prefix:'replant', metric:function(s){ var v2 = s.vine2 || {}; return bnFloorNumCapped(bnAdd(bnFromNumber(v2.tapBank || 0), v2.growth || BN_ZERO), 1e9); },
+      { prefix:'replant', flowMetric:true, metric:function(s){ var v2 = s.vine2 || {}; return bnFloorNumCapped(bnAdd(bnFromNumber(v2.tapBank || 0), v2.growth || BN_ZERO), 1e9); },
       steps:[4500],
       names:['巡りの植え継ぎ'],
       rewards:['報酬：果樹園で「前回の構成で植える」が解放（転輪時の植え付け構成を記憶し、在庫の範囲で一括で植え直せる）。さらに、転輪しても育成中の株がそのまま残る'],
@@ -239,18 +239,30 @@
      one-ladder category whose prefix is its own id.
      stepBonus / stepLogBonus (primal only): per-threshold
      overrides of the category bonus — the form the cap
-     integration's absorbed +2% takes. */
+     integration's absorbed +2% takes.
+     flowMetric (alpha.167): the bar-motion classification of
+     the bar unification's second stage （あけ決定
+     2026-12-05/06) — a ladder whose metric accumulates
+     continuously during play (it moves by tick: production,
+     blooms, taps, play time, the systems' per-tick work)
+     carries flowMetric:true, and its unfinished bar keeps
+     the flowing stripes. A ladder without it moves only at
+     discrete moments (an ascension, a purchase, an event
+     sighting, a hand harvest, a manual offering), so its
+     bar wears the still state instead (see .bar-still in
+     01-base.css and achRowHTML). Display only: the flag
+     never touches metrics, thresholds or grants. */
   ACH_CATS.forEach(function(cat){
     var ladders = cat.ladders || [{ prefix: cat.id, metric: cat.metric, steps: cat.steps, names: cat.names,
                                     rewards: cat.rewards, bonus: cat.bonus, logBonus: cat.logBonus,
-                                    unit: cat.unit, logMetric: cat.logMetric, decMetric: cat.decMetric }];
+                                    unit: cat.unit, logMetric: cat.logMetric, decMetric: cat.decMetric, flowMetric: cat.flowMetric }];
     ladders.forEach(function(L){
       L.steps.forEach(function(th, i){
         var bonus = (cat.stepBonus && cat.stepBonus[th] != null) ? { type:'all', pct: cat.stepBonus[th] } : (L.bonus || cat.bonus);
         var logBonus = (cat.stepLogBonus && cat.stepLogBonus[th] != null) ? cat.stepLogBonus[th] : (L.logBonus || cat.logBonus || 0);
         ACHS.push({ id: L.prefix + '_t' + th, cat: cat.id, name: L.names[i], threshold: th,
                     bonus: bonus, reward: L.rewards ? L.rewards[i] : null, logBonus: logBonus,
-                    unit: L.unit, metric: L.metric, catLabel: cat.label, medal: cat.medal, logMetric: !!L.logMetric, decMetric: !!L.decMetric });
+                    unit: L.unit, metric: L.metric, catLabel: cat.label, medal: cat.medal, logMetric: !!L.logMetric, decMetric: !!L.decMetric, flowMetric: !!L.flowMetric });
       });
     });
   });
