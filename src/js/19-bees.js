@@ -725,10 +725,6 @@
     var tile = $('statBeeTile');
     if(tile) tile.style.display = unl ? '' : 'none';
     if(!unl) return;
-    /* alpha.157: 植え継ぎ's achievement row lives in this pane
-       (renderAchSpot is 13-achievements.js; the row masks on
-       the 蔦 category's gate, not this pane's) */
-    if(typeof renderAchSpot === 'function') renderAchSpot('beeAchSpot', 'replant_t4500');
     var b = state.bee;
     syncBeeAlloc();
     var a = b.alloc || { gather:0, pollinate:0, auto:0 };

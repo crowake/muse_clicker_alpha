@@ -1777,10 +1777,6 @@
     var unl = vineUnlocked();
     card.style.display = unl ? '' : 'none';
     if(!unl) return;
-    /* alpha.157: 蜂群's achievement row lives in this pane
-       (renderAchSpot is 13-achievements.js; the row masks on
-       the 蜂 category's gate, not this pane's) */
-    if(typeof renderAchSpot === 'function') renderAchSpot('vineAchSpot', 'hive_t1000');
     var v = state.vine;
     var nt = $('vineNew');
     if(nt) nt.style.display = (state.news && state.news['vine']) ? '' : 'none';

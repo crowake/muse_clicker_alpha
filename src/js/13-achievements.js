@@ -178,10 +178,11 @@
       list.appendChild(row);
     });
   }
-  /* alpha.157: one achievement row's inner HTML, shared by the
-     achievements tab and the pane spots (renderAchSpot below)
-     so the two can never drift. The mask logic is the
-     alpha.141 gate, unchanged. */
+  /* alpha.157: one achievement row's inner HTML for the
+     achievements tab. (alpha.168: the pane spots that also
+     rendered rows inside other panes were removed by あけ's
+     decision — achievements live in the achievements tab
+     only.) The mask logic is the alpha.141 gate, unchanged. */
   function achRowHTML(a){
     var unlocked = !!state.ach[a.id];
     var cur = a.metric(state);
@@ -230,30 +231,5 @@
           : '<div class="abar' + (a.flowMetric ? '' : ' bar-still') + '"><div style="width:' + pct.toFixed(1) + '%"></div></div>' +
             '<div class="aprog">' + curTxt + ' / ' + thTxt + '（' + pct.toFixed(0) + '%）</div>') +
       '</div>';
-  }
-  /* alpha.157: render one achievement as a live element inside
-     another pane — the pane moves of this flight （植え継ぎ's
-     row lives in the 蜂 pane, 蜂群's row in the 蔦 pane; both
-     rows also stay in the achievements tab under their merged
-     categories). The row is the achievements tab's own row
-     (achRowHTML), mask included, and clicking it opens the
-     achievement help like a tab row does. */
-  function renderAchSpot(elId, achId){
-    var host = $(elId);
-    if(!host) return;
-    var a = ACH_BY_ID[achId];
-    if(!a){ host.innerHTML = ''; return; }
-    var unlocked = !!state.ach[a.id];
-    host.innerHTML = '';
-    var row = document.createElement('div');
-    row.className = 'ach ' + (unlocked ? 'unlocked' : 'locked');
-    row.setAttribute('role', 'button');
-    row.setAttribute('tabindex', '0');
-    row.addEventListener('keydown', function(e){
-      if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); openHelpPopup('help-ach'); }
-    });
-    row.addEventListener('click', function(){ openHelpPopup('help-ach'); });
-    row.innerHTML = named(achRowHTML(a));
-    host.appendChild(row);
   }
 
