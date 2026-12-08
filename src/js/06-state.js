@@ -1731,6 +1731,46 @@
     var nPk = Math.floor(soilDepthForCumSec(soilCumSecV1(pk)));
     s.peak = Math.max(nPk, nLv);
   }
+  /* One-time migration for the soil depth ladder's second
+     re-cut (alpha.172): the alpha.144-form rungs
+     (10..100,000) become round rungs (10..9,000), carried
+     BY RANK (SOIL_ACH_CARRY2 in 05-defs-achievements.js),
+     and the alpha.132 form chains through it
+     (SOIL_ACH_CARRY then CARRY2). This pass exists because
+     six of the new rung ids (soil_t20/30/50/75/100/300)
+     coincide with alpha.132-form carry keys: read through
+     the generic migrateAchIds alone, a pre-alpha.172 save's
+     soil_t20 would be claimed by the ACH_BY_ID passthrough
+     as the NEW rank 2 instead of the 132-form rank 7 it
+     actually records. While this latch is unset the save
+     predates alpha.172, so its soil ids can only be old
+     forms, and this pass rewrites them onto the new rungs
+     BEFORE normalizeLoadedData runs migrateAchIds (the
+     call sits immediately ahead of it in 07-save-load.js
+     for exactly that reason). Non-soil achievements pass
+     through untouched. Idempotent via the migSoilAchV3
+     flag (declared in defaultState, per the alpha.143
+     rule). */
+  function migrateSoilAchV3(d){
+    if(!d || d.migSoilAchV3) return;
+    d.migSoilAchV3 = true;
+    var ach = d.ach;
+    if(!ach || typeof ach !== 'object') return;
+    var out = {}, k, t;
+    for(k in ach){
+      if(!ach[k]) continue;
+      if(k.indexOf('soil_t') === 0){
+        if(SOIL_ACH_CARRY2[k]) out[SOIL_ACH_CARRY2[k]] = true;
+        else if(SOIL_ACH_CARRY[k]){
+          t = SOIL_ACH_CARRY2[SOIL_ACH_CARRY[k]] || SOIL_ACH_CARRY[k];
+          out[t] = true;
+        }
+        else out[k] = true;
+      }
+      else out[k] = true;
+    }
+    d.ach = out;
+  }
   /* One-time migration for the 32-kind specialized model
      (alpha.148): the specialized system used to keep ONE pt
      pool and ONE seed stock per seed TYPE, each feeding a
@@ -2040,6 +2080,13 @@
          value-safe, but the latch is what guarantees the
          one-time reading. */
       migSpKindsV1: false,
+      /* alpha.172: the soil depth ladder re-cut latch —
+         declared here under the same rule. This one guards
+         a READ (how pre-alpha.172 soil achievement ids are
+         interpreted), not a conversion: once a save has
+         been read under the new rungs, its soil_t ids are
+         new-form and must never be re-read as old forms. */
+      migSoilAchV3: false,
       lastAscAt: 0,
       fruit: { nextAt: 0, plants: [], stock: { all:0, tsuru:0, spirit:0, flower:0, bee:0, soil:0, bird:0, tsuta:0 }, plots: 0, kind: null, started: false, lastLayout: [] },
       passive: { all:0, tsuru:0, spirit:0, flower:0, bee:0, soil:0, bird:0, tsuta:0 },

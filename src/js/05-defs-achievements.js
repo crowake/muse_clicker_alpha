@@ -114,11 +114,19 @@
        CORRECTION, rungs 2..10, decMetric) keep their own
        metrics, ids (soil_t* / humus_t*) and forms; only the
        category is shared. The carry maps are below
-       (SOIL_ACH_CARRY / HUMUS_ACH_CARRY / HUMUS_ACH_CARRY2). */
+       (SOIL_ACH_CARRY / SOIL_ACH_CARRY2 / HUMUS_ACH_CARRY /
+       HUMUS_ACH_CARRY2). alpha.172: the depth ladder is
+       re-cut once more on あけ's test-play call — the
+       geometric rungs read as awkward numbers and the top
+       seven sat outside the design range (clear under
+       10,000 layers) — to round rungs 10..9,000, the frame
+       unchanged (24 x +2%); the alpha.144 form carries by
+       rank via SOIL_ACH_CARRY2, and the names are now the
+       settled set, no longer placeholders. */
     { id:'soil', label:'土壌', medal:'🌍', ladders:[
       { prefix:'soil', flowMetric:true, metric:function(s){ return s.soil ? Math.floor(s.soil.peak || s.soil.level || 0) : 0; },
-      steps:[10,15,23,34,52,78,117,176,264,396,594,891,1337,2006,3009,4513,6770,10155,15232,22848,34272,51408,77112,100000],
-      names:['最初の土','十五段の土','二十三段の深さ','三十四段の土壌','土の恵み','深まる大地','百十七段の沃土','土壌の極み','二百六十四段の深淵','大地の底','五百九十四段の沃土','八百九十一段の深淵','千三百三十七段の大地','二千六段の底','三千九段の森羅','四千五百十三段の極み','六千七百七十段の沃土','一万百五十五段の大地','一万五千二百三十二段の深淵','二万二千八百四十八段の森羅','三万四千二百七十二段の沃土','五万千四百八段の深淵','七万七千百十二段の大地','十万段の極み'],
+      steps:[10,20,30,50,75,100,150,200,300,400,500,750,1000,1250,1500,2000,2500,3000,3500,4000,5000,6000,7500,9000],
+      names:['最初の土','二十段の土','三十段の深さ','土の恵み','深まる大地','百段の沃土','百五十段の土壌','土壌の極み','三百段の大地','四百段の深淵','五百段の沃土','七百五十段の底','千段の森羅','千二百五十段の土','千五百段の深さ','二千段の極み','二千五百段の大地','三千段の沃土','三千五百段の深淵','四千段の底','五千段の森羅','六千段の土壌','七千五百段の極み','大地の底'],
       bonus:{type:'all', pct:2}, unit:'段（土壌のピークの深さ）' },
       { prefix:'humus', decMetric:true, flowMetric:true, metric:function(s){ return humusCorrectionFromTotal(s.humus ? (s.humus.total || 0) : 0); },
       steps:[2,3,4,5,6,7,8,9,10],
@@ -347,6 +355,31 @@
     'soil_t85':'soil_t6770', 'soil_t100':'soil_t10155', 'soil_t120':'soil_t15232', 'soil_t145':'soil_t22848',
     'soil_t175':'soil_t34272', 'soil_t210':'soil_t51408', 'soil_t250':'soil_t77112', 'soil_t300':'soil_t100000'
   };
+  /* alpha.172: the soil depth ladder's second rank carry —
+     the alpha.144-form rungs (15..100,000) onto the round
+     re-cut rungs (20..9,000), tier i to tier i, the frame
+     unchanged (24 rungs x +2%). Rank 1 (soil_t10) is the
+     same id on both sides and needs no entry. No key here
+     coincides with a SOIL_ACH_CARRY key. The new ids
+     soil_t20/30/50/75/100/300 DO coincide with alpha.132-
+     form carry keys, though, so a pre-alpha.172 save must
+     have its soil ids read as old forms BEFORE the generic
+     ACH_BY_ID passthrough in migrateAchIds can claim them
+     as new rungs — that disambiguation is the one-time
+     latch pass migrateSoilAchV3 (06-state.js), and this
+     map is its second step. Inside migrateAchIds itself
+     this map is also consulted (before SOIL_ACH_CARRY,
+     with the alpha.144 step chained), so any caller that
+     reaches migrateAchIds directly still lands 144-form
+     and 132-form ids on the new rungs in one pass. */
+  var SOIL_ACH_CARRY2 = {
+    'soil_t15':'soil_t20', 'soil_t23':'soil_t30', 'soil_t34':'soil_t50', 'soil_t52':'soil_t75',
+    'soil_t78':'soil_t100', 'soil_t117':'soil_t150', 'soil_t176':'soil_t200', 'soil_t264':'soil_t300',
+    'soil_t396':'soil_t400', 'soil_t594':'soil_t500', 'soil_t891':'soil_t750', 'soil_t1337':'soil_t1000',
+    'soil_t2006':'soil_t1250', 'soil_t3009':'soil_t1500', 'soil_t4513':'soil_t2000', 'soil_t6770':'soil_t2500',
+    'soil_t10155':'soil_t3000', 'soil_t15232':'soil_t3500', 'soil_t22848':'soil_t4000', 'soil_t34272':'soil_t5000',
+    'soil_t51408':'soil_t6000', 'soil_t77112':'soil_t7500', 'soil_t100000':'soil_t9000'
+  };
   /* alpha.157: the cap ladder's ids carry onto the matching
      primal rungs (the integration above). Every cap threshold
      exists in the merged primal ladder, so the carry is
@@ -386,10 +419,23 @@
          because 'humus_t1.1' exists in both forms with
          different ranks and the alpha.137 meaning is the
          one current saves carry. The soil ladder's re-cut
-         carries the same way (SOIL_ACH_CARRY). */
+         carries the same way (SOIL_ACH_CARRY).
+         alpha.172: the soil ladder was re-cut a second time
+         (SOIL_ACH_CARRY2, the alpha.144 form, checked BEFORE
+         SOIL_ACH_CARRY on the same live-form-first rule), and
+         the alpha.132 step now CHAINS through it, so a
+         132-form id lands on the new rung in this one pass
+         instead of stopping at the retired 144-form id. The
+         six new ids that coincide with 132-form keys
+         (soil_t20/30/50/75/100/300) are NOT resolved here —
+         the ACH_BY_ID passthrough above claims them first;
+         pre-alpha.172 saves are disambiguated by the
+         migrateSoilAchV3 latch pass, which rewrites their
+         soil ids before this function ever sees them. */
       else if(HUMUS_ACH_CARRY2[k] && ACH_BY_ID[HUMUS_ACH_CARRY2[k]]) out[HUMUS_ACH_CARRY2[k]] = true;
       else if(HUMUS_ACH_CARRY[k] && ACH_BY_ID[HUMUS_ACH_CARRY[k]]) out[HUMUS_ACH_CARRY[k]] = true;
-      else if(SOIL_ACH_CARRY[k] && ACH_BY_ID[SOIL_ACH_CARRY[k]]) out[SOIL_ACH_CARRY[k]] = true;
+      else if(SOIL_ACH_CARRY2[k] && ACH_BY_ID[SOIL_ACH_CARRY2[k]]) out[SOIL_ACH_CARRY2[k]] = true;
+      else if(SOIL_ACH_CARRY[k] && ACH_BY_ID[SOIL_ACH_CARRY2[SOIL_ACH_CARRY[k]] || SOIL_ACH_CARRY[k]]) out[SOIL_ACH_CARRY2[SOIL_ACH_CARRY[k]] || SOIL_ACH_CARRY[k]] = true;
       else if(CAP_ACH_CARRY[k] && ACH_BY_ID[CAP_ACH_CARRY[k]]) out[CAP_ACH_CARRY[k]] = true;
     }
     return out;
