@@ -15,9 +15,24 @@
        fresh through the freeze, so it never becomes an offline
        absence either. */
     if(capFrozen){ lastTick = now; return; }
+    var gapStart = lastTick;
     var dt = (now - lastTick) / 1000;
     lastTick = now;
-    if(dt > 5) dt = 5; /* tab was asleep: offline handler covers long gaps on reload */
+    /* alpha.166: a stall of RESUME_SETTLE_MIN_S (60s — the
+       offline system's own minimum absence, see
+       settleResumeGap in 36-offline.js) or more is not a
+       tick at all: the span since the previous tick is
+       handed to the offline settlement and this tick returns,
+       exactly as the frozen tick above does, so the clamped
+       grant below never pays for time inside a settled span.
+       The frozen span never reaches this line — the
+       capFrozen return refreshes lastTick every tick, so no
+       gap accumulates while the presentation stands. The
+       cost probe's dry run is synchronous and swaps state
+       wholesale; the guard keeps this hook out of its span
+       regardless. */
+    if(dt >= RESUME_SETTLE_MIN_S && !COST_DRYRUN){ settleResumeGap(gapStart); return; }
+    if(dt > 5) dt = 5; /* short stall (tab asleep, a long frame): a flat 5s, as before — long gaps are settled above, or on reload */
     /* alpha.102: the real-time play clock takes the tick's dt
        HERE — after the asleep clamp, before the time-acceleration
        scaling below — so it counts wall-clock seconds at the

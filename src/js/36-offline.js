@@ -537,6 +537,75 @@
       }
     }
   }
+  /* alpha.166: resume settlement — a long stall survived
+     WITHOUT a reload (a phone tab minimised for an hour, a
+     laptop slept with the page open) used to lose the whole
+     span: the main loop clamps every tick's dt to 5s, so the
+     stalled hours were granted as five seconds and nothing
+     else ever settled them (the boot settlement only runs on
+     a load). Now the tick that detects the stall hands the
+     span to THIS file's settlement instead: the same
+     applyOffline the boot runs, fed a synthetic loaded save
+     whose savedAt is the moment the game was last alive, so
+     the span is settled by exactly the boot's calculation —
+     parity by construction, not by parallel code.
+     The threshold follows the offline system's own existing
+     line, no new number: applyOffline only builds its dew
+     settlement (and report) for an absence of elapsed >= 60,
+     and offlineCalcWanted uses the same elapsed >= 60 for a
+     report-producing settlement. Below 60s a stall stays on
+     the loop's pre-existing path (the 5s clamp), exactly as
+     before; at 60s and over, the offline frame takes it.
+     Double settlement is prevented by tiling: every tick
+     advances lastTick to its own now before anything else,
+     so each inter-tick interval is accounted exactly once —
+     short intervals by the online tick, long ones by this
+     settlement, whose anchor is the PREVIOUS tick (never
+     overlapping the next interval, never re-reading savedAt).
+     The detecting tick returns without running its body, so
+     no clamped 5s grant rides on top of a settled span, and
+     a throttled tick that fires mid-stall settles only its
+     own interval the same way. The anchor is additionally
+     raised to state.savedAt when that is later (a boot that
+     settled and saved just before the page froze), at the
+     cost of a sub-second under-grant in the opposite corner.
+     After settling, the span is saved at once — applyOffline
+     saves only when a report exists, so this call is
+     unconditional: it stamps savedAt past the settled span,
+     and a reload can never settle the same hours twice.
+     The forced-ascension freeze (capFrozen) never reaches
+     here: its early return in the loop re-anchors lastTick
+     every tick, so a frozen span accumulates no gap at all.
+     With the offline process OFF, the boot freezes the
+     absence instead of settling it; the resume path mirrors
+     that with the same freezeOffline, so the span grants
+     nothing and stays frozen. */
+  var RESUME_SETTLE_MIN_S = 60;
+  function settleResumeGap(gapStart){
+    var anchor = Math.max(gapStart, state.savedAt || 0);
+    if(state.settings && state.settings.offlineEnabled === false){
+      freezeOffline({ savedAt: anchor });
+      saveGame(true);
+      return;
+    }
+    /* the boot's own pre-settle sequence (39-init.js), in its
+       order: ripening and expiry settle first (the expiry
+       settle pays the span's time-based passive supply into
+       the drain accumulators), configured plots refill, and
+       the tallies are drained into the boot globals
+       applyOffline reads — the live loop's per-second block
+       runs the same settles afterwards and finds them done,
+       and settlePassiveTicks' per-plant counters make the
+       payment order-independent besides. */
+    var now = Date.now();
+    settlePlantFruits(now);
+    bootPlantReturn = settleExpiredPlants(now, false);
+    autoPlantConfigured(now);
+    bootPassiveTickGain = drainPassiveTickGain();
+    bootSpPassiveTickGain = drainSpPassiveTickGain();
+    applyOffline({ savedAt: anchor });
+    saveGame(true);
+  }
   $('offlineClose').addEventListener('click', function(){
     state.offlineReport = null;
     closeModal('offlineModal');
