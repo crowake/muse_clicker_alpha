@@ -285,7 +285,7 @@
   function humusMultFromTotal(total){ return humusMultFromH(humusThickness(total)); }
   function humusMult(){ return state.humus ? humusMultFromTotal(state.humus.total) : 1; }
   function humusThicknessNow(){ return state.humus ? humusThickness(state.humus.total) : 0; }
-  /* ---- supply dials (all PLACEHOLDER) ----
+  /* ---- supply dials (PLACEHOLDER unless a dial says otherwise) ----
      HUMUS_PER_FLOWER: litter per flower the bees use up —
      the conversion that puts the bee band's consumption
      pace (tens of flowers a second at the unlock band,
@@ -298,7 +298,7 @@
      decomposition is a pool process now, not a per-layer
      capacity, so it never stalls at depth 0. HUMUS_YIELD
      and the soillog yield dial are unchanged in role. */
-  var HUMUS_PER_FLOWER = 0.003;     /* litter per used-up flower (PLACEHOLDER) */
+  var HUMUS_PER_FLOWER = 0.01;      /* litter per used-up flower (alpha.178: calibrated up from the alpha.137 placeholder 0.003, ake's decision 2026-12-09 — the supply side's standing rate, x3.3) */
   var HUMUS_DECOMP_RATE = 0.00231;  /* litter pool share decomposed per second (PLACEHOLDER: ln2/300) */
   var HUMUS_YIELD = 1;              /* humus per unit of litter decomposed, before yield multipliers (PLACEHOLDER) */
   var HUMUS_SOILLOG_YIELD_PER = 0.05; /* dig soillog: +5% yield per soillog point (Lv x 0.12 summed) — PLACEHOLDER */
@@ -420,8 +420,16 @@
   /* alpha.148: the flower.humus kind （腐葉土生産効率） joins
      the equipment's soillog term on the ONE yield dial — the
      kind's log adds beside the property sum before the PER
-     rate, so equipment and kind never double-count apart */
-  function humusYieldMult(){ return 1 + (digPropLogSum('soillog') + spKindHumusLog()) * HUMUS_SOILLOG_YIELD_PER; }
+     rate, so equipment and kind never double-count apart.
+     alpha.178: the yield blessings (the humusYield product
+     in onceAggregates) multiply the whole dial from outside
+     — the per-run frame around the lifetime-side sum, the
+     same shape as the event frame on the decomp dial above:
+     a long run that keeps buying them composts richer,
+     while the base HUMUS_YIELD constant itself stays 1
+     (ake's decision 2026-12-09: the yield rises through
+     blessings, not through the constant). */
+  function humusYieldMult(){ return (1 + (digPropLogSum('soillog') + spKindHumusLog()) * HUMUS_SOILLOG_YIELD_PER) * onceAggregates().humusYield; }
   /* Display helper: humus amounts live in study units and run
      from single digits to the billions on thick saves. */
   function humusFmt(x){

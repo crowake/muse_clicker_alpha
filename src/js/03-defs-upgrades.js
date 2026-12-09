@@ -90,6 +90,16 @@
        soilLayerW の積になり、soilBoostLog の積（段数 × 重み × 補正）
        に乗る。段も重みも周回側の量なので、生涯側の補正とは混ざらない。 */
     { id:'soilpile',  name:'積土の恵み',     costLog:60, soilLayerW:1.5,         desc:'幾重にも積み重なった土の恵み。この周回、土の力における段の効きが ×1.5 になる——積もった一層一層が、それだけ重く森を支える。' },
+    /* 腐葉土の収量（節目の帯＋e225、alpha.178・仮置き）：落ち葉が
+       腐葉土へ変わる収量そのものを上げる周回恵みの系統。収量の
+       基礎定数（HUMUS_YIELD）は上げず、恵みで積む——長く回す
+       周回ほど腐葉土が美味しくなる形（あけ決定 2026-12-09）。
+       置き場所は新しい門の並びの節目ごと（果樹園 e60／鳥 e100／
+       蔦 e140 の各帯）と終盤 e225。e60 と e100 は既存の恵み
+       （積土の恵み／果実園の恵み等）と価格が重なるため、それぞれ
+       e66／e106 へずらしてある。onceAggregates の humusYield の
+       積になり、humusYieldMult を通じて分解の収量に乗る。 */
+    { id:'humusferment', name:'発酵の恵み', costLog:66, humusYield:2,           desc:'森の床で静かに進む発酵の恵み。この周回、落ち葉が腐葉土へ変わる収量が ×2 になる——同じ落ち葉から、より豊かな土が生まれる。' },
     { id:'eternityseed2', name:'永劫の種子', cost:1e63, mult:{click:15, auto:15, flower:15}, desc:'永劫を眠る種子。この周回、あらゆる実りが跳ね上がる。' },
     { id:'worldheart', name:'世界そのものの心', cost:1e74, mult:{all:10},        desc:'世界そのものの鼓動。この周回、すべての生産が大きく跳ね上がる。' },
     { id:'soilstrata', name:'地層の恵み',   costLog:77, soilLayerW:1.5,         desc:'静かに重みを増していく地層の恵み。この周回、土の力における段の効きがさらに ×1.5 になる。' },
@@ -108,9 +118,13 @@
        加算する。上限が上がれば、深さが上限未満の間は既存の成長タイマー
        （5分/段）が自然に再開する。恵み自体は周回リセットされる。 */
     { id:'soilblack', name:'黒土の恵み',     costLog:100, soilAccel:1.5,           desc:'幾重にも積もった、黒く肥えた土の恵み。この周回、土壌が育つ速さが ×1.5 になる——土は時間でしか深くならないからこそ、速さがそのまま深さになる。' },
+    /* 腐葉土の収量・第2段（鳥 e100 の帯、alpha.178）：上記 humusferment の系統。 */
+    { id:'humusripe', name:'腐熟の恵み',     costLog:106, humusYield:2,           desc:'じっくりと腐熟した落ち葉の恵み。この周回、落ち葉が腐葉土へ変わる収量がさらに ×2 になる。' },
     { id:'starheart2', name:'星屑の心臓',   costLog:113, mult:{click:20},        desc:'星屑で編まれた心臓。この周回、タップの実りが大きく跳ね上がる。' },
     { id:'expdrop',    name:'指数の雫',     costLog:113, exp:0.006,              desc:'雫の落下が指数の坂を滑る。この周回、生産の指数に +0.006。' },
     { id:'moonriver',  name:'月光の大河',   costLog:128, mult:{auto:20},         desc:'月光が大河になって森を潤す。この周回、精霊の自動生産が大きく跳ね上がる。' },
+    /* 腐葉土の収量・第3段（蔦 e140 の帯、alpha.178）：humusferment の系統。 */
+    { id:'humusdecomp', name:'分解者の恵み', costLog:140, humusYield:2,           desc:'森の床で働く、小さな分解者たちの恵み。この周回、落ち葉が腐葉土へ変わる収量がさらに ×2 になる。' },
     { id:'sunwomb',    name:'太陽の胎内',   costLog:144, mult:{all:8},           desc:'太陽の胎内で育つ森。この周回、すべての生産が大きく増す。' },
     { id:'tapvoid',    name:'虚空の連動',   costLog:144, tapPct:0.03,            desc:'虚空を挟んで指先と森が同期する。この周回、タップ連動がさらに +3% 増える。' },
     /* 鳥たちの解放（e150の帯）：果実園（植物）の次に来る動物の層で、
@@ -140,6 +154,9 @@
     { id:'bloomsource', name:'花の源泉',    costLog:200, bloom:5,                desc:'森のすべての花が湧き出る源泉そのもの。この周回、開花のたびに未受粉の花が増える量が跳ね上がる。' },
     { id:'soilabyss', name:'地底の恵み',     costLog:200, soilAccel:2,             desc:'地の底で静かに眠っていた土の恵み。この周回、土壌が育つ速さがさらに ×2 になる。' },
     { id:'twinworld',  name:'双子世界の盟約', costLog:218, mult:{all:12},        desc:'隣り合う世界と結んだ盟約。この周回、すべての生産が大きく跳ね上がる。' },
+    /* 腐葉土の収量・終盤（e225、alpha.178）：humusferment の系統の締め。
+       e250 の封印（blessSealed）の内側に収まる最後の節目。 */
+    { id:'humusreturn', name:'還土の恵み',   costLog:225, humusYield:2,           desc:'すべての実りが土へ還っていく恵み。この周回、落ち葉が腐葉土へ変わる収量がさらに ×2 になる。' },
     { id:'starcrown2', name:'星冠の戴冠',   costLog:239, mult:{click:30, auto:30}, desc:'星の冠を戴く儀式。この周回、タップと自動生産が大きく跳ね上がる。' },
     { id:'soilcore',   name:'根源の土',     costLog:250, soilAccel:3,             desc:'森の根が最後に辿り着く、大地の根源の土。この周回、土壌が育つ速さがさらに ×3 になる。' },
     /* 原初の恵み（β先行・原初の発見トリガー）：e250 の恵み。設計どおり
@@ -202,6 +219,7 @@
     if(def.bloom) parts.push('未受粉の花が増える量 ×' + def.bloom);
     if(def.soilAccel) parts.push('土壌の成長速度 ×' + def.soilAccel);
     if(def.soilLayerW) parts.push('土の力の段の効き ×' + def.soilLayerW);
+    if(def.humusYield) parts.push('腐葉土の収量 ×' + def.humusYield);
     if(def.flock) parts.push('仕事を任せられる鳥 +' + def.flock + ' 羽');
     if(def.breedFast) parts.push('増殖の間隔が 3分 に短縮（第2段）');
     if(def.breedYield) parts.push('増殖の実りが 3個 に増加（第2段）');

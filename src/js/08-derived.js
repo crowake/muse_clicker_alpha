@@ -407,11 +407,11 @@
      exponent total, the bloom product and the soil products, each
      accumulated in definition order so the floating-point results
      match the old per-call walks exactly. */
-  var onceAggCache = { ref:null, ver:-1, mult:null, tapPct:0, exp:0, bloom:1, soilAccel:1, soilLayerW:1 };
+  var onceAggCache = { ref:null, ver:-1, mult:null, tapPct:0, exp:0, bloom:1, soilAccel:1, soilLayerW:1, humusYield:1 };
   function onceAggregates(){
     if(onceAggCache.ref === state && onceAggCache.ver === onceVersion) return onceAggCache;
     var mult = { all:1, click:1, auto:1, flower:1 };
-    var tapPct = 0, exp = 0, bloom = 1, soilAccel = 1, soilLayerW = 1;
+    var tapPct = 0, exp = 0, bloom = 1, soilAccel = 1, soilLayerW = 1, humusYield = 1;
     ONCE.forEach(function(def){
       if(!state.once[def.id]) return;
       var f = def.mult || {};
@@ -431,8 +431,14 @@
          side of the soil, where soilAccel is its clock side.
          Same product shape, its own slot. */
       if(def.soilLayerW) soilLayerW *= def.soilLayerW;
+      /* alpha.178: the yield blessings multiply the humus
+         yield dial (humusYield product) — the supply side of
+         the humus chain, where soilAccel is the soil clock's
+         side. Same product shape, its own slot; read by
+         humusYieldMult in 23-soil.js. */
+      if(def.humusYield) humusYield *= def.humusYield;
     });
-    onceAggCache = { ref: state, ver: onceVersion, mult: mult, tapPct: tapPct, exp: exp, bloom: bloom, soilAccel: soilAccel, soilLayerW: soilLayerW };
+    onceAggCache = { ref: state, ver: onceVersion, mult: mult, tapPct: tapPct, exp: exp, bloom: bloom, soilAccel: soilAccel, soilLayerW: soilLayerW, humusYield: humusYield };
     return onceAggCache;
   }
   var msAggCache = { ref:null, ver:-1, map:null };
