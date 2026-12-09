@@ -50,12 +50,39 @@
       steps:[1,5,15,30,60,120],
       names:['初めての兆し','兆しの常連','森の気まぐれ','兆しに愛されて','運命の庭','兆しの主'],
       bonus:{type:'all', pct:1}, unit:'回' },
-    { id:'reach', label:'到達', medal:'🌄', logMetric:true, flowMetric:true,
+    /* 到達 (alpha.184, あけ決定 2026-12-09): the category takes
+       the ladders form so a second ladder can stand beside the
+       reach ladder — the JOURNEY MAP (prefix navreach), whose
+       rungs are the systems' unlock gates read on the LIFETIME
+       total (log10 of totalDew, the dew category's conversion),
+       so the 到達 tab itself reads as the road ahead: the
+       next-goal chip's stage-0 tap now scrolls to this ladder's
+       current rung (13-achievements.js). The two ladders never
+       mix metrics: the reach ladder keeps maxRunLogOf (one
+       run's best), the map reads the cumulative total. The map
+       pays pct:0 on every rung — its moments coincide with the
+       alpha.176 unlock achievements, which already carry the
+       +2%; this ladder is the narrative / navigation frame
+       only, so no save's production moves when it lights. No
+       migration latch: totalDew is monotone, so an existing
+       save simply lights the rungs it already stands past on
+       its first achievement pass. The reach ladder below is
+       the former single ladder carried over field for field:
+       its ids (reach_t*), metric, steps, names, rewards,
+       bonus and unit are unchanged. */
+    { id:'reach', label:'到達', medal:'🌄', ladders:[
+      { prefix:'reach', logMetric:true, flowMetric:true,
       metric:function(s){ return maxRunLogOf(s.stats); },
       steps:[17,50,100,125,150,175,200,225,250,308],
       names:['上限を押し上げた者','上限の彼方に立つ者','果実園に届く者','区画を拓く者','鳥の帯に届く者','畑を押し広げる者','蔦の帯に届く者','畑を完成させる者','臨界に立つ者','旧き天井に届く者'],
       rewards:['報酬：上限突破（上限拡張＋全生産 ×5）','報酬：上限突破・弐（上限拡張＋全生産 ×25）','到達の証','報酬：上限突破・参（上限拡張＋全生産 ×125）・果実園の区画 +1','到達の証','報酬：果実園の区画 +1','到達の証','報酬：果実園の区画 +1','到達の証','到達の証'],
       bonus:{type:'all', pct:0}, unit:'しずく（周回の最高生産）' },
+      { prefix:'navreach', logMetric:true, flowMetric:true,
+      metric:function(s){ var L = bnLog10(s.stats.totalDew); return L === -Infinity ? 0 : L; },
+      steps:[20,50,60,100,140],
+      names:['蜂の園への道','大地への道','果樹園への道','鳥たちの空へ','巡る蔦の先へ'],
+      bonus:{type:'all', pct:0}, unit:'しずく（累計）' }
+    ] },
     /* 原初回帰 (break) lived here until alpha.176: a single
        rung on the limit break itself (limitBroken ? 1 : 0),
        paying all +3%. alpha.177 folds it into the 原初の核

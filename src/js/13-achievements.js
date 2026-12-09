@@ -251,21 +251,33 @@
      rung when the ladder stands complete. Masked rows (the
      >= e250 rungs before capRevealed) still render, so the
      scroll lands on the ladder's shape even while a name is
-     veiled — the treatment the proposal settled on. */
-  function reachCurrentRungId(){
+     veiled — the treatment the proposal settled on.
+     alpha.184: the 到達 category carries a second ladder now
+     (navreach, the journey map on the cumulative total), so
+     the rung hunt is per ladder, by id prefix — the two
+     ladders share the category but never a metric. While the
+     chip still walks the unlock gates (stage 0) its tap
+     scrolls to the MAP's current rung, the gate the player
+     is walking toward; from stage 1 on the reach ladder
+     keeps the tap, as before. The caller (30-stats.js)
+     passes the stage it computed for the chip's own text. */
+  function achLadderCurrentRungId(prefix){
+    var head = prefix + '_t';
     var last = null;
     for(var i = 0; i < ACHS.length; i++){
-      if(ACHS[i].cat !== 'reach') continue;
+      if(ACHS[i].id.indexOf(head) !== 0) continue;
       last = ACHS[i].id;
       if(!state.ach[ACHS[i].id]) return ACHS[i].id;
     }
     return last;
   }
-  function openAchGuideTarget(){
+  function reachCurrentRungId(){ return achLadderCurrentRungId('reach'); }
+  function navCurrentRungId(){ return achLadderCurrentRungId('navreach'); }
+  function openAchGuideTarget(stage){
     achFilter = 'reach';
     achStatusFilter = 'all';
     switchTab('ach');
-    var id = reachCurrentRungId();
+    var id = (stage === 0) ? (navCurrentRungId() || reachCurrentRungId()) : reachCurrentRungId();
     if(!id) return;
     var row = document.querySelector('#achList [data-achid="' + id + '"]');
     if(!row) return;

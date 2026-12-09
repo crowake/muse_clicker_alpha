@@ -242,7 +242,10 @@
      placement A (under the bubble), no progress bar, no system
      label, tap opens the achievements tab on the 到達 ladder
      scrolled to the current rung (openAchGuideTarget in
-     13-achievements.js), and an on/off in 設定 > 描画・音
+     13-achievements.js; alpha.184: during stage 0 the tap
+     lands on the journey-map ladder's current rung instead —
+     the gates are what stage 0 is walking toward), and an
+     on/off in 設定 > 描画・音
      (settings.guideChip, default on, read as !== false).
      The stage machine is monotonic — it reads only lifetime
      quantities that never decrease (totalDew, quest done
@@ -344,6 +347,17 @@
     }
     return null;
   }
+  /* The stage guideChipText is speaking from, recomputed
+     from the same lifetime predicates in the same order —
+     the chip's tap target depends on it (alpha.184: stage 0
+     lands on the journey-map ladder, later stages on the
+     reach ladder; see openAchGuideTarget). */
+  function guideStageNow(){
+    if(state.stats && state.stats.primalBought) return 3;
+    if(guideMq15Done()) return 2;
+    if(guideEverUnlocked(GUIDE_SYS[4])) return 1;
+    return 0;
+  }
   var guideChipSig = null;
   function renderGuideChip(){
     var el = $('guideChip');
@@ -364,9 +378,9 @@
   (function initGuideChip(){
     var el = $('guideChip');
     if(!el) return;
-    el.addEventListener('click', function(){ openAchGuideTarget(); });
+    el.addEventListener('click', function(){ openAchGuideTarget(guideStageNow()); });
     el.addEventListener('keydown', function(e){
-      if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); openAchGuideTarget(); }
+      if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); openAchGuideTarget(guideStageNow()); }
     });
   })();
 
