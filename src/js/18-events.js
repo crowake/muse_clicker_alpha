@@ -82,7 +82,11 @@
     }
     activeBuffs = activeBuffs.filter(function(x){ return !(x.kind === 'speed' && x.speedKey === key); });
     activeBuffs.push({ kind:'speed', speedKey:key, mult:mult, baseMult:mult, until:until,
-      labelFn:function(m, s){ return label + ' ×' + m + '（あと ' + s + ' 秒）'; } });
+      /* alpha.182: buff multipliers print through fmtMultCore —
+         a computed factor (the spirit rush's spKind scaling, the
+         vine buff's sign saturation) stringified raw reads as a
+         long float tail. Display only. */
+      labelFn:function(m, s){ return label + ' ×' + fmtMultCore(m) + '（あと ' + s + ' 秒）'; } });
   }
   function buffMult(base){ return 1 + (base - 1) * evPowMult(); }
   /* Instant bonus, Cookie-Clicker "Lucky!" style: the smaller of a
@@ -130,13 +134,13 @@
       apply:function(){ var g = bonusGain(0.25, 1800); gainDew(g); return 'しずく +' + fmt(g); } },
     { id:'spiritrush', name:'精霊活性', glyph:'🧚', weight:20, buff:{ kind:'auto', base:5, dur:60 },
       line:'精霊たちが大はしゃぎよ！ しばらく、暴走気味に集めてくれるわ。',
-      buffLabel:function(m, s){ return '精霊活性：自動生産 ×' + m + '（あと ' + s + ' 秒）'; } },
+      buffLabel:function(m, s){ return '精霊活性：自動生産 ×' + fmtMultCore(m) + '（あと ' + s + ' 秒）'; } },
     { id:'fever', name:'フラワーフィーバー', glyph:'🌺', weight:16, buff:{ kind:'click', fever:true, dur:15 },
       line:'花の熱に浮かされてる……！ 今のうちに、たくさん触れてちょうだい！',
-      buffLabel:function(m, s){ return 'フラワーフィーバー：タップ ×' + m + '（あと ' + s + ' 秒）'; } },
+      buffLabel:function(m, s){ return 'フラワーフィーバー：タップ ×' + fmtMultCore(m) + '（あと ' + s + ' 秒）'; } },
     { id:'alraune', name:'お待ちかねのアルラウネ', glyph:'🌹', weight:6, alraune:true, buff:{ kind:'all', base:10, dur:60 },
       line:'ふふ……お待ちかね、かしら。私のアルラウネの姿、存分に楽しんで。森の実りも、今は特別よ。',
-      buffLabel:function(m, s){ return 'アルラウネブースト：全生産 ×' + m + '（あと ' + s + ' 秒）'; } }
+      buffLabel:function(m, s){ return 'アルラウネブースト：全生産 ×' + fmtMultCore(m) + '（あと ' + s + ' 秒）'; } }
   ];
   var nextEventAt = 0;
   var lastEventSpawnAt = Date.now();

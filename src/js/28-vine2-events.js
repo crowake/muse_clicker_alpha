@@ -1169,7 +1169,10 @@
        active (invisible placeholder), so a buff starting or expiring
        no longer pushes everything below it up or down. */
     if(v2.evtBuff && v2.evtBuff.until > Date.now()){
-      hHead += '<p class="note v2evt" style="margin-bottom:8px;">出来事の追い風：<b>' + (VINE2_EVT_BUFF_LABEL[v2.evtBuff.kind] || 'バフ') + ' ×' + v2.evtBuff.mult + '</b>（あと約 ' + Math.max(0, Math.ceil((v2.evtBuff.until - Date.now()) / 1000)) + ' 秒）</p>';
+      /* alpha.182: fmtMultCore for the factor — the sign-saturated
+         bmult stringified raw reads as a long float tail (the
+         event text at fire time already rounds it). Display only. */
+      hHead += '<p class="note v2evt" style="margin-bottom:8px;">出来事の追い風：<b>' + (VINE2_EVT_BUFF_LABEL[v2.evtBuff.kind] || 'バフ') + ' ×' + fmtMultCore(v2.evtBuff.mult) + '</b>（あと約 ' + Math.max(0, Math.ceil((v2.evtBuff.until - Date.now()) / 1000)) + ' 秒）</p>';
     }else{
       hHead += '<p class="note v2evt off" style="margin-bottom:8px;" aria-hidden="true">　</p>';
     }

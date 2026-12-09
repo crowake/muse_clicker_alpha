@@ -91,8 +91,12 @@
       ['この周回の最高到達（生産の指数）', 'e' + expStr(Math.floor(maxRunLogOf(state.stats))) + (capRevealed() ? '（旧き天井は e308）' : '')],
       ['ランダムイベント遭遇', fmt(state.stats.eventsSeen || 0) + ' 回（うちアルラウネ ' + fmt(state.stats.alrauneSeen || 0) + ' 回）'],
       ['収穫した果実', fmt(state.stats.fruits || 0) + ' 回（種の在庫 ' + seedStockTotal() + ' 個・区画 ' + activePlants(Date.now()) + ' / ' + fruitSlots() + '・全増加の株で全生産 ×' + seedMult('all').toFixed(2) + '）'],
-      ['ツリー割引（通常強化の価格）', upgPriceMult() >= 1 ? 'なし' : '×' + upgPriceMult() + '（' + Math.round((1 - upgPriceMult()) * 100) + '%引き）'],
-      ['ツリー割引（恵みの価格）', oncePriceMult() >= 1 ? 'なし' : '×' + oncePriceMult() + '（' + Math.round((1 - oncePriceMult()) * 100) + '%引き）'],
+      /* alpha.182: the discount factors print through fmtMult —
+         the raw product (0.5 x 0.2 x 0.2) stringified to
+         0.020000000000000004 before. Display only; the factors
+         themselves are untouched. */
+      ['ツリー割引（通常強化の価格）', upgPriceMult() >= 1 ? 'なし' : fmtMult(upgPriceMult()) + '（' + Math.round((1 - upgPriceMult()) * 100) + '%引き）'],
+      ['ツリー割引（恵みの価格）', oncePriceMult() >= 1 ? 'なし' : fmtMult(oncePriceMult()) + '（' + Math.round((1 - oncePriceMult()) * 100) + '%引き）'],
       ['節目の恵みの倍率', UPGRADES.map(function(u){ return u.name + ' ' + fmtMult(msMult(u.id)); }).join(' ／ ')],
       ['実績達成数', achCount() + ' / ' + ACHS.length],
       ['1タップの実り', fmt(clickGain())],
