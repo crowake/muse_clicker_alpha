@@ -259,8 +259,16 @@
            clock). The frozen path (freezeOffline) settles
            nothing and adds nothing, and a cost dry run settles
            a discarded clone, so its addition dies with the
-           clone. */
-        state.stats.offlineSeconds = (state.stats.offlineSeconds || 0) + elapsed;
+           clone.
+           alpha.185: the addition itself waits for the first
+           dew-making tap (playClockStarted, 06-state.js) — a
+           never-tapped save's absences add nothing, so its
+           total play time also reads 0 until the first tap.
+           The settlement below is untouched: it runs exactly
+           as before, only the clock stands still. This one
+           gate covers the resume-gap path too, which reaches
+           this function through settleResumeGap. */
+        if(playClockStarted(state.stats)) state.stats.offlineSeconds = (state.stats.offlineSeconds || 0) + elapsed;
         /* soil deepens with the absence itself: the time wall runs
            on elapsed real time whether or not the spirits produced
            anything meanwhile (and it is not subject to the
