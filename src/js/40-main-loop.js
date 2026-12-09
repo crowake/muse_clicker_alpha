@@ -84,6 +84,7 @@
     if(birdUnlocked()){ birdGrow(dt); birdWork(dt); bphaseWork(now); }
     if(vineUnlocked()) vineGrow(dt);
     vine2Tick(dt);
+    tickBloomGroves(dt); /* alpha.186: the bloom-grove count walk runs on game time (12-classic-layer.js) */
     evtOrchardTick(dt); /* alpha.160: 実りを急ぐ露's orchard pull (20-fruit-seeds.js) */
     /* ---- progress zones, critical runaway, the ceiling ---- */
     if(!state.limitBroken && !capInProgress){
