@@ -85,8 +85,27 @@
        gate) is shared now. See the ladders form in the ACHS
        builder below. */
     { id:'bee', label:'蜂', medal:'🐝', ladders:[
+      /* alpha.176 （あけ決定 2026-12-09): the unlock ladder
+         leads the category — one rung that lights the moment
+         the system is first unlocked, by either route (the
+         run's blessing or the tree's permanent home; bees add
+         the primal m_bee route, mirroring beeUnlocked()
+         exactly). The same five unlock ladders lead 蜂 /
+         土壌 / 果実 / 鳥 / 巡る蔦. Because achievements are
+         lifetime, the lit rung doubles as the lifetime
+         first-unlock record (the next-goal guide reads it in
+         place of a dedicated flag), and an existing save
+         lights it retroactively on its first load for every
+         system it already has open. The metric reads the
+         CURRENT unlock state only — it never needs to
+         remember: once lit, the rung stays lit. */
+      { prefix:'bee_unlock', metric:function(s){ return ((s.tree && s.tree.be_home) || (s.primal && s.primal.m_bee) || (s.once && s.once.bees)) ? 1 : 0; },
+      steps:[1],
+      names:['羽音の訪れ'],
+      bonus:{type:'all', pct:2}, unit:'（解放）' },
       /* alpha.169 (あけ決定 2026-12-08): the hive ladder leads
-         the category — 千匹の羽音 carries the hive bulk-buy
+         the bee system's own ladders (alpha.176: the unlock
+         ladder now stands above it) — 千匹の羽音 carries the hive bulk-buy
          unlock, the bee system's one feature-gated achievement,
          and must not sit buried under the 14 offering rungs.
          Display order only: ids, metrics, steps, names, bonuses
@@ -124,6 +143,13 @@
        rank via SOIL_ACH_CARRY2, and the names are now the
        settled set, no longer placeholders. */
     { id:'soil', label:'土壌', medal:'🌍', ladders:[
+      /* alpha.176: the unlock ladder leads (see the bee
+         category's note) — lights when soilUnlocked() first
+         holds, by either route. */
+      { prefix:'soil_unlock', metric:function(s){ return ((s.tree && s.tree.so_home) || (s.once && s.once.soilbed)) ? 1 : 0; },
+      steps:[1],
+      names:['大地の目覚め'],
+      bonus:{type:'all', pct:2}, unit:'（解放）' },
       { prefix:'soil', flowMetric:true, metric:function(s){ return s.soil ? Math.floor(s.soil.peak || s.soil.level || 0) : 0; },
       steps:[10,20,30,50,75,100,150,200,300,400,500,750,1000,1250,1500,2000,2500,3000,3500,4000,5000,6000,7500,9000],
       names:['最初の土','二十段の土','三十段の深さ','土の恵み','深まる大地','百段の沃土','百五十段の土壌','土壌の極み','三百段の大地','四百段の深淵','五百段の沃土','七百五十段の底','千段の森羅','千二百五十段の土','千五百段の深さ','二千段の極み','二千五百段の大地','三千段の沃土','三千五百段の深淵','四千段の底','五千段の森羅','六千段の土壌','七千五百段の極み','大地の底'],
@@ -155,6 +181,13 @@
        keeps its own metric, ids (bird_t* / improve_t* /
        spec_t*) and effects; only the category is shared. */
     { id:'bird', label:'鳥', medal:'🐦', ladders:[
+      /* alpha.176: the unlock ladder leads (see the bee
+         category's note) — lights when birdUnlocked() first
+         holds, by either route. */
+      { prefix:'bird_unlock', metric:function(s){ return ((s.tree && s.tree.bd_home) || (s.once && s.once.birdflock)) ? 1 : 0; },
+      steps:[1],
+      names:['さえずりの訪れ'],
+      bonus:{type:'all', pct:2}, unit:'（解放）' },
       { prefix:'bird', flowMetric:true, metric:function(s){ return s.bird ? bnFloorNumCapped(s.bird.carried || BN_ZERO, 1000000000) : 0; },
       steps:[1,3,5,10,20,40,80,150,300],
       names:['最初の一粒','三粒の旅','五粒の便り','十粒の広がり','種の小径','種の大河','種の星屑','種の森羅','三百粒の世界'],
@@ -186,6 +219,13 @@
        id (replant_t4500) and its feature-unlock reward; only
        the category is shared. */
     { id:'vine', label:'巡る蔦', medal:'🍃', ladders:[
+      /* alpha.176: the unlock ladder leads (see the bee
+         category's note) — lights when vineUnlocked() first
+         holds, by either route. */
+      { prefix:'vine_unlock', metric:function(s){ return ((s.tree && s.tree.vn_home) || (s.once && s.once.vineroot)) ? 1 : 0; },
+      steps:[1],
+      names:['巡りの目覚め'],
+      bonus:{type:'all', pct:2}, unit:'（解放）' },
       { prefix:'vine', flowMetric:true, metric:function(s){ return s.vine ? bnFloorNumCapped(s.vine.woven || BN_ZERO, 1000000000) : 0; },
       steps:[100,500,1000,2500,5000,10000,25000,50000,100000,250000],
       names:['百の巡り','五百の巡り','千の巡り','蔦の小径','蔦の大河','万の巡り','蔦の森羅','五万の巡り','十万の巡り','蔦の天蓋'],
@@ -209,10 +249,24 @@
       rewards:['報酬：果樹園で「前回の構成で植える」が解放（転輪時の植え付け構成を記憶し、在庫の範囲で一括で植え直せる）。さらに、転輪しても育成中の株がそのまま残る'],
       bonus:{type:'all', pct:0}, unit:'m（巡る蔦の総延長）' }
     ] },
-    { id:'fruit', label:'果実', medal:'🍎', metric:function(s){ return s.stats.fruits || 0; },
+    /* 果実 (alpha.176): the orchard's category takes the
+       ladders form so the unlock ladder can lead it, like
+       the other four stage-0 systems (see the bee category's
+       note) — lights when fruitUnlocked() first holds, by
+       either route. The harvest ladder below is the former
+       single ladder, carried over field for field: its ids
+       (fruit_t*), metric, steps, names, bonus and unit are
+       unchanged. */
+    { id:'fruit', label:'果実', medal:'🍎', ladders:[
+      { prefix:'fruit_unlock', metric:function(s){ return ((s.tree && s.tree.fr_garden) || (s.once && s.once.fruitgarden)) ? 1 : 0; },
+      steps:[1],
+      names:['果樹園の開園'],
+      bonus:{type:'all', pct:2}, unit:'（解放）' },
+      { prefix:'fruit', metric:function(s){ return s.stats.fruits || 0; },
       steps:[1,10,25,50,100,200,400,700,1000],
       names:['最初の収穫','十度の実り','実りの小径','五十の収穫','百の実り','実りの大河','四百の収穫','実りの森羅','千の実り'],
-      bonus:{type:'flower', pct:3}, unit:'回収穫' },
+      bonus:{type:'flower', pct:3}, unit:'回収穫' }
+    ] },
     /* 天井ツリー廃止（beta.3）に伴い ceiltree は数えない */
     /* alpha.87: ownership unified into s.primal, but this metric
        keeps counting exactly what it counted before — the root
