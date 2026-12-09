@@ -993,11 +993,17 @@
     return '<svg class="ticon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + '</svg>';
   }
   /* The fruit-garden branch sprouts only once the forest's lifetime
-     production reaches the e100 band. */
+     production reaches the e100 band. The band value lives in
+     exactly one place (REVEAL_BAND_LOG): nodeRevealed judges by
+     it, and the home guide chip (30-stats.js) reads the same
+     value through revealBandLog() for its wording, so the two
+     can never drift apart. */
+  var REVEAL_BAND_LOG = 100;
+  function revealBandLog(){ return REVEAL_BAND_LOG; }
   function nodeRevealed(n){
     if(n.revealLog != null) return bnLog10(state.stats.totalDew) >= n.revealLog;
     if(!n.revealBand) return true;
-    return bnLog10(state.stats.totalDew) >= 100;
+    return bnLog10(state.stats.totalDew) >= REVEAL_BAND_LOG;
   }
   var selectedNode = null;
   function treeNodeState(n){

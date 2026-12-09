@@ -15,6 +15,8 @@
     $('vineDensityNormal').classList.toggle('active', state.settings.vineDensity !== 'low' && state.settings.vineDensity !== 'none');
     $('vineDensityLow').classList.toggle('active', state.settings.vineDensity === 'low');
     $('vineDensityNone').classList.toggle('active', state.settings.vineDensity === 'none');
+    $('guideChipOn').classList.toggle('active', state.settings.guideChip !== false);
+    $('guideChipOff').classList.toggle('active', state.settings.guideChip === false);
     $('offlineOn').classList.toggle('active', state.settings.offlineEnabled !== false);
     $('offlineOff').classList.toggle('active', state.settings.offlineEnabled === false);
     $('chainConfirmOn').classList.toggle('active', state.settings.chainConfirm !== false);
@@ -108,6 +110,13 @@
   $('vineDensityNormal').addEventListener('click', function(){ setSetting('vineDensity', 'normal'); renderSettings(); if(typeof applyVineDensity === 'function') applyVineDensity(); saveGame(true); });
   $('vineDensityLow').addEventListener('click', function(){ setSetting('vineDensity', 'low'); renderSettings(); if(typeof applyVineDensity === 'function') applyVineDensity(); saveGame(true); });
   $('vineDensityNone').addEventListener('click', function(){ setSetting('vineDensity', 'none'); renderSettings(); if(typeof applyVineDensity === 'function') applyVineDensity(); saveGame(true); });
+  /* alpha.179: the next-goal guide chip's on/off — display
+     only, in the density rows' mould: the chip appears or
+     vanishes at once, and nothing about the guide's stage
+     machine (which is derived from state on every render)
+     is stored or reset by the switch. */
+  $('guideChipOn').addEventListener('click', function(){ setSetting('guideChip', true); renderSettings(); renderGuideChip(); saveGame(true); });
+  $('guideChipOff').addEventListener('click', function(){ setSetting('guideChip', false); renderSettings(); renderGuideChip(); saveGame(true); });
   $('offlineOn').addEventListener('click', function(){ setSetting('offlineEnabled', true); renderSettings(); saveGame(true); });
   $('offlineOff').addEventListener('click', function(){ setSetting('offlineEnabled', false); renderSettings(); saveGame(true); });
   $('chainConfirmOn').addEventListener('click', function(){ setSetting('chainConfirm', true); renderSettings(); saveGame(true); });

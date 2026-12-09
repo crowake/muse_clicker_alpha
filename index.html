@@ -145,6 +145,7 @@ if ('serviceWorker' in navigator) {
         <div class="tap-hint">タップで蔦が伸びるよ</div>
       </div>
       <div class="bubble"><span class="who">ミュー</span><span id="museLine">水晶玉に触れてごらん。あなたの指先で、森が目覚めるわ。</span></div>
+      <div class="guide-chip" id="guideChip" role="button" tabindex="0" style="display:none;" aria-label="次の目標（タップで到達の実績を開く）"><span id="guideChipText"></span></div>
       <div class="fruit-box" id="fruitBox">
         <span><span id="fruitStatus">✿ 果実：…</span><span class="newtag" id="fruitNew" style="display:none;">新規</span></span>
         <span class="fruit-btns">
@@ -1146,6 +1147,13 @@ if ('serviceWorker' in navigator) {
               <button type="button" id="vineDensityNormal">通常</button>
               <button type="button" id="vineDensityLow">控えめ</button>
               <button type="button" id="vineDensityNone">なし</button>
+            </div>
+          </div>
+          <div class="setrow">
+            <div><div class="sname">次の目標ガイド</div><div class="sdesc">ホームの吹き出しの下に、ミューからの次の目標の一言を表示するわ。</div></div>
+            <div class="seg">
+              <button type="button" id="guideChipOn">オン</button>
+              <button type="button" id="guideChipOff">オフ</button>
             </div>
           </div>
           </div>

@@ -171,6 +171,10 @@
       if(achStatusFilter === 'todo' && unlocked) return;
       var row = document.createElement('div');
       row.className = 'ach ' + (unlocked ? 'unlocked' : 'locked');
+      /* alpha.179: the mark the home guide chip's tap
+         navigation (openAchGuideTarget below) finds its
+         scroll target by, after this rebuild. */
+      row.setAttribute('data-achid', a.id);
       row.setAttribute('role', 'button');
       row.setAttribute('tabindex', '0');
       row.addEventListener('keydown', function(e){
@@ -235,5 +239,37 @@
           : '<div class="abar' + (a.flowMetric ? '' : ' bar-still') + '"><div style="width:' + pct.toFixed(1) + '%"></div></div>' +
             '<div class="aprog">' + curTxt + ' / ' + thTxt + '（' + pct.toFixed(0) + '%）</div>') +
       '</div>';
+  }
+
+  /* alpha.179: the home guide chip's tap target — open the
+     achievements tab on the 到達 (reach) ladder and scroll to
+     the current rung. The status filter is put back to 'all'
+     first: a leftover done/todo filter could hide the very
+     row we mean to show. The current rung is the first
+     unearned reach rung (the ladder's metric, maxRunLogOf,
+     is monotonic, so the boundary is unique), or the last
+     rung when the ladder stands complete. Masked rows (the
+     >= e250 rungs before capRevealed) still render, so the
+     scroll lands on the ladder's shape even while a name is
+     veiled — the treatment the proposal settled on. */
+  function reachCurrentRungId(){
+    var last = null;
+    for(var i = 0; i < ACHS.length; i++){
+      if(ACHS[i].cat !== 'reach') continue;
+      last = ACHS[i].id;
+      if(!state.ach[ACHS[i].id]) return ACHS[i].id;
+    }
+    return last;
+  }
+  function openAchGuideTarget(){
+    achFilter = 'reach';
+    achStatusFilter = 'all';
+    switchTab('ach');
+    var id = reachCurrentRungId();
+    if(!id) return;
+    var row = document.querySelector('#achList [data-achid="' + id + '"]');
+    if(!row) return;
+    row.classList.add('guide-target');
+    if(row.scrollIntoView) row.scrollIntoView({ block:'center', behavior:'smooth' });
   }
 

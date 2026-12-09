@@ -1994,6 +1994,12 @@
        display-only setting read by the render framework (12a);
        it never touches vine growth, segments or production. */
     { key:'vineDensity',  def:'normal', type:'string', values:['normal','low','none'], fix:'enum' },
+    /* alpha.179: the home next-goal guide chip's on/off — a
+       display-only setting in the flower/vine density mould
+       (settings tab 描画・音）. Read as !== false, so a missing
+       or broken value can never hide a guide the player never
+       turned off. */
+    { key:'guideChip',    def:true,     type:'boolean' },
     { key:'playerName',     def:'あなた', type:'string', fix:'text', inDefaults:false }
   ];
   function defaultSettings(){

@@ -231,6 +231,141 @@
   }
 
   /* ================= refresh ================= */
+  /* ================= next-goal guide chip (alpha.179) ======
+     One line of Muse's own words under the home speech
+     bubble, naming the story's next milestone. The design is
+     home-next-goal-proposal-2026-12-09.md as decided by あけ:
+     placement A (under the bubble), no progress bar, no system
+     label, tap opens the achievements tab on the 到達 ladder
+     scrolled to the current rung (openAchGuideTarget in
+     13-achievements.js), and an on/off in 設定 > 描画・音
+     (settings.guideChip, default on, read as !== false).
+     The stage machine is monotonic — it reads only lifetime
+     quantities that never decrease (totalDew, quest done
+     flags, stats.primalBought), so an ascension can never
+     rewind it:
+       stage 0  the unlock gates, in story order 蜂→土壌→
+                果樹園→鳥→蔦， until the vine is first unlocked
+       stage 1  the current main quest, until mq15 is done
+       stage 2  the veiled blessing beyond the mist, until it
+                is bought (stats.primalBought)
+       stage 3  bought — the chip is gone for good.
+     Gate values are read from the definitions (tree revealLog
+     / revealBandLog(), blessing costLog), never restated, so
+     a gate repositioning flows into the wording on its own.
+     "Unlocked once, ever" is read from the first-unlock
+     achievements (alpha.176: bee_unlock_t1 and kin) with the
+     live unlock predicates as the other half of the test —
+     on a build (or a save) where a rung does not exist yet,
+     the predicate alone carries the judgement and nothing
+     breaks. Display only: nothing here writes game state. */
+  var GUIDE_SYS = [
+    { id:'bee',   label:'蜂',     home:'be_home',   once:'bees',        ach:'bee_unlock_t1',   unlocked:function(){ return beeUnlocked(); } },
+    { id:'soil',  label:'土壌',   home:'so_home',   once:'soilbed',     ach:'soil_unlock_t1',  unlocked:function(){ return soilUnlocked(); } },
+    { id:'fruit', label:'果樹園', home:'fr_garden', once:'fruitgarden', ach:'fruit_unlock_t1', unlocked:function(){ return fruitUnlocked(); } },
+    { id:'bird',  label:'鳥',     home:'bd_home',   once:'birdflock',   ach:'bird_unlock_t1',  unlocked:function(){ return birdUnlocked(); } },
+    { id:'vine',  label:'巡る蔦', home:'vn_home',   once:'vineroot',    ach:'vine_unlock_t1',  unlocked:function(){ return vineUnlocked(); } }
+  ];
+  function guideOnceDef(id){
+    for(var i = 0; i < ONCE.length; i++) if(ONCE[i].id === id) return ONCE[i];
+    return null;
+  }
+  /* A gate value as Muse speaks it: the e-form of its log
+     (e20, e60.5), the story-constant notation of §4.1. */
+  function guideELog(v){
+    if(!isFinite(v)) v = 0;
+    var r = Math.round(v * 10) / 10;
+    return 'e' + (r % 1 === 0 ? String(Math.round(r)) : r.toFixed(1));
+  }
+  function guideEverUnlocked(sys){
+    if(state.ach && state.ach[sys.ach]) return true;
+    return !!sys.unlocked();
+  }
+  function guideGateLog(sys){
+    var n = TREE[sys.home];
+    if(!n) return 0;
+    return (n.revealLog != null) ? n.revealLog : revealBandLog();
+  }
+  function guideMq15Done(){
+    var q = state.vine2 && state.vine2.quests && state.vine2.quests.mq15;
+    return !!(q && q.st === 'done');
+  }
+  function guideChipText(){
+    /* stage 3: the veiled blessing is bought — guide over. */
+    if(state.stats && state.stats.primalBought) return null;
+    /* stage 2: something was found beyond the mist. While the
+       root tree stands incomplete its line alone is spoken —
+       dew cannot buy the blessing before the root is full,
+       so the dew side is never mentioned alongside (あけ決定）. */
+    if(guideMq15Done()){
+      if(!rootTreeComplete()) return t('guide.primalRoot');
+      var pg = guideOnceDef('primalgift');
+      if(pg && bnCmp(state.dew, onceCost(pg)) < 0){
+        return t('guide.primalDew', { stock: guideELog(bnLog10(state.dew)), price: guideELog(pg.costLog) });
+      }
+      return named(t('guide.primalReach'));
+    }
+    /* stage 1: the vine has been unlocked once — the main
+       quest chain is the road now. */
+    if(guideEverUnlocked(GUIDE_SYS[4])){
+      for(var i = 0; i < VINE_QUESTS.length; i++){
+        var q = VINE_QUESTS[i];
+        if(q.kind !== 'main') continue;
+        var s = state.vine2 && state.vine2.quests && state.vine2.quests[q.id];
+        if(s && s.st === 'done') continue;
+        var txt = t('guide.mq', { quest: q.name });
+        if(!vineUnlocked()) txt += t('guide.mqClosedSuffix');
+        return txt;
+      }
+      return null;
+    }
+    /* stage 0: the first ascension is the one goal that may
+       be overtaken — the moment the bees come into view,
+       their gate takes the chip back. The suggestion is only
+       spoken once the ascension actually stands open. */
+    var beeNode = TREE[GUIDE_SYS[0].home];
+    var beeVisible = beeUnlocked() || !!(beeNode && nodeRevealed(beeNode));
+    if((state.stats.ascensions || 0) === 0 && canAscend() && !beeVisible){
+      return t('guide.firstAsc');
+    }
+    for(var j = 0; j < GUIDE_SYS.length; j++){
+      var sys = GUIDE_SYS[j];
+      if(guideEverUnlocked(sys)) continue;
+      var node = TREE[sys.home];
+      if(node && nodeRevealed(node)){
+        var def = guideOnceDef(sys.once);
+        return t('guide.gateOpen', { sys: sys.label, blessing: def ? def.name : '', price: guideELog(def ? def.costLog : 0) });
+      }
+      return t('guide.gateHidden', { gate: guideELog(guideGateLog(sys)), sys: sys.label, now: fmt(state.stats.totalDew) });
+    }
+    return null;
+  }
+  var guideChipSig = null;
+  function renderGuideChip(){
+    var el = $('guideChip');
+    if(!el) return;
+    if(state.settings.guideChip === false){
+      if(el.style.display !== 'none') el.style.display = 'none';
+      guideChipSig = 'off';
+      return;
+    }
+    var txt = guideChipText();
+    var sig = (txt === null) ? 'none' : txt;
+    if(sig === guideChipSig) return;
+    guideChipSig = sig;
+    if(txt === null){ el.style.display = 'none'; return; }
+    $('guideChipText').textContent = txt;
+    el.style.display = '';
+  }
+  (function initGuideChip(){
+    var el = $('guideChip');
+    if(!el) return;
+    el.addEventListener('click', function(){ openAchGuideTarget(); });
+    el.addEventListener('keydown', function(e){
+      if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); openAchGuideTarget(); }
+    });
+  })();
+
   function refresh(){
     $('stDew').textContent = fmt(state.dew);
     $('stPerSec').textContent = fmt(perSecond());
@@ -258,6 +393,7 @@
     if($('treeScreen').classList.contains('open')) renderTree();
     if($('ptreeScreen').classList.contains('open')) renderPtree();
     if($('page-stats').classList.contains('active')) renderStats();
+    renderGuideChip();
     renderHelp();
     if(fruitUnlocked()) notifyNew('fruit', '果実園');
     if(TREE.fr_garden && nodeRevealed(TREE.fr_garden)) notifyNew('tree:fr_garden', '果実園の枝（ツリー）');

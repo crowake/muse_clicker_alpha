@@ -51,6 +51,9 @@
   .bigbar.pbar-done > div::after{animation:none;}
   .ach-list{display:flex;flex-direction:column;gap:8px;}
   .ach{display:flex;gap:12px;align-items:center;border:1px solid var(--card-line);border-radius:12px;padding:10px 12px;background:var(--bg);}
+  /* alpha.179: the row the home guide chip scrolled to — a
+     brief gold frame so the eye lands where the scroll did. */
+  .ach.guide-target{border-color:var(--gold-bright);box-shadow:0 0 0 2px var(--gold-bright);}
   .ach .medal{flex:0 0 36px;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:17px;background:var(--track);color:var(--ink-soft);}
   .ach.unlocked .medal{background:var(--gold-bright);color:#3a2c00;}
   .ach .abody{flex:1;min-width:0;}

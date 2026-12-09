@@ -50,3 +50,31 @@
   STRINGS.ja['asc.cooldown'] = '<b>自然転輪の間隔</b>：儀式のあとは森が落ち着くまで待つ時間があるの。次の自然転輪まで <b>あと {left}</b>（間隔は {mins}分{tail}）。';
   STRINGS.ja['asc.cooldownTailPrimal'] = '・第二層の「還帰の調律」で短縮できるわ';
   STRINGS.ja['asc.ceilingHold'] = '……森は旧き天井に届いて、静かに止まっているわ。これ以上は、もう伸びない。けれど、恵みの中に、まだ手を伸ばせる何かが残っていたはず。あれが、この止まった森を動かす鍵なのかもしれない。';
+
+  /* ---- guide: ホームの次の目標チップ (30-stats.js,
+     renderGuideChip; alpha.179) ----
+     All lines are Muse's own words — no system label. The
+     wording rules （あけ決定）: numeric GOALS may be spoken
+     (gate values and the dew stock/price are story constants
+     in e-form, passed in pre-formatted); counts-as-fractions
+     and mechanism explanations are never spoken. The current
+     position {now} is a dynamic player number and arrives
+     through fmt(). 「臨界」 is never used as a place name. */
+  STRINGS.ja['guide.gateHidden'] = 'しずくが {gate} に届いたら、{sys}の枝が芽吹くわ（今 {now}）';
+  STRINGS.ja['guide.gateOpen'] = '{sys}の枝は、もう芽吹いているの。恵み「{blessing}」を受ければ開くわ（{price}）';
+  /* The first natural ascension is the one goal that may be
+     overtaken (by the bees becoming visible). The line only
+     SUGGESTS — never urges — in the "when progress grows
+     heavy, let's try it" register あけ asked for. */
+  STRINGS.ja['guide.firstAsc'] = '森はだいぶ育ってきたわ。進みが重くなってきたら、自然転輪をしてみましょ——森の核が、あなたの力になるわ';
+  /* Stage 1 (main quests): candidate 1a, adopted as-is. The
+     closed-vine suffix is appended only while the vine is
+     shut for the current run (proposal §3.3). */
+  STRINGS.ja['guide.mq'] = '蔦を伸ばした先に、何かあるのはわかるけれど……今はメインクエスト「{quest}」を辿りましょ';
+  STRINGS.ja['guide.mqClosedSuffix'] = '……巡る蔦が開いたら、ね';
+  /* Stage 2: 2a' speaks the unmet root in words only (no
+     numbers); 2a is あけ's own line for the dew shortfall;
+     2c is the adopted-as-is line for the buyable state. */
+  STRINGS.ja['guide.primalRoot'] = '何かを見つけたけれど……手に取るには、森の根がまだ満ちていないみたい';
+  STRINGS.ja['guide.primalDew'] = '何かを見つけたけど……手に取るには、雫が足りないのかもしれないわ……（しずく {stock}／{price}）';
+  STRINGS.ja['guide.primalReach'] = '……靄の向こうの何かに、今なら手が届くわ。伸ばすかどうかは、{PlayerName}が決めてちょうだい';
