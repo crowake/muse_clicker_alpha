@@ -10,9 +10,10 @@
      name and contents only once that system has been
      unlocked. Until then its subtab chip reads ？？？ and its
      unearned rows stay masked — the treatment the primal
-     three (cap / primal / break) always had, now applied to
-     every gated category alike (the layer categories used to
-     vanish from the screen entirely instead). Categories
+     side (cap / primal, and break until alpha.176) always
+     had, now applied to every gated category alike (the
+     layer categories used to vanish from the screen entirely
+     instead). Categories
      whose systems are part of the base game from the first
      minute — the tap / flower / dew basics, the shop's
      blessings and milestones, the ascension pane with its
@@ -22,19 +23,22 @@
      achievement earned while its category is still masked is
      announced as usual and its own row shows in full; the
      chip stays ？？？ until the system itself opens — again
-     the primal-three rule. */
+     the primal-side rule. */
   function achCatUnlocked(catId){
     /* alpha.157: the categories are the merged ones now (cap
        lives inside primal, hive inside bee, humus inside soil,
        improve / spec inside bird, replant inside vine), so the
-       gate is per merged system. Note the bird category's gate
+       gate is per merged system. alpha.177: break is folded
+       into primal as well, so its limitBroken gate goes with
+       it — the one primal gate (capRevealed) covers the whole
+       category, story ladder and cap ladder alike. Note the
+       bird category's gate
        is the bird phase itself: the improve ladder's rows used
        to mask until 品種改良 (varietyUnlocked), one step later
        than the phase unlock — under the one-system-one-category
        rule the whole 鳥 category now shares the phase gate
        (the spec ladder already gated on birdUnlocked). */
     if(catId === 'primal') return capRevealed();
-    if(catId === 'break') return !!state.limitBroken;
     if(catId === 'bee') return beeUnlocked();
     if(catId === 'soil') return soilUnlocked();
     if(catId === 'dig') return digUnlocked();

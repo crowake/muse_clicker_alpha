@@ -56,28 +56,23 @@
       names:['上限を押し上げた者','上限の彼方に立つ者','果実園に届く者','区画を拓く者','鳥の帯に届く者','畑を押し広げる者','蔦の帯に届く者','畑を完成させる者','臨界に立つ者','旧き天井に届く者'],
       rewards:['報酬：上限突破（上限拡張＋全生産 ×5）','報酬：上限突破・弐（上限拡張＋全生産 ×25）','到達の証','報酬：上限突破・参（上限拡張＋全生産 ×125）・果実園の区画 +1','到達の証','報酬：果実園の区画 +1','到達の証','報酬：果実園の区画 +1','到達の証','到達の証'],
       bonus:{type:'all', pct:0}, unit:'しずく（周回の最高生産）' },
-    /* 核の累積 (cap) lived here until alpha.156: a second ladder
-       on the SAME metric as 原初の核 below (stats.mysteryTotal),
-       steps [1,2,3,5,7,10,50,100,1000,10000] at all +2% each.
-       alpha.157 integrates the two （あけ決定 2026-12-05/06):
-       the primal ladder survives and absorbs cap's effect —
-       the overlapping thresholds (1,2,3,5,7,10) gain cap's
-       +2% on top of their log bonus (see stepBonus on the
-       primal category), and cap's non-overlapping tail
-       (50,100,1000,10000) joins the primal ladder as extra
-       rungs carrying their +2%. Earned cap ids carry over to
-       the matching primal ids in migrateAchIds
-       (CAP_ACH_CARRY), so no holder loses a tier or a point
-       of bonus: at every metric value the pair's combined
-       pct / log totals are exactly what the two ladders paid
-       separately (pct +20% and log +10 at full completion,
-       before and after). The beta.70 history of the cap
-       ladder (the ceiling-hit metric it replaced, the bridge
-       at 50) is preserved in git history. */
-    { id:'break', label:'原初回帰', medal:'🌌', metric:function(s){ return s.limitBroken ? 1 : 0; },
-      steps:[1],
-      names:['限界を超えた者'],
-      bonus:{type:'all', pct:3}, unit:'回' },
+    /* 原初回帰 (break) lived here until alpha.176: a single
+       rung on the limit break itself (limitBroken ? 1 : 0),
+       paying all +3%. alpha.177 folds it into the 原初の核
+       category below （あけ決定 2026-12-09): the limit break
+       is a one-time latch and cannot carry a count, so the
+       merged story ladder tells its tale on the count that
+       runs along the road to the break — the ceiling returns
+       (stats.caps: every cap before the break, and every
+       over-ceiling ascension after it, increments it at the
+       grant in 17-ceiling.js). The story ladder's first rung
+       carries break's +3% as its stepBonus, and earned
+       break_t1 ids carry over to primal_t1 in migrateAchIds
+       (ACH_ID_CARRY), so no holder loses the tier or the
+       point of bonus. The 核の累積 (cap) ladder that
+       alpha.157 absorbed into primal is restored there as
+       its own ladder on its own metric — see the primal
+       category's note. */
     /* 蜂 (alpha.157): 蜂群 (hive) is integrated into 蜂 —
        one system, one category （あけ決定 2026-12-06). The two
        ladders keep their own metrics, ids (bee_t* / hive_t*)
@@ -278,21 +273,43 @@
       steps:[1,5,10,20,35,50,65,80,90,98],
       names:['最初の枝','五つの枝','十の枝ぶり','二十の枝','大樹の姿','半ばの樹冠','大樹の森羅','八十の枝','樹冠の極み','全ての枝'],
       bonus:{type:'all', pct:2}, unit:'ノード解放' },
-    /* 原初の核 (alpha.157): the 核の累積 (cap) ladder is
-       integrated into this category — see the note where cap
-       used to stand. stepBonus carries the absorbed cap +2%
-       on the overlapping thresholds (1,2,3,5,7,10) and on
-       cap's tail rungs (50,100,1000,10000), which join this
-       ladder with cap's names; stepLogBonus keeps the log
-       bonus on the original ten rungs only. */
-    { id:'primal', label:'原初の核', medal:'💎', metric:function(s){ return s.stats.mysteryTotal || 0; },
-      steps:[1,2,3,4,5,6,7,8,9,10,50,100,1000,10000],
-      names:['世界の崩壊','崩壊再び','手がかりを求めて','何度でもやり直す','決して諦めない','見えてきた','手が届きそう','手応えを掴んだ','掌握の手掛かり','掌握','原初の山脈','百の原初の核','千の原初の核','万核の主'],
-      rewards:['報酬：全生産の対数 +1（全生産 ×10）・全生産 +2%','報酬：全生産の対数 +1（全生産 ×10）・全生産 +2%','報酬：全生産の対数 +1（全生産 ×10）・全生産 +2%','報酬：全生産の対数 +1（全生産 ×10）','報酬：全生産の対数 +1（全生産 ×10）・全生産 +2%','報酬：全生産の対数 +1（全生産 ×10）','報酬：全生産の対数 +1（全生産 ×10）・全生産 +2%','報酬：全生産の対数 +1（全生産 ×10）','報酬：全生産の対数 +1（全生産 ×10）','報酬：全生産の対数 +1（全生産 ×10、全10段で合計 対数 +10＝全生産 ×100億）・全生産 +2%',null,null,null,null],
+    /* 原初の核 (alpha.177, あけ決定 2026-12-09): the metric
+       overlap the alpha.157 integration left inside this one
+       ladder — the story rungs and cap's absorbed rungs all
+       reading stats.mysteryTotal — is resolved by splitting
+       the metrics again, inside the one category:
+       - the STORY ladder (prefix primal) reads the ceiling-
+         return count (stats.caps): ten rungs, the core side's
+         names （世界の崩壊 → 掌握）, each paying the log
+         bonus as before, base pct 0 as before. Its first
+         rung also carries the folded-in break rung's +3%
+         (a ladder-level stepBonus — see the ACHS builder).
+       - the CAP ladder (prefix cap) is restored to its
+         pre-alpha.157 form on stats.mysteryTotal: the same
+         ten thresholds, names and +2% it always had, so the
+         cumulative-core side keeps its own metric and the
+         two ladders no longer share one.
+       Combined totals at full completion are exactly the
+       merged form's (log +10, pct +20% from cap, +3% from
+       the folded break rung). Earned ids from the merged
+       era carry in migrateAchIds (ACH_ID_CARRY): the tail
+       rungs primal_t50/100/1000/10000 return to cap_t*, and
+       break_t1 lands on primal_t1. Story rungs earned under
+       the old metric keep their ids (achievements are never
+       revoked), so their lighting simply persists. */
+    { id:'primal', label:'原初の核', medal:'💎', ladders:[
+      { prefix:'primal', metric:function(s){ return s.stats.caps || 0; },
+      steps:[1,2,3,4,5,6,7,8,9,10],
+      names:['世界の崩壊','崩壊再び','手がかりを求めて','何度でもやり直す','決して諦めない','見えてきた','手が届きそう','手応えを掴んだ','掌握の手掛かり','掌握'],
+      rewards:['報酬：全生産の対数 +1（全生産 ×10）・全生産 +3%','報酬：全生産の対数 +1（全生産 ×10）','報酬：全生産の対数 +1（全生産 ×10）','報酬：全生産の対数 +1（全生産 ×10）','報酬：全生産の対数 +1（全生産 ×10）','報酬：全生産の対数 +1（全生産 ×10）','報酬：全生産の対数 +1（全生産 ×10）','報酬：全生産の対数 +1（全生産 ×10）','報酬：全生産の対数 +1（全生産 ×10）','報酬：全生産の対数 +1（全生産 ×10、全10段で合計 対数 +10＝全生産 ×100億）'],
       logBonus:1,
-      stepBonus:{ 1:2, 2:2, 3:2, 5:2, 7:2, 10:2, 50:2, 100:2, 1000:2, 10000:2 },
-      stepLogBonus:{ 50:0, 100:0, 1000:0, 10000:0 },
-      bonus:{type:'all', pct:0}, unit:'個（原初の核・累計獲得）' }
+      stepBonus:{ 1:3 },
+      bonus:{type:'all', pct:0}, unit:'回（天井に届いた回数）' },
+      { prefix:'cap', metric:function(s){ return s.stats.mysteryTotal || 0; },
+      steps:[1,2,3,5,7,10,50,100,1000,10000],
+      names:['こぼれ落ちた核','重なる原初の核','核の集積','原初の核の束','原初の鉱脈','十の原初の核','原初の山脈','百の原初の核','千の原初の核','万核の主'],
+      bonus:{type:'all', pct:2}, unit:'個（原初の核・累計獲得）' }
+    ] }
   ];
   var ACHS = [];
   /* alpha.157: a category may carry several LADDERS (ladders:
@@ -307,9 +324,14 @@
      map is untouched; only a.cat (the chip / section / mask
      grouping) is the shared category. A plain category is a
      one-ladder category whose prefix is its own id.
-     stepBonus / stepLogBonus (primal only): per-threshold
-     overrides of the category bonus — the form the cap
-     integration's absorbed +2% takes.
+     stepBonus / stepLogBonus: per-threshold overrides of
+     the ladder bonus, read from the ladder first and the
+     category second (alpha.177: the primal category's two
+     ladders sit on different metrics, so the story ladder's
+     rung-1 override — the folded break rung's +3% — must
+     not leak onto the cap ladder's same-numbered threshold;
+     before alpha.177 the maps lived on the primal category
+     and carried cap's absorbed +2%).
      flowMetric (alpha.167): the bar-motion classification of
      the bar unification's second stage （あけ決定
      2026-12-05/06) — a ladder whose metric accumulates
@@ -328,8 +350,10 @@
                                     unit: cat.unit, logMetric: cat.logMetric, decMetric: cat.decMetric, flowMetric: cat.flowMetric }];
     ladders.forEach(function(L){
       L.steps.forEach(function(th, i){
-        var bonus = (cat.stepBonus && cat.stepBonus[th] != null) ? { type:'all', pct: cat.stepBonus[th] } : (L.bonus || cat.bonus);
-        var logBonus = (cat.stepLogBonus && cat.stepLogBonus[th] != null) ? cat.stepLogBonus[th] : (L.logBonus || cat.logBonus || 0);
+        var sbMap = (L.stepBonus != null) ? L.stepBonus : cat.stepBonus;
+        var slMap = (L.stepLogBonus != null) ? L.stepLogBonus : cat.stepLogBonus;
+        var bonus = (sbMap && sbMap[th] != null) ? { type:'all', pct: sbMap[th] } : (L.bonus || cat.bonus);
+        var logBonus = (slMap && slMap[th] != null) ? slMap[th] : (L.logBonus || cat.logBonus || 0);
         ACHS.push({ id: L.prefix + '_t' + th, cat: cat.id, name: L.names[i], threshold: th,
                     bonus: bonus, reward: L.rewards ? L.rewards[i] : null, logBonus: logBonus,
                     unit: L.unit, metric: L.metric, catLabel: cat.label, medal: cat.medal, logMetric: !!L.logMetric, decMetric: !!L.decMetric, flowMetric: !!L.flowMetric });
@@ -434,16 +458,24 @@
     'soil_t10155':'soil_t3000', 'soil_t15232':'soil_t3500', 'soil_t22848':'soil_t4000', 'soil_t34272':'soil_t5000',
     'soil_t51408':'soil_t6000', 'soil_t77112':'soil_t7500', 'soil_t100000':'soil_t9000'
   };
-  /* alpha.157: the cap ladder's ids carry onto the matching
-     primal rungs (the integration above). Every cap threshold
-     exists in the merged primal ladder, so the carry is
-     threshold-exact; a holder of both sides of an overlapping
-     threshold simply lands on the one merged rung, whose
-     absorbed bonus pays both halves. */
-  var CAP_ACH_CARRY = {
-    'cap_t1':'primal_t1', 'cap_t2':'primal_t2', 'cap_t3':'primal_t3', 'cap_t5':'primal_t5',
-    'cap_t7':'primal_t7', 'cap_t10':'primal_t10', 'cap_t50':'primal_t50', 'cap_t100':'primal_t100',
-    'cap_t1000':'primal_t1000', 'cap_t10000':'primal_t10000'
+  /* alpha.177: the id carries of the primal de-integration.
+     The cap ladder exists again under its own ids, so earned
+     cap_t* keys resolve through the ACH_BY_ID passthrough
+     untouched and the alpha.157 CAP_ACH_CARRY (cap_t* onto
+     the merged primal rungs) is retired. What still needs a
+     map is the merged era's fallout: the tail rungs a save
+     earned as primal_t50/100/1000/10000 — cap's thresholds
+     all along — return to cap_t*, and the folded break
+     rung's break_t1 lands on the story ladder's first rung,
+     primal_t1. The legacy branch chains through this map
+     too: the pre-string break key (break_0) resolves to
+     break_t1 and rides on to primal_t1, while the pre-string
+     cap keys resolve to cap_t1/3/10, live ids again, and
+     pass through unchanged. */
+  var ACH_ID_CARRY = {
+    'break_t1':'primal_t1',
+    'primal_t50':'cap_t50', 'primal_t100':'cap_t100',
+    'primal_t1000':'cap_t1000', 'primal_t10000':'cap_t10000'
   };
   function migrateAchIds(ach){
     if(!ach || typeof ach !== 'object') return {};
@@ -451,10 +483,12 @@
     for(k in ach){
       if(!ach[k]) continue;
       if(ACH_BY_ID[k]) out[k] = true;
-      /* the legacy branch chains through CAP_ACH_CARRY: the
-         pre-string cap keys (cap_0/1/2) resolve to cap_t1/3/10,
-         which no longer exist as ids of their own */
-      else if((nu = LEGACY_ACH_MAP[k])) out[CAP_ACH_CARRY[nu] || nu] = true;
+      /* the legacy branch chains through ACH_ID_CARRY: the
+         pre-string break key (break_0) resolves to break_t1,
+         which no longer exists as an id of its own and rides
+         on to primal_t1; the pre-string cap keys (cap_0/1/2)
+         resolve to cap_t1/3/10, live ids again */
+      else if((nu = LEGACY_ACH_MAP[k])) out[ACH_ID_CARRY[nu] || nu] = true;
       /* the final 森の核 step tracks the first-layer tree total,
          which was 6,085 -> 6,193 with the orchard branch and is now
          5,598 after the root-tree rebalance: an already-earned
@@ -490,7 +524,7 @@
       else if(HUMUS_ACH_CARRY[k] && ACH_BY_ID[HUMUS_ACH_CARRY[k]]) out[HUMUS_ACH_CARRY[k]] = true;
       else if(SOIL_ACH_CARRY2[k] && ACH_BY_ID[SOIL_ACH_CARRY2[k]]) out[SOIL_ACH_CARRY2[k]] = true;
       else if(SOIL_ACH_CARRY[k] && ACH_BY_ID[SOIL_ACH_CARRY2[SOIL_ACH_CARRY[k]] || SOIL_ACH_CARRY[k]]) out[SOIL_ACH_CARRY2[SOIL_ACH_CARRY[k]] || SOIL_ACH_CARRY[k]] = true;
-      else if(CAP_ACH_CARRY[k] && ACH_BY_ID[CAP_ACH_CARRY[k]]) out[CAP_ACH_CARRY[k]] = true;
+      else if(ACH_ID_CARRY[k] && ACH_BY_ID[ACH_ID_CARRY[k]]) out[ACH_ID_CARRY[k]] = true;
     }
     return out;
   }
