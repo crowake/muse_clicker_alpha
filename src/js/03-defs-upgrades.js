@@ -83,9 +83,19 @@
     { id:'starforest', name:'星森の盟約',    cost:1e36, mult:{click:10, auto:10}, desc:'星と森が結んだ古い盟約。この周回、タップと自動生産が跳ね上がる。' },
     { id:'originring', name:'起源の環',      cost:1e44, mult:{all:5},          desc:'森の起源を輪にしたもの。この周回、すべての生産が跳ね上がる。' },
     { id:'cosmosheart', name:'宇宙樹の心臓', cost:1e53, mult:{all:8},          desc:'宇宙樹と響き合う心臓。この周回、すべての生産が大きく跳ね上がる。' },
+    /* 土壌の段の効き（e60〜e94の帯、alpha.174）：土の力＝段数×補正 の
+       段側の重みを上げる周回恵みの系統。既存の土壌を上げる座（ツリー
+       so_deep・恵み soilAccel 系）が全部「速さ側」なのに対し、こちらは
+       「効き側」——育てた段そのものの値打ちを上げる。onceAggregates の
+       soilLayerW の積になり、soilBoostLog の積（段数 × 重み × 補正）
+       に乗る。段も重みも周回側の量なので、生涯側の補正とは混ざらない。 */
+    { id:'soilpile',  name:'積土の恵み',     costLog:60, soilLayerW:1.5,         desc:'幾重にも積み重なった土の恵み。この周回、土の力における段の効きが ×1.5 になる——積もった一層一層が、それだけ重く森を支える。' },
     { id:'eternityseed2', name:'永劫の種子', cost:1e63, mult:{click:15, auto:15, flower:15}, desc:'永劫を眠る種子。この周回、あらゆる実りが跳ね上がる。' },
     { id:'worldheart', name:'世界そのものの心', cost:1e74, mult:{all:10},        desc:'世界そのものの鼓動。この周回、すべての生産が大きく跳ね上がる。' },
+    { id:'soilstrata', name:'地層の恵み',   costLog:77, soilLayerW:1.5,         desc:'静かに重みを増していく地層の恵み。この周回、土の力における段の効きがさらに ×1.5 になる。' },
     { id:'mugencrown', name:'無量の花冠',   cost:1e86, mult:{all:15},        desc:'数え切れない花で編んだ冠。この周回、すべての生産が極まって跳ね上がる。' },
+    { id:'soillayer', name:'層土の恵み',     costLog:89, soilLayerW:1.5,         desc:'層を成して森を支える土の恵み。この周回、土の力における段の効きがさらに ×1.5 になる。' },
+    { id:'soilstack', name:'重層の恵み',     costLog:94, soilLayerW:1.5,         desc:'幾重にも重なった大地の恵み。この周回、土の力における段の効きがさらに ×1.5 になる。' },
     /* 第三幕：壁の先の式の続き（m=13〜24）。価格は 10^(8 + m(m+1)/2) の
        対数で保持する（costLog）。m=24 は旧き天井そのもの 10^308。
        かつて m=25（10^333）を「天井の先」として置いていたが、カンスト
@@ -191,6 +201,7 @@
     if(def.vine) parts.push('巡る蔦の解放（この周回）');
     if(def.bloom) parts.push('未受粉の花が増える量 ×' + def.bloom);
     if(def.soilAccel) parts.push('土壌の成長速度 ×' + def.soilAccel);
+    if(def.soilLayerW) parts.push('土の力の段の効き ×' + def.soilLayerW);
     if(def.flock) parts.push('仕事を任せられる鳥 +' + def.flock + ' 羽');
     if(def.breedFast) parts.push('増殖の間隔が 3分 に短縮（第2段）');
     if(def.breedYield) parts.push('増殖の実りが 3個 に増加（第2段）');

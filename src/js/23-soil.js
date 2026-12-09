@@ -139,6 +139,11 @@
     return m;
   }
   function soilBlessAccelMult(){ return onceAggregates().soilAccel; }
+  /* alpha.174: the layer-weight blessings' product — how much
+     each grown layer WEIGHS in soilBoostLog, as opposed to how
+     fast layers grow (soilAccelMult above). Per-run like the
+     depth itself: 1 while no blessing of the family is held. */
+  function soilLayerWeightMult(){ return onceAggregates().soilLayerW; }
   function soilReturnMult(){
     var peak = soilPeak(), lv = soilLevel();
     if(!(peak > 0) || lv >= peak) return 1;
@@ -591,9 +596,15 @@
      production-log total, which used to reach production
      only diffusely through faster depth growth and now also
      stands here directly, inside the log 2-6 support band
-     the new soil form was calibrated to. */
+     the new soil form was calibrated to.
+     alpha.174: the layer-weight blessings fold into the same
+     product — depth x weight x correction. The weight is a
+     per-run quantity (the ONCE family resets at ascension,
+     like the depth it weighs), so it never mixes into the
+     lifetime-side correction it multiplies; at weight 1 the
+     product is the alpha.144 form unchanged. */
   function soilBoostLog(){
-    return Math.log10(Math.max(1, soilLevel() * humusCorrection())) + vine2LayerLog('soil') + seedChanLog('soil', 'power');
+    return Math.log10(Math.max(1, soilLevel() * soilLayerWeightMult() * humusCorrection())) + vine2LayerLog('soil') + seedChanLog('soil', 'power');
   }
   /* Deep soil feeds the harvest ahead: bonus seeds per
      harvest. Reads the grown depth against the formula
@@ -758,7 +769,15 @@
          multiplier (the leading figure additionally folds
          in the vine2 soil layer). */
       var corNow = humusCorrection();
-      setTxtIf(boostEl, '土の力：全生産 ×' + fmtMultCoreBN(bnFromLog10(soilBoostLog())) + '（' + lv + ' 段 × 腐葉土の補正 ' + corNow.toFixed(2) + ' ＝ ×' + humusFmt(lv * corNow) + '）' + (sb > 0 ? '・果実園の収穫で種 +' + sb + '（土の実り）' : '・土が ' + SOIL_SEED_BONUS_BASE + ' 段に届くと、果実園の収穫で種が増え始めるわ') + (soilPt > 0 ? '・土パッシブ ' + fmtPt(soilPt) + 'pt：成長速度 ×' + fmtPassiveMult('soil') : '') + (aTotal > 1 ? '・土壌の加速 ×' + (aTotal >= 100 ? Math.round(aTotal) : aTotal.toFixed(2)) + (aParts.length ? '（' + aParts.join('・') + '）' : '') : '') + ((state.tree && state.tree.so_home) ? '・常駐化済み（転輪で深さは戻るけれど、ピークは残って復帰を助けるわ）' : '・常駐化していない間は、自然転輪で土は森に還るわ'));
+      /* alpha.174: while a layer-weight blessing is held, the
+         parenthetical names the weight as its own factor
+         （段数 × 段の効き × 補正）; at weight 1 the line keeps
+         the alpha.144 form byte for byte. */
+      var wNow = soilLayerWeightMult();
+      var coreNow = (wNow > 1)
+        ? '（' + lv + ' 段 × 段の効き ' + wNow.toFixed(2) + ' × 腐葉土の補正 ' + corNow.toFixed(2) + ' ＝ ×' + humusFmt(lv * wNow * corNow) + '）'
+        : '（' + lv + ' 段 × 腐葉土の補正 ' + corNow.toFixed(2) + ' ＝ ×' + humusFmt(lv * corNow) + '）';
+      setTxtIf(boostEl, '土の力：全生産 ×' + fmtMultCoreBN(bnFromLog10(soilBoostLog())) + coreNow + (sb > 0 ? '・果実園の収穫で種 +' + sb + '（土の実り）' : '・土が ' + SOIL_SEED_BONUS_BASE + ' 段に届くと、果実園の収穫で種が増え始めるわ') + (soilPt > 0 ? '・土パッシブ ' + fmtPt(soilPt) + 'pt：成長速度 ×' + fmtPassiveMult('soil') : '') + (aTotal > 1 ? '・土壌の加速 ×' + (aTotal >= 100 ? Math.round(aTotal) : aTotal.toFixed(2)) + (aParts.length ? '（' + aParts.join('・') + '）' : '') : '') + ((state.tree && state.tree.so_home) ? '・常駐化済み（転輪で深さは戻るけれど、ピークは残って復帰を助けるわ）' : '・常駐化していない間は、自然転輪で土は森に還るわ'));
     }
     /* alpha.135: the humus block under the boost line. */
     renderHumusBlock();

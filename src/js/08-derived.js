@@ -404,14 +404,14 @@
   /* Blessing / milestone aggregates, cached like the achievement
      ones above (v3.6.2): one pass over ONCE computes every
      channel's multiplier product plus the tap-linkage total, the
-     exponent total, the bloom product and the soil total, each
+     exponent total, the bloom product and the soil products, each
      accumulated in definition order so the floating-point results
      match the old per-call walks exactly. */
-  var onceAggCache = { ref:null, ver:-1, mult:null, tapPct:0, exp:0, bloom:1, soilAccel:1 };
+  var onceAggCache = { ref:null, ver:-1, mult:null, tapPct:0, exp:0, bloom:1, soilAccel:1, soilLayerW:1 };
   function onceAggregates(){
     if(onceAggCache.ref === state && onceAggCache.ver === onceVersion) return onceAggCache;
     var mult = { all:1, click:1, auto:1, flower:1 };
-    var tapPct = 0, exp = 0, bloom = 1, soilAccel = 1;
+    var tapPct = 0, exp = 0, bloom = 1, soilAccel = 1, soilLayerW = 1;
     ONCE.forEach(function(def){
       if(!state.once[def.id]) return;
       var f = def.mult || {};
@@ -426,8 +426,13 @@
          (soilAccel product) — the soilUp cap total they used to
          sum into has no reader left */
       if(def.soilAccel) soilAccel *= def.soilAccel;
+      /* alpha.174: the layer-weight blessings multiply the
+         soil DEPTH's weight (soilLayerW product) — the power
+         side of the soil, where soilAccel is its clock side.
+         Same product shape, its own slot. */
+      if(def.soilLayerW) soilLayerW *= def.soilLayerW;
     });
-    onceAggCache = { ref: state, ver: onceVersion, mult: mult, tapPct: tapPct, exp: exp, bloom: bloom, soilAccel: soilAccel };
+    onceAggCache = { ref: state, ver: onceVersion, mult: mult, tapPct: tapPct, exp: exp, bloom: bloom, soilAccel: soilAccel, soilLayerW: soilLayerW };
     return onceAggCache;
   }
   var msAggCache = { ref:null, ver:-1, map:null };
