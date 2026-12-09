@@ -198,12 +198,15 @@
     return !!(state.stats && state.stats.ascensions > 0) ||
       (typeof __betaCheatUnlocks !== 'undefined' && !!__betaCheatUnlocks.upgradeBulk);
   }
-  /* calcBulk memo (v3.6.2): the 'max' scan below is O(levels
-     afforded) with several BigNumber ops per level, and between
-     refreshShop and afterValuesMap it was re-run twice per
-     upgrade on every 250ms tick — in a rich late-game 'max' state
-     the cost profile showed it as the largest single source of
-     per-tick BigNumber churn. The memo never changes a result.
+  /* calcBulk memo (v3.6.2): the 'max' computation below was
+     O(levels afforded) with several BigNumber ops per level, and
+     between refreshShop and afterValuesMap it was re-run twice
+     per upgrade on every 250ms tick — in a rich late-game 'max'
+     state the cost profile showed it as the largest single
+     source of per-tick BigNumber churn. (alpha.180 replaced the
+     scan with a closed form; the memo stays, since the answer is
+     still recomputed twice per upgrade per tick otherwise.) The
+     memo never changes a result.
      For fixed (level, mode, cap, price multiplier) the scan's
      answer depends on the dew balance only through which
      interval it falls in — [cost(n), cost(n+1)) — so a cached
@@ -216,6 +219,65 @@
      BN is shared, never mutated (every BN op copies its inputs),
      exactly like the production cache's results. */
   var bulkCache = {};
+  /* Closed-form bulk sums (alpha.180, method D — decided
+     2026-12-01): the old 'max' scan walked one level at a time
+     and stopped at 10,000 levels, so a rich balance silently
+     bought fewer levels than it afforded (simply removing the
+     cap was not an option: the walk is O(levels) and a huge
+     balance would freeze the tab). Within one stretch of the
+     price curve the log-price is linear in the level
+     (upgRawLogAt), i.e. the prices form a geometric series,
+     whose sum has a closed form; the affordable count is read
+     off the inverted series and then pinned down exactly by a
+     local correction that re-checks the closed-form sums
+     against the balance with BN comparisons. No loop anywhere
+     is proportional to the number of levels bought. The five
+     capped upgrades (max4) bend at SURGE_START — upgRawLogAt
+     prices level 75 on the normal line and levels past it on
+     the surge line — so a purchase range is split between
+     levels 75 and 76 and each side is summed on its own line.
+     The sums are formed in log space and materialised once
+     through bnFromLog10, so a total can differ from the old
+     one-by-one accumulation only around the BN mantissa grid
+     (1e-12); the count is exact under the closed-form sums by
+     construction of the correction. */
+  function bulkSegSum(firstLog, step, count){
+    /* Sum of `count` prices whose first log-price is firstLog,
+       each next one multiplied by 10^step. */
+    if(count <= 0) return BN_ZERO;
+    if(!(step > 0)) return bnFromLog10(firstLog + Math.log10(count));
+    var dc = step * count;
+    /* log10(10^dc - 1) and log10(10^step - 1), each formed
+       without materialising a power that could overflow: past
+       16 the -1 is far below double precision and the plain
+       exponent is the value. */
+    var logNum = dc > 16 ? dc : Math.log10(Math.pow(10, dc) - 1);
+    var logDen = step > 1 ? step + Math.log10(1 - Math.pow(10, -step))
+                          : Math.log10(Math.pow(10, step) - 1);
+    return bnFromLog10(firstLog + logNum - logDen);
+  }
+  function bulkSegFit(firstLog, step, capacity, budget){
+    /* Largest n in [0, capacity] whose closed-form segment sum
+       does not exceed budget (a BN). capacity may be Infinity. */
+    if(capacity <= 0 || !budget.m) return 0;
+    if(isFinite(capacity) && bnCmp(bulkSegSum(firstLog, step, capacity), budget) <= 0) return capacity;
+    var est;
+    if(!(step > 0)){
+      est = Math.floor(Math.pow(10, bnLog10(budget) - firstLog));
+    }else{
+      var logDen = step > 1 ? step + Math.log10(1 - Math.pow(10, -step))
+                            : Math.log10(Math.pow(10, step) - 1);
+      var x = logDen + bnLog10(budget) - firstLog;
+      /* Invert the series: 10^(step*n) <= 10^x + 1. */
+      est = x > 15 ? Math.floor(x / step)
+                   : Math.floor(Math.log10(Math.pow(10, x) + 1) / step);
+    }
+    if(!(est >= 0)) est = 0;
+    if(est > capacity) est = capacity;
+    while(est > 0 && bnCmp(bulkSegSum(firstLog, step, est), budget) > 0) est--;
+    while(est < capacity && bnCmp(bulkSegSum(firstLog, step, est + 1), budget) <= 0) est++;
+    return est;
+  }
   function calcBulk(def){
     var lv = state.lv[def.id];
     var em0 = effMax(def);
@@ -232,14 +294,37 @@
       }
     }
     if(mode === 'max'){
-      var n = 0, total = BN_ZERO;
-      while(n < remaining && n < 10000){
-        var cc = upgCostAt(def, lv + n);
-        if(bnCmp(state.dew, bnAdd(total, cc)) < 0) break;
-        total = bnAdd(total, cc); n++;
+      var pkLog = Math.log10(pk);
+      var lgB = Math.log10(def.base), grB = Math.log10(def.growth);
+      /* Segments of [lv, lv + remaining) on single price lines:
+         the normal slope, plus — for the five capped upgrades —
+         the surge slope past SURGE_START. */
+      var segs = [];
+      if(def.max4){
+        var capA = Math.max(0, Math.min(remaining, SURGE_START + 1 - lv));
+        if(capA > 0) segs.push({ firstLog: upgRawLogAt(def, lv) + pkLog, step: grB, cap: capA });
+        var capB = remaining - capA;
+        if(capB > 0){
+          var slopeB = (SURGE_END_LOG - (lgB + SURGE_START * grB)) / (SURGE_END - SURGE_START);
+          segs.push({ firstLog: upgRawLogAt(def, lv + capA) + pkLog, step: slopeB, cap: capB });
+        }
+      }else{
+        segs.push({ firstLog: upgRawLogAt(def, lv) + pkLog, step: grB, cap: remaining });
+      }
+      var n = 0, total = BN_ZERO, budget = state.dew;
+      for(var si = 0; si < segs.length; si++){
+        var sg = segs[si];
+        var take = bulkSegFit(sg.firstLog, sg.step, sg.cap, budget);
+        if(take > 0){
+          var segCost = bulkSegSum(sg.firstLog, sg.step, take);
+          total = bnAdd(total, segCost);
+          budget = bnSub(budget, segCost);
+          n += take;
+        }
+        if(take < sg.cap) break; /* the balance ran out inside this segment */
       }
       if(n === 0) return { n:1, cost:upgCost(def) };
-      var nextCost = (n < remaining && n < 10000) ? bnAdd(total, upgCostAt(def, lv + n)) : null;
+      var nextCost = (n < remaining) ? bnAdd(total, upgCostAt(def, lv + n)) : null;
       bulkCache[def.id] = { lv:lv, mode:mode, remaining:remaining, pk:pk, n:n, cost:total, nextCost:nextCost };
       return { n:n, cost:total };
     }
