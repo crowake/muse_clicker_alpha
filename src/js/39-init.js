@@ -120,9 +120,13 @@
        the warning + the settings diagnostics line when it does. */
     checkSaveSize();
     refreshStorageEstimate();
-    /* alpha.196: a forest that already reached e180 in an older
-       build meets its queen on this first boot */
-    checkQueenBirth();
+    /* alpha.196/217: a forest that already reached e180 in an
+       older build meets its queen here. The birth rides
+       checkAchievements (13-achievements.js), and this closing
+       boot-tail evaluation is the structural fallback: every
+       loaded, imported-then-reloaded, or migrated record is
+       evaluated exactly once per boot, after the settlement
+       above — so no path can leave a reached forest queenless. */
     checkAchievements();
     /* beta.69: re-open a forced-ascension presentation that was
        left open when the page went away. The ascension itself
