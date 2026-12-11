@@ -581,7 +581,7 @@
      harvest path (alpha.201) alone now; points already
      granted through the supply line are kept (the pools
      record no provenance, so no clawback is possible). */
-  /* alpha.222: the survey increment over a span, composed
+  /* alpha.221: the survey increment over a span, composed
      exactly as the accrual lands it — factored out of
      digSurveyAccrue so the rate-limit tier below reads the
      same formula the game itself accrues by, never a copy. */
@@ -642,12 +642,12 @@
     d.prog = bnAdd(toBN(d.prog), digSurveyIncrement(sec));
     digProcessFinds();
   }
-  /* alpha.222: one nominal tick of survey. The main loop runs
+  /* alpha.221: one nominal tick of survey. The main loop runs
      on a 250ms grid and the offline settlement counts ticks at
      the same 0.25s (digOfflineSettle's allowance), so this is
      the gain a single online tick actually lands. */
   function digSurveyPerTick(){ return digSurveyIncrement(0.25); }
-  /* alpha.222: the rate-limit tier （律速深度） — the deepest
+  /* alpha.221: the rate-limit tier （律速深度） — the deepest
      tier whose find cost (digReqBN) fits inside one tick of
      survey, so at that tier a find completes on every tick.
      Solved from the game's own formulas: the requirement
@@ -1380,7 +1380,7 @@
     el = $('digDugTxt'); if(el) setTxtIf(el, String(d.totalDug || 0));
     el = $('digFoundTxt'); if(el) setTxtIf(el, String(d.totalFound || 0));
     el = $('digPtsTxt'); if(el) setTxtIf(el, (d.points || 0) + ' pt');
-    /* alpha.222: the rate-limit button is a volatile readout
+    /* alpha.221: the rate-limit button is a volatile readout
        too — the survey rate moves with the strand count and
        the multipliers, so the boundary tier (and whether the
        player already sits at it) is re-read every pass by
@@ -1820,7 +1820,7 @@
        the session draft (digTierDraft), restored after any
        rebuild so typing survives finds landing. */
     var tierMaxNow = digTierMax();
-    /* alpha.222: the rate-limit button's first paint — the
+    /* alpha.221: the rate-limit button's first paint — the
        deepest tier one tick of survey can pay for, clamped to
        the reached depth. digVolatileSync keeps the label and
        the disabled state live as the survey rate moves. */
@@ -1837,7 +1837,7 @@
          opens (no unlock, no new state: it is digSetTier to
          the max, nothing more). */
       + '<button type="button" data-digact="tiermax" style="' + DIG_BTN + '"' + (tier >= tierMaxNow ? ' disabled' : '') + '>最深部</button>'
-      /* alpha.222 (Ake): the rate-limit button — one tap to
+      /* alpha.221 (Ake): the rate-limit button — one tap to
          the deepest tier a find still completes at on every
          tick. The label carries the computed tier; with no
          boundary (tier 1 alone outruns a tick) it reads
@@ -2036,7 +2036,7 @@
     reroll: digReroll,
     points: function(){ return dig().points || 0; },
     setTier: digSetTier,
-    /* alpha.222: the rate-limit tier and the per-tick survey
+    /* alpha.221: the rate-limit tier and the per-tick survey
        gain it is solved from, for the harness */
     rateLimitTier: digRateLimitTier,
     surveyPerTick: digSurveyPerTick,
@@ -2156,7 +2156,7 @@
       digSetTier(digTierMax());
     }
     else if(act === 'tierrate'){
-      /* alpha.222: the rate-limit button — digSetTier to the
+      /* alpha.221: the rate-limit button — digSetTier to the
          boundary tier, recomputed at click time and clamped
          to the reached depth like every manual path. No
          boundary (or a rate that dropped since the paint)
