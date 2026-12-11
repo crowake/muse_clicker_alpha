@@ -89,7 +89,7 @@
      exactly as before. */
   var bootTail = function(){
     if(offlineFrozen) saveGame(true);
-    else applyOffline(loadedSave);
+    else applyOffline(loadedSave ? { savedAt: bootSavedAt } : loadedSave);
     /* the ceiling hold also normalises whatever the load / import /
        offline settle left above the old ceiling */
     clampRunAtCeiling();
@@ -136,6 +136,20 @@
        tone() until the player's first tap. */
     sfxBootMute = false;
   };
+  /* alpha.217: the loaded save's savedAt, captured BY VALUE at
+     the moment the tail is scheduled. loadedSave IS state, and
+     once the main loop starts ticking it can write a save before
+     a deferred tail runs — the queen's birth (alpha.196) does
+     exactly that, stamping savedAt to now. A tail that read the
+     field late would then settle an elapsed of 0 and the whole
+     absence would silently vanish. (The 3.14.0 T3 gate caught
+     this in the production single-file form, where the loop
+     ticks before the rAF / timer deferral fires; the repo form
+     merely won the same race by timing.) Settling from the
+     captured value removes the race in both forms.
+     applyOffline reads nothing else from its argument — cf.
+     settleResumeGap, which already passes a bare { savedAt }. */
+  var bootSavedAt = loadedSave ? loadedSave.savedAt : 0;
   if(!offlineFrozen && offlineCalcWanted(loadedSave)){
     showOfflineCalc();
     var calcTailRan = false;
