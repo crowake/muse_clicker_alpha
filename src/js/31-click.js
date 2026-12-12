@@ -64,8 +64,7 @@
       burst(rect.width/2, rect.height/2, 16, rect.width);
       sayTap('大開花よ、{PlayerName}！ 見て、この花の雨……綺麗でしょ。');
     }else if(clicksNow % 12 === 0){
-      if(critActive()) sayTap(critLine());
-      else if(state.limitBroken && Math.random() < 0.45) sayTap(pickLine(controlLines));
+      if(state.limitBroken && Math.random() < 0.45) sayTap(pickLine(controlLines));
       else sayTap(randomLines[Math.floor(Math.random()*randomLines.length)]);
     }
     queueTapRefresh();

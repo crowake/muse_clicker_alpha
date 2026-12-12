@@ -672,10 +672,6 @@
          road buys the entry as an ordinary node instead — the
          ceremony does not repeat. */
       state.limitBroken = true;
-      critCharge = 0;
-      critT = 0;
-      frame.classList.remove('critical'); frame.classList.remove('crit-warm'); frame.classList.remove('crit-hot');
-      document.body.classList.remove('critical-mode'); document.body.classList.remove('crit-warm-mode'); document.body.classList.remove('crit-hot-mode');
       say('……開いてしまったわね。もう、戻れない場所よ。でも——靄の向こうが、少しだけ見えるようになった。');
       toast('<b>限界突破</b>', 'ntMilestone');
     }else{

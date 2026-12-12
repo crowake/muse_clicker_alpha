@@ -581,7 +581,7 @@
   /* alpha.85: category pacing for ordinary lines （カテゴリ別の
      間引きとまとめ報告）. say() takes an optional category for
      AUTOMATIC, recurring callers (vine2 events, omen spawns,
-     critical warnings, swarms). Manual action responses stay
+     swarms). Manual action responses stay
      untagged and therefore instant, exactly as before. Two stages:
        Stage A (cooldown): a category may take the bubble at most
          once per its cooldown (SAY_CATS[cat].cd). Lines inside
@@ -607,9 +607,8 @@
      game's other slow rhythms (the 10-minute ascension interval,
      15-minute fruit ripening, soil steps in minutes), so a digest
      reads as a slow status report, not another fast ticker.
-     Categories with digestLines: null (crit, swarm) take the
-     cooldown only: crit lines escalate by stage, and muting the
-     climax into a digest would be wrong; swarms are finite (six
+     Categories with digestLines: null (swarm) take the
+     cooldown only: swarms are finite (six
      fields ever) and each one is a small milestone.
      All of this state is session-only (plain vars, never saved):
      a reload starts a fresh window, so there is nothing to
@@ -633,7 +632,6 @@
       'また兆しが瞬いたわ。このところ、森の出来事が絶えないわね。',
       '兆しの光が、あちこちで瞬いているの。賑やかな森だわ。'
     ] },
-    crit:  { cd: 10000, digestLines: null },
     swarm: { cd: 30000, digestLines: null }
   };
   var sayCatState = {};
@@ -833,8 +831,9 @@
   }
 
   /* ---- Muse's lines follow the run's progress: early / growth /
-     deep / unease as the ceiling nears / desperate inside the
-     critical zone / after the limit break, when she has control. */
+     deep / unease as the ceiling nears / after the limit break,
+     when she has control. (alpha.234: the critical-zone pools that
+     stood here left with the old primal timer.) */
   var growthLines = [
     '森が育ってきたわね。しずくの流れが、小川みたいになってきた。',
     'いい実り……。{PlayerName}の森、ぐんぐん大きくなってるわ。',
@@ -850,49 +849,6 @@
     'しずくの音が、さっきより近い気がするの。でも、まだ穏やかよ。',
     '森が、ほんの少し急いでるみたい。……まあ、{PlayerName}が育ててくれてるからよね。'
   ];
-  var criticalLines = [
-    '{PlayerName}、聞いて……！ 森が、私の言うことを聞かなくなってきてるの……！',
-    'ねえ{PlayerName}、そばにいて……！ 何か大きなことが、起きそうなの……！',
-    '蔦が止まらないの。ねえ{PlayerName}、見てて……私、まだここにいるから……！',
-    '怖くない、怖くないけど……この森、私にも御しきれない……！',
-    'しずくが、滝みたいに……！ {PlayerName}、手を離さないで……！'
-  ];
-  /* Critical stage 1 (timer just started): her voice shakes a
-     little, but she still believes she can keep up. */
-  var critLinesEarly = [
-    '……あれ。蔦が、私の思ったより先まで伸びてる。……もう一度、声をかけてみるわ。',
-    'ねえ{PlayerName}、少しだけ様子が違うの。まだ大丈夫——だと思うけど、見てて？',
-    'しずくの流れが速くなってきた……。ん、まだ追いつけるわ。'
-  ];
-  /* Critical stage 2 (timer well in): clearly alarmed, asking
-     the player to stay close — but still fighting to hold the forest. */
-  var critLinesMid = [
-    '{PlayerName}、蔦が止まらなくなってきてる……！ 私の声、届きにくくなってるの……！',
-    '速い、速すぎるわ……！ ねえ{PlayerName}、そばにいて。森が荒れてきてる……！',
-    'しずくが溢れて……！ {PlayerName}、離れないで。私、まだ抑えようとしてるから……！'
-  ];
-  /* Critical stage from the zone's single timer critT: 0 outside
-     the zone, then 1 / 2 / 3 purely by elapsed time since entry
-     (stage 2 at CRIT_STAGE2_T, stage 3 at CRIT_STAGE3_T). Both the
-     warning lines and the frame演出 read this one stage, so voice
-     and visuals always escalate together, on the one clock. */
-  function critStage(){
-    if(!critActive()) return 0;
-    if(critT < CRIT_STAGE2_T) return 1;
-    if(critT < CRIT_STAGE3_T) return 2;
-    return 3;
-  }
-  function critLine(){
-    var st = critStage();
-    /* Stage 0 means the zone is not active — above all, the primal
-       gift not yet bought — so no critical line may come out of
-       here at all: fall back to the faint-unease pool instead. */
-    if(st === 0) return pickLine(uneaseLines);
-    if(st === 1) return pickLine(critLinesEarly);
-    if(st === 2) return pickLine(critLinesMid);
-    return pickLine(criticalLines);
-  }
-
   var controlLines = [
     'ふふ、今の私たちは森の法則の外側にいるの。どこまでも行けるわよ、{PlayerName}。',
     '無秩序の自然は、もう私たちの味方よ。呑まれる心配なんて、ないわ。',

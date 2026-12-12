@@ -122,7 +122,7 @@
 
   <section id="secProd">
     <h2>3. 生産の内訳 <span class="sub">最終対数がどの因子で何桁できているか（log10）</span></h2>
-    <p class="note">本体の生産パイプライン（raw → 第2層リフト → レイヤー合算 → 蔦の増幅 → 生産指数 → 最終値）を、セーブ値とゲーム定義から再計算したものです。イベントバフと臨界チャージはセッション内だけの値でセーブに残らないため、ここには含みません（含む場合はその旨を注記します）。試算モデルとの答え合わせに使えます。</p>
+    <p class="note">本体の生産パイプライン（raw → 第2層リフト → レイヤー合算 → 蔦の増幅 → 生産指数 → 最終値）を、セーブ値とゲーム定義から再計算したものです。イベントバフはセッション内だけの値でセーブに残らないため、ここには含みません（含む場合はその旨を注記します）。試算モデルとの答え合わせに使えます。</p>
     <div class="grid" id="prodSummary"></div>
     <div class="cols" style="margin-top:2px;">
       <div>
@@ -225,7 +225,7 @@
 "use strict";
 var $ = function(id){ return document.getElementById(id); };
 var SAVE_KEY='muse-clicker-line-alpha-save-v1', BEE_KEY='muse-clicker-line-alpha-bee-v1', FRUIT_KEY='muse-clicker-line-alpha-fruit-v1', BIRD_KEY='muse-clicker-line-alpha-bird-v1', PROBE_KEY='muse-clicker-beta-debug-probe-v1';
-var CRIT_LOG=250, CAP_LOG=308.2547;
+var CAP_LOG=308.2547;
 var SEED_IDS=['all','tsuru','spirit','flower','bee','soil','bird','tsuta'];
 var SEED_LABEL={all:'全増加',tsuru:'つる',spirit:'精霊',flower:'花',bee:'蜂',soil:'土',bird:'鳥',tsuta:'蔦'};
 var SEED_BONUS={all:0.2,tsuru:2.0,spirit:1.5,flower:2.0,bee:1.0,soil:0.5,bird:1.5,tsuta:1.5};
@@ -308,7 +308,7 @@ var DEFS_KEY='muse-clicker-line-alpha-defs-v1';
    GAME_VERSION と同じビルドで配布される前提の期待値で、スナップショット側の
    バージョンと食い違う場合は、古い定義でCSVを作る事故を防ぐためCSVを無効にする。
    本体のバージョンを上げたら、ここも同じ値に合わせること。 */
-var EXPECTED_VERSION='3.6.6-alpha.233';
+var EXPECTED_VERSION='3.6.6-alpha.234';
 var CSV_LOAD_INFO={ state:'loading', counts:null, detail:'', savedAt:null, snapVersion:null };
 var CSV_GATES=[
   {key:'upgrades', label:'通常強化', min:9},
@@ -695,7 +695,7 @@ function fruitStockTotal(f){
   return Number(f.stock)||0;
 }
 
-/* ---------- 生産の再計算（本体 finishProd の再現・バフ/臨界チャージは含まない） ---------- */
+/* ---------- 生産の再計算（本体 finishProd の再現・バフは含まない） ---------- */
 function calcProd(st){
   var now=Date.now();
   var lv=st.lv||{}, tree=st.tree||{}, once=st.once||{}, ms=st.ms||{}, ach=st.ach||{};
@@ -930,7 +930,7 @@ function renderSnap(st){
     cellHTML('この周回の生産', esc(bnText(st.run&&st.run.dew)), 'log '+fmtLog(bnLog10(st.run&&st.run.dew))),
     cellHTML('生涯累計生産', esc(bnText(stats.totalDew)), 'log '+fmtLog(bnLog10(stats.totalDew))),
     cellHTML('周回最高記録 maxRunDew', fmtLog(maxRunLogOfStats(stats)), '桁'),
-    cellHTML('ゾーン / 臨界', (bnLog10(st.run&&st.run.dew)>=CRIT_LOG?'<span class="bad">臨界中（e250〜）</span>':'通常')+' / 天井まで残り log '+fmtLog(CAP_LOG-bnLog10(st.run&&st.run.dew)), ''),
+    cellHTML('天井まで', '残り log '+fmtLog(CAP_LOG-bnLog10(st.run&&st.run.dew)), ''),
     cellHTML('森の核', fmtN(st.cores||0), '累計 '+fmtN(stats.totalCores||0)),
     cellHTML('自然転輪', fmtN(stats.ascensions||0)+' 回', '最終転輪 '+ageText(st.lastAscAt||0)),
     cellHTML('限界突破', st.limitBroken?'<span class="ok">済</span>':'未', 'カンスト回数 '+(stats.caps||0)),

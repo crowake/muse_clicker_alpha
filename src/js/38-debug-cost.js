@@ -272,7 +272,7 @@
     var seconds = Math.max(0.5, Math.min(15, Number(opts.seconds) || 10));
     var totalTaps = Math.round(rate * seconds);
     var storedBefore = costStoredRaw();
-    var origState = state, origBuffs = activeBuffs, origCrit = critCharge;
+    var origState = state, origBuffs = activeBuffs;
     var clone = null;
     try{ clone = normalizeSave(JSON.parse(JSON.stringify(origState))); }catch(e){ return Promise.resolve({ error: String((e && e.message) || e) }); }
     state = clone;
@@ -318,7 +318,7 @@
                 for(var ri = 0; ri < rest.length; ri++) longTasks.push(Math.round(rest[ri].duration * 1000) / 1000);
               }
             }catch(e8){}
-            state = origState; activeBuffs = origBuffs; critCharge = origCrit;
+            state = origState; activeBuffs = origBuffs;
             closeModal('offlineModal');
             try{ refresh(); }catch(e9){}
             var r = costAvgMax(times);
@@ -396,7 +396,7 @@
     if(!PROBE_MODE) return { error: 'ドライランはプローブ内でのみ実行できます' };
     hours = Math.max(0.1, Math.min(720, Number(hours) || 72));
     var storedBefore = costStoredRaw();
-    var origState = state, origBuffs = activeBuffs, origCrit = critCharge;
+    var origState = state, origBuffs = activeBuffs;
     var clone = null, result = null;
     COST_DRYRUN = true; COST_DRY_STEPS = 0;
     try{
@@ -417,7 +417,7 @@
     }catch(e){
       result = { error: String((e && e.message) || e) };
     }
-    state = origState; activeBuffs = origBuffs; critCharge = origCrit;
+    state = origState; activeBuffs = origBuffs;
     COST_DRYRUN = false;
     closeModal('offlineModal');
     try{ refresh(); }catch(e2){}

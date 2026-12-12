@@ -1,7 +1,7 @@
 "use strict";
   /* ================= main loop ================= */
   var lastTick = Date.now();
-  var lastCritLineAt = 0, lastSecondAt = 0;
+  var lastSecondAt = 0;
   setInterval(function(){
     var now = Date.now();
     /* beta.69: while the forced-ascension presentation is on
@@ -94,7 +94,7 @@
     if(typeof primalProtoTick === 'function') primalProtoTick(dt);
     tickBloomGroves(dt); /* alpha.186: the bloom-grove count walk runs on game time (12-classic-layer.js) */
     evtOrchardTick(dt); /* alpha.160: 実りを急ぐ露's orchard pull (20-fruit-seeds.js) */
-    /* ---- progress zones, critical runaway, the ceiling ---- */
+    /* ---- progress zones, the ceiling ---- */
     if(!state.limitBroken && !capInProgress){
       var z = zoneFor(bnLog10(state.run.dew));
       if(z > runZone){
@@ -102,18 +102,9 @@
         if(z === 1) sayPriority(pickLine(growthLines));
         else if(z === 2) sayPriority(pickLine(deepLines));
         else if(z === 3) sayPriority(pickLine(uneaseLines));
-        /* Zone 4 is only a critical entry once the primal gift has
-           been bought: before that, crossing e250 says nothing —
-           critLine() would otherwise speak an early critical line
-           even with critStage() at 0. The faint-unease flag lines
-           stay with zone 3, exactly as before. */
-        else if(z === 4){ if(critActive()) sayPriority(critLine()); }
-      }
-      if(critActive()){
-        critCharge += dt * (0.30 + critCharge * 0.10);
-        if(critCharge > CRIT_CHARGE_MAX) critCharge = CRIT_CHARGE_MAX; /* alpha.156: the timer's cap (see 08-derived.js) */
-        critT += dt; /* the zone's single clock: drives the warning演出 only */
-        if(now - lastCritLineAt > 3500){ lastCritLineAt = now; say(critLine(), 'crit'); }
+        /* Zone 4 (e250+) has no entry line of its own since
+           alpha.234 removed the critical staging; the faint-unease
+           flag lines stay with zone 3, exactly as before. */
       }
       clampRunAtCeiling();
       /* alpha.99/100: accumulate the run's ceiling re-arm time
@@ -130,15 +121,8 @@
       if(state.run) state.run.capArmT = Math.min(CAP_REARM_S, (Number(state.run.capArmT) || 0) + dtReal);
       if(state.stats && state.stats.primalBought && bnCmp(state.run.dew, CAP_BN) >= 0 && (state.run.capArmT || 0) >= capRearmNeed()) doCap();
     }
-    var cst = critStage();
-    frame.classList.toggle('crit-warm', cst === 1);
-    frame.classList.toggle('crit-hot', cst === 2);
-    frame.classList.toggle('critical', cst === 3);
-    document.body.classList.toggle('crit-warm-mode', cst === 1);
-    document.body.classList.toggle('crit-hot-mode', cst === 2);
-    document.body.classList.toggle('critical-mode', cst === 3);
     /* ---- ambient lines when the forest has been quiet ---- */
-    if(!critActive() && now - lastSayAt > 22000 && Math.random() < 0.3){
+    if(now - lastSayAt > 22000 && Math.random() < 0.3){
       if(state.limitBroken) say(pickLine(controlLines));
       else if(runZone === 2) say(pickLine(deepLines));
       else if(runZone === 1) say(pickLine(growthLines));

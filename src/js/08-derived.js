@@ -305,64 +305,15 @@
     var now = Date.now();
     return activeBuffs.some(function(bf){ return bf.until > now && (bf.kind === 'all' || bf.kind === kind); });
   }
-  /* Critical zone: once a run's production passes e250 (and the limit
-     is not yet broken), disordered nature starts to run away — a
-     charge builds quadratically and production inflates until the
-     run hits the old ceiling and is swallowed. critCharge is
-     session/run state.
-     The zone additionally requires the primal discovery: until
-     原初の恵み has been bought (stats.primalBought, kept forever),
-     passing e250 changes nothing at all — no frame pulse, no
-     runaway charge, no critical lines — and the run simply
-     continues as normal play. Every critical effect (the charge
-     in finishProd, critStage's frame pulse, the critical line
-     pools) reads this one predicate, so the gate holds for all
-     of them at once. */
-  var critCharge = 0;
-  /* critT is the zone's single clock: seconds elapsed since this run
-     entered the critical zone, accumulated only while the zone is
-     active. The warning演出 (Muse's line pools and the frame pulse)
-     is staged by critT alone — never by the charge — so her panic
-     follows the one timer, like every other式 in the design. */
-  var critT = 0;
-  /* alpha.156: the charge now has a CAP (Ake, 2026-12-07: the
-     primal timer gets a ceiling for now — no redesign of the
-     timer itself). The accumulation in the main loop
-     (dC/dt = 0.30 + 0.10*C, i.e. C(t) = 3*(e^{0.1t} - 1)) is
-     exponential in time-in-zone and was unbounded: while the
-     ceiling's re-arm gate holds a thick save's cap event back
-     (up to CAP_REARM_S = 300s of live time), the charge compounds
-     to ~3e13 of production log, and any measurement of a
-     zone-active save lands wherever the wall clock happened to
-     stop — the runaway behind the tsugumi golden scatter.
-     The cap is sized so the timer's total production influence
-     converges at about e500: the zone is entered at CRIT_LOG
-     (e250) and the charge adds directly onto the production
-     log, so a charge of 250 tops the zone's production out at
-     roughly e(250 + 250) = e500. On the game's own
-     production-to-cores yardstick (pendingMystery at the time
-     the cap was set: 1 core at the old ceiling, +1 per full 10
-     orders beyond it), e500 read as ~20 primal cores per run —
-     the most the timer may ever be worth; the same flight's
-     income rescale (stage 3, in 17-ceiling.js) re-reads the
-     same e500 as 112 cores on the new curve, still a bounded,
-     convergence-sized figure. Normal play never reaches
-     the cap: the charge crosses the ceiling's +58.26 log at
-     ~30.2s, well before it would reach 250 at ~44.3s, so the
-     road to the ceiling keeps its exact old timing; the cap
-     binds only in the degenerate windows (re-arm holds,
-     measurement drives) it exists to close. */
-  var CRIT_CHARGE_MAX = 250;
-  /* Panic stage thresholds on critT (seconds, provisional): stage 2
-     once the anomaly has had time to spread (10 min in), stage 3 at
-     the ~30 min mark where the cascade's last layer (soil) jumps. */
-  var CRIT_STAGE2_T = 600;
-  var CRIT_STAGE3_T = 1800;
-  function critActive(){
-    return !state.limitBroken && !!(state.stats && state.stats.primalBought) && bnLog10(state.run.dew) >= CRIT_LOG;
-  }
+  /* alpha.234: the old primal timer (the critical zone's charge:
+     critCharge / critT, its production inflation in finishProd and
+     all of its staging) is REMOVED by Ake's decision (2026-12-13).
+     The inflation role passes to the new primal system; the supply
+     side (doCap, the ceiling hold, pendingMystery) never read the
+     charge and is untouched. Progress zones below survive as the
+     ambient-line staging they always also were. */
   /* Progress zones of a run, by log10 of run production: Muse's
-     ambient lines and the critical演出 follow these. */
+     ambient lines follow these. */
   var runZone = 0;
   function zoneFor(log){
     if(log >= CRIT_LOG) return 4;
@@ -373,8 +324,7 @@
   }
   function logOf(x){ return x > 0 ? Math.log10(x) : 0; }
   /* Shared production pipeline, in log10 space: raw channel value ->
-     second-layer lift -> exponent boost (value^(1+e)) -> critical
-     inflation -> BigNumber. */
+     second-layer lift -> exponent boost (value^(1+e)) -> BigNumber. */
   function finishProd(rawLog){
     /* Layer lifts add in log space: planted stock (fruit garden +
        the birds' distant groves), bees, birds, soil — and the vine
@@ -383,7 +333,6 @@
     var L = rawLog + prodLogBoost() + layerLog + vineBoostLog(layerLog);
     var e = expBoost();
     if(e) L = L * (1 + e);
-    if(critActive()) L += critCharge;
     /* alpha.231: 原初プロトタイプ（α限定 extras）の仮配線——
        総影響 Φ が (1+Φ) として全生産に乗る。extras の無い
        ライン（β／本番）では typeof ガードで常に素通りし、

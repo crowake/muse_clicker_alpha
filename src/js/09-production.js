@@ -4,7 +4,7 @@
      flowerBonus) fold together every multiplier in the game —
      levels, milestone blessings, one-time blessings, both trees,
      achievements, the bee / bird / vine / soil stocks, planted
-     stock, event buffs and the critical charge — and a single
+     stock and event buffs — and a single
      250ms tick used to recompute them dozens of times (every
      visible price check, every stat row, the tick's own gain).
      They are now computed once per distinct input state and
@@ -39,7 +39,7 @@
       lv.power, lv.spirit, lv.bloom, lv.crystal, lv.roots, lv.dewpot || 0, lv.starspirit || 0, lv.mycelium || 0, lv.sunres || 0,
       own(state.once), own(state.ms), own(state.tree), own(state.ceiltree), own(state.primal), own(state.ach),
       state.primalLv ? Object.keys(state.primalLv).sort().map(function(k){ return k + ':' + state.primalLv[k]; }).join(',') : '',
-      state.limitBroken ? 1 : 0, critActive() ? 1 : 0, critCharge,
+      state.limitBroken ? 1 : 0,
       state.bee ? bnLog10(state.bee.pollinated || BN_ZERO) + '/' + bnLog10(state.bee.offered || BN_ZERO) : '',
       state.bird ? bnLog10(state.bird.song || BN_ZERO) + '/' + bnLog10(state.bird.carried || BN_ZERO) : '',
       state.vine ? bnLog10(state.vine.web || BN_ZERO) + '/' + bnLog10(state.vine.woven || BN_ZERO) : '',

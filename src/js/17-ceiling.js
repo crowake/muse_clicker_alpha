@@ -150,16 +150,12 @@
       }
     }
     state.run = { dew: BN_ZERO, flowers: BN_ZERO };
-    critCharge = 0;
-    critT = 0;
     runZone = 0;
     activeBuffs = [];
     showAlraunePortrait(false); /* buffs cleared: the portrait state flips back here */
     tendrils = []; sinceFlower = 0; lastStageIdx = 0;
     resetVineVisuals(); /* beta.74: canvas + sprite wipe (was svg.innerHTML) */
     frame.classList.remove('grown');
-    frame.classList.remove('critical'); frame.classList.remove('crit-warm'); frame.classList.remove('crit-hot');
-    document.body.classList.remove('critical-mode'); document.body.classList.remove('crit-warm-mode'); document.body.classList.remove('crit-hot-mode');
     stageNameEl.textContent = stages[0].name;
     if(forced){
       sayPriority('……ごめんね、{PlayerName}。呑まれちゃった。でも大丈夫、核は残ったし、謎の通貨も手に入ったわ。また一緒に育てましょ。');
@@ -339,10 +335,6 @@
       checkAchievements();
       /* limit break — the second ascension */
       state.limitBroken = true;
-      critCharge = 0;
-      critT = 0;
-      frame.classList.remove('critical'); frame.classList.remove('crit-warm'); frame.classList.remove('crit-hot');
-      document.body.classList.remove('critical-mode'); document.body.classList.remove('crit-warm-mode'); document.body.classList.remove('crit-hot-mode');
       capInProgress = false;
       fanfare();
       showStory('原初回帰',
