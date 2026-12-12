@@ -55,6 +55,13 @@
      pointer-events 遮断）。鮮明に見えるのは、霞の上に浮く
      魔力の数字だけ——その数字は下の本来の値表示と同位置に
      重ねる。定数は alpha.232 のまま変更なし。
+
+     alpha.237（あけ承認 2026-12-13）：霞の数字の書式だけを
+     直した。本体の fmt は1未満を切り捨てるため、生成
+     0.5/時 の現行定数では溜まり始めて約2時間、霞の数字が
+     「0」のまま動かなかった。書式をペイン本体と同じ小数
+     2桁（ppFmt）へ揃え、0.01 から増えていくのが見える
+     ようにした。数値・生成・積分・解放後の表示は無変更。
      ================================================================ */
   var PP_NAMES = ['蔦', '蜂', '果樹園パッシブ', '果樹園株', '鳥', '発掘', '土壌'];
   var PP_COLORS = ['#4caf7d', '#e0a92e', '#7fb069', '#a3b18a', '#5aa9e6', '#b08968', '#8a6d4f'];
@@ -374,10 +381,13 @@
     });
     if(fogged){
       /* 霞の上に浮く数字は魔力だけ（あけ決定 2026-12-13）。
-         書式は本体の fmt（表記設定に従う既存の流儀）。
+         書式はペイン本体と同じ小数2桁（ppFmt）。本体の fmt は
+         1未満を切り捨てるため、生成 0.5/時 では溜まり始めて
+         約2時間「0」のまま動かず、「溜まっていくのが見える」
+         という意図に反した（alpha.237 で修正、あけ承認）。
          置き場所は、霞の下にある本来の値表示（#ppMagic）の
          真上——同じ数字が、霞の下では霞み、上では読める。 */
-      fogNum.textContent = (typeof fmt === 'function') ? fmt(p.magic) : ppFmt(p.magic, 2);
+      fogNum.textContent = ppFmt(p.magic, 2);
       var stageEl = document.getElementById('ppStage');
       var magicEl = document.getElementById('ppMagic');
       var sr = stageEl.getBoundingClientRect(), mr = magicEl.getBoundingClientRect();
