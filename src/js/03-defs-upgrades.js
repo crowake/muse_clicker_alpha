@@ -8,7 +8,7 @@
      This constant is the ONLY place the version lives: the settings
      build caption and the definition snapshot for the debug page both
      read it from here, so a version bump touches this one line. */
-  var GAME_VERSION = '3.6.6-alpha.235';
+  var GAME_VERSION = '3.6.6-alpha.236';
   var UPGRADES = [
     { id:'power', name:'つるの力', desc:'1タップでもらえる花のしずくが +1 増える。', base:15, growth:1.7, max:0,
       icon:'<svg viewBox="0 0 24 24" fill="none" stroke="#2e7d4f" stroke-width="1.8" stroke-linecap="round"><path d="M12 21c0-6 1-10 5-14"/><path d="M12 13C9 13 6.5 11 6 7.5 9.5 7.5 12 9.5 12 13Z" fill="#57b87e" stroke="none"/><path d="M13 8c.3-3 2-5 5-5.5C18 6 16.5 8 13 8Z" fill="#8fd6ab" stroke="none"/></svg>' },
@@ -220,8 +220,7 @@
        コンプが必須で、未コンプのまま手を伸ばすと専用トーストで
        弾かれる（buyOnce のゲート）。一度受けると stats.primalBought
        で恒常保持され、二度と並ばない。受けた瞬間に原初の発見が
-       始まる（βでは BetaCheat の異変タイマーへ __betaPrimalStart
-       経由で接続する）。恵みの一括購入の対象外。表示条件：
+       始まる。恵みの一括購入の対象外。表示条件：
        蔦のメインクエスト15『輪が閉じる』が完了するまで姿を
        現さない（primalQuestLocked が存在自体を伏せる）。 */
     { id:'primalgift', name:'原初の恵み',   costLog:250, primal:true, noDiscount:true, desc:'森の最も奥で、静かに脈打っている何か。手を伸ばすことは、できる。' },

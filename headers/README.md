@@ -44,9 +44,11 @@
   `wire()` する）
 - CSS: `src/css/10-alpha-cheat.css`（`.cheat-*` はここだけに閉じる）
 - 本体側の受け口は不活性なまま全ラインに残るのが仕様:
-  まとめ買いゲート3箇所と `__betaPrimalStart` は `typeof` ガード、
+  まとめ買いゲート3箇所は `__betaCheatUnlocks` を併せ読み、
   時間加速は `__betaTimeSpeed`（既定値 1、`19-bees.js` 宣言）＋
   メインループの `> 1` 分岐。チート不在時は一切発動しない。
+  （旧 `__betaPrimalStart` 受け口は異変タイマー専用だったため、
+  タイマー本体と一緒に alpha.236 で撤去した。）
 - 表示名は「αチート」に統一。内部識別子（`BetaCheat`、
   `__betaCheatUnlocks`、専用キー `muse-clicker-beta-cheat-v1` 等）は
   受け口と保存済みチート状態の互換のため据え置き。

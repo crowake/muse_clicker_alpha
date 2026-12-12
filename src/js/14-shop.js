@@ -216,13 +216,10 @@
     applyOncePurchase(def);
     if(def.primal){
       /* トリガーは実績側で保持：一度買うと恵みは二度と並ばない。
-         買った瞬間に原初の発見が始まる（βでは BetaCheat の異変
-         タイマーへ __betaPrimalStart 経由で接続。フックが無い
-         環境では何も起きない）。 */
+         買った瞬間に原初の発見が始まる。 */
       state.stats.primalBought = true;
       say('……受けてしまったわね。何かが、森の奥で静かに目覚めた気がする。');
       toast('一度きりの恵み <b>原初の恵み</b> を受けたわ', 'ntShop');
-      if(typeof __betaPrimalStart !== 'undefined' && __betaPrimalStart) __betaPrimalStart();
       checkAchievements();
       refresh();
       saveGame(true);
