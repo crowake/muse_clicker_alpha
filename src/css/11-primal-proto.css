@@ -1,5 +1,5 @@
   /* ================================================================
-     原初プロトタイプ（alpha.231 実装／alpha.232 調整）— α ライン専用 extras の CSS。
+     原初プロトタイプ（alpha.231 実装／alpha.232 調整／alpha.233 靄表示）— α ライン専用 extras の CSS。
      set-line.py が headers/alpha/files.json の extraCss として
      manifest へ付け外しする。β／本番のビルドには含まれない。
      ================================================================ */
@@ -20,11 +20,29 @@
   .proto-row-head > span:first-child{ font-weight:700; font-size:13.5px; }
   .proto-row-nums{ flex:1; font-size:12px; color:var(--ink-soft); text-align:right; }
   .proto-pour{ flex:none; }
-  /* 靄：出すのは魔力の数値だけ（あけ決定 2026-12-13）。
-     名称も説明も付けない、裸の数字ひとつ。 */
+  /* 靄（alpha.233）：本来の UI（#ppMain）をそのまま描き、
+     その全体に霞を重ねる。霞の下の要素は形は在るが判読
+     できず、操作も受け付けない。鮮明に見えるのは、霞の
+     上に浮く魔力の数字だけ（あけのイメージ 2026-12-13）。 */
+  .proto-stage{ position:relative; }
+  .proto-stage.proto-fogged #ppMain{
+    filter:blur(6px) brightness(1.05) saturate(.75);
+    pointer-events:none; user-select:none;
+  }
+  .proto-foglayer{
+    position:absolute; inset:-2px 0; z-index:2;
+    background:
+      radial-gradient(130% 80% at 28% 12%, rgba(240,244,238,.52), rgba(240,244,238,.26) 55%, rgba(240,244,238,.40)),
+      linear-gradient(180deg, rgba(240,244,238,.34), rgba(228,234,226,.46));
+    backdrop-filter:blur(2px);
+    -webkit-backdrop-filter:blur(2px);
+  }
   .proto-fognum{
-    text-align:center; font-size:26px; font-weight:700;
-    padding:26px 0 20px; letter-spacing:.04em;
+    position:absolute; z-index:3; left:auto;
+    font-size:20px; font-weight:700; letter-spacing:.03em;
+    color:var(--ink);
+    text-shadow:0 0 14px rgba(255,255,255,.95), 0 0 5px rgba(255,255,255,.9), 0 1px 2px rgba(255,255,255,.85);
+    pointer-events:none;
   }
   .proto-debug{
     border-top:1px dashed var(--ink-soft); margin-top:16px; padding-top:10px;

@@ -45,6 +45,16 @@
      に対して初到達は約2倍の長さ）。caps<10 の自律相は Φ が
      ほぼ 0 のまま静かで、操作できる弧は caps≈10 から始まる
      （最初の10回の強制転輪は無操作が前提、という今朝の決定）。
+
+     alpha.233（あけ指摘 2026-12-13）：靄の見せ方を直した。
+     alpha.232 は「空のペインに数字だけ」だったが、あけの
+     イメージは「本来の UI がそのまま在って、全体に霞が
+     かかっている」。段階1では #ppMain を通常どおり描き、
+     その上に霞レイヤー（ぼかし＋覆い）を重ねる。霞の下は
+     形は在るが判読できず、操作も受け付けない（inert＋
+     pointer-events 遮断）。鮮明に見えるのは、霞の上に浮く
+     魔力の数字だけ——その数字は下の本来の値表示と同位置に
+     重ねる。定数は alpha.232 のまま変更なし。
      ================================================================ */
   var PP_NAMES = ['蔦', '蜂', '果樹園パッシブ', '果樹園株', '鳥', '発掘', '土壌'];
   var PP_COLORS = ['#4caf7d', '#e0a92e', '#7fb069', '#a3b18a', '#5aa9e6', '#b08968', '#8a6d4f'];
@@ -246,19 +256,20 @@
     pane.innerHTML =
       '<div class="shop proto-wrap">' +
         '<h2><span id="ppTitle">？？？</span><span class="proto-badge">αプロトタイプ</span></h2>' +
-        '<div id="ppFog" style="display:none;">' +
-          /* 仮解放の間に出すのは魔力の数値だけ（あけ決定
-             2026-12-13）。名称・説明・バー・経路情報は出さない。
-             それが何なのかは、靄が晴れるまで示さない。 */
-          '<div class="proto-fognum" id="ppFogNum">0</div>' +
-        '</div>' +
-        '<div id="ppMain" style="display:none;">' +
-          '<p class="note">狂気は、森の結線を伝って広がっていく。魔力は使わなくても少しずつ染み出し、注げば急に進む。（仮配線：総影響 Φ が生産 ×(1+Φ) に乗っている）</p>' +
-          '<div class="proto-magicrow"><span>原初の魔力</span><b id="ppMagic">0</b></div>' +
-          '<p class="note" id="ppGen"></p>' +
-          '<div class="proto-magicrow"><span>総影響 Φ</span><b id="ppPhi">0</b></div>' +
-          '<p class="note" id="ppMult"></p>' +
-          '<div id="ppPaths"></div>' +
+        /* 段階1（靄）でも #ppMain は通常どおり描く。その全体に
+           霞レイヤー（#ppFogLayer）を重ね、魔力の数字
+           （#ppFogNum）だけを霞の上に浮かせる（alpha.233）。 */
+        '<div class="proto-stage" id="ppStage">' +
+          '<div id="ppMain" style="display:none;">' +
+            '<p class="note">狂気は、森の結線を伝って広がっていく。魔力は使わなくても少しずつ染み出し、注げば急に進む。（仮配線：総影響 Φ が生産 ×(1+Φ) に乗っている）</p>' +
+            '<div class="proto-magicrow"><span>原初の魔力</span><b id="ppMagic">0</b></div>' +
+            '<p class="note" id="ppGen"></p>' +
+            '<div class="proto-magicrow"><span>総影響 Φ</span><b id="ppPhi">0</b></div>' +
+            '<p class="note" id="ppMult"></p>' +
+            '<div id="ppPaths"></div>' +
+          '</div>' +
+          '<div class="proto-foglayer" id="ppFogLayer" style="display:none;"></div>' +
+          '<div class="proto-fognum" id="ppFogNum" style="display:none;">0</div>' +
         '</div>' +
         '<div class="proto-debug" id="ppDebug"></div>' +
       '</div>';
@@ -333,18 +344,22 @@
     var pane = document.getElementById('pane-primalproto');
     if(!pane || !ppEls) return;
     var st = ppStage(), p = ppState();
+    var fogged = st === 1;
     document.getElementById('ppTitle').textContent = st === 2 ? '原初' : '？？？';
-    document.getElementById('ppFog').style.display = st === 1 ? '' : 'none';
-    document.getElementById('ppMain').style.display = st === 2 ? '' : 'none';
+    /* 段階1（靄）でも本来の UI はそのまま描く（alpha.233）。
+       霞レイヤーが全体を覆い、#ppMain は inert＋ぼかしで
+       判読も操作もできない。鮮明なのは霞の上の数字だけ。 */
+    var main = document.getElementById('ppMain');
+    main.style.display = st >= 1 ? '' : 'none';
+    document.getElementById('ppStage').classList.toggle('proto-fogged', fogged);
+    document.getElementById('ppFogLayer').style.display = fogged ? '' : 'none';
+    var fogNum = document.getElementById('ppFogNum');
+    fogNum.style.display = fogged ? '' : 'none';
+    main.inert = fogged;
+    if(fogged) main.setAttribute('aria-hidden', 'true'); else main.removeAttribute('aria-hidden');
     var dbgStage = document.getElementById('ppDbgStage');
     if(dbgStage) dbgStage.textContent = ['自動', '？？？に固定', '解放に固定', '隠す'][p.dbgStage || 0] + '（現在：' + ['未発見', '？？？', '解放'][st] + '）';
-    if(st === 1){
-      /* 靄の中では魔力の数値だけを出す（書式は本体の fmt＝
-         表記設定に従う既存の流儀）。 */
-      var fogNum = document.getElementById('ppFogNum');
-      if(fogNum) fogNum.textContent = (typeof fmt === 'function') ? fmt(p.magic) : ppFmt(p.magic, 2);
-    }
-    if(st < 2) return;
+    if(st < 1) return;
     var inf = ppInfluence(p);
     document.getElementById('ppMagic').textContent = ppFmt(p.magic, 2);
     document.getElementById('ppGen').textContent = '生成 ' + ppFmt(PP_G0 * (1 + PP_PHI_FB * inf.phi), 2) + ' /時（総影響が生成を加速している）';
@@ -355,8 +370,22 @@
       row.nums.textContent = '充填 ' + ppFmt(r * 100, 1) + '% ／ 影響 ' + ppFmt(inf.I[i], 1);
       row.fill.style.width = (r * 100) + '%';
       row.bar.classList.toggle('pbar-done', r >= 1);
-      row.btn.disabled = !(p.magic > 0) || r >= 1;
+      row.btn.disabled = fogged || !(p.magic > 0) || r >= 1;
     });
+    if(fogged){
+      /* 霞の上に浮く数字は魔力だけ（あけ決定 2026-12-13）。
+         書式は本体の fmt（表記設定に従う既存の流儀）。
+         置き場所は、霞の下にある本来の値表示（#ppMagic）の
+         真上——同じ数字が、霞の下では霞み、上では読める。 */
+      fogNum.textContent = (typeof fmt === 'function') ? fmt(p.magic) : ppFmt(p.magic, 2);
+      var stageEl = document.getElementById('ppStage');
+      var magicEl = document.getElementById('ppMagic');
+      var sr = stageEl.getBoundingClientRect(), mr = magicEl.getBoundingClientRect();
+      if(sr.width > 0 && mr.width > 0){
+        fogNum.style.top = Math.round(mr.top - sr.top - 3) + 'px';
+        fogNum.style.right = Math.round(sr.right - mr.right) + 'px';
+      }
+    }
   }
   /* タスクバーの出し分けと、開いている間の再描画（500ms） */
   function ppSyncChrome(){
