@@ -1,6 +1,6 @@
 {
   "entry": "index.html",
-  "gameVersion": "3.6.6-alpha.230",
+  "gameVersion": "3.6.6-alpha.231",
   "line": "alpha",
   "css": [
     "src/css/01-base.css",
@@ -12,7 +12,8 @@
     "src/css/07-primal.css",
     "src/css/08-overlays.css",
     "src/css/09-alpha-warning.css",
-    "src/css/10-alpha-cheat.css"
+    "src/css/10-alpha-cheat.css",
+    "src/css/11-primal-proto.css"
   ],
   "js": [
     "src/js/00-line-header.js",
@@ -59,7 +60,8 @@
     "src/js/39-init.js",
     "src/js/40-main-loop.js",
     "src/js/41-alpha-warning.js",
-    "src/js/42-alpha-cheat.js"
+    "src/js/42-alpha-cheat.js",
+    "src/js/43-primal-proto.js"
   ],
   "resources": [
     "Resource/muse.webp",

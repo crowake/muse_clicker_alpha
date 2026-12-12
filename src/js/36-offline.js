@@ -310,6 +310,11 @@
         var humusBefore = state.humus ? (state.humus.total || 0) : 0;
         humusSync();
         var humusGained = (state.humus ? (state.humus.total || 0) : 0) - humusBefore;
+        /* alpha.231: 原初プロトタイプ（α限定 extras）のオフライン
+           積分。不在スパン [savedAt, savedAt+elapsed) を渡すだけ
+           で、二重計上は extras 側の到達済み時刻（lastT）が防ぐ。
+           extras の無いラインでは typeof ガードで素通りする。 */
+        if(typeof primalProtoSettleOffline === 'function') primalProtoSettleOffline(elapsed, loaded.savedAt + elapsed * 1000);
         /* vine2 growth runs offline at the same effective rate as
            online (intended for this layer): the absence is counted
            with the game's usual offline cap, and only vine2.growth

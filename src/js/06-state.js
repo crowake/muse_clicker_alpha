@@ -2190,6 +2190,11 @@
       ceiltree: {},
       primal: {},
       primalLv: {},
+      /* alpha.231: 原初プロトタイプ（α限定）の状態置き場。
+         normalizeLoadedData のトップレベル補完でこの形が入り、
+         読み書きするのは 43-primal-proto.js（α extras）だけ。
+         β／本番では誰も触らない不活性なキーとして残る。 */
+      proto: { x: [0, 0, 0, 0, 0, 0, 0], magic: 0, lastT: 0, dbgStage: 0 },
       mystery: 0,
       limitBroken: false,
       migCeilRefundV1: false,

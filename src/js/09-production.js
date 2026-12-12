@@ -62,6 +62,10 @@
       seedCompositionKey(now),
       /* harvest passives are production inputs too (per-type pt) */
       SEED_TYPE_IDS.map(function(id){ return passivePt(id); }).join(','),
+      /* alpha.231: 原初プロトタイプ（α限定）の総影響 Φ も生産
+         入力——Φ が動くたびキャッシュが切れるよう、量子化した
+         Φ を指紋に混ぜる。extras の無いラインでは空文字。 */
+      (typeof primalProtoPhiKey === 'function') ? primalProtoPhiKey() : '',
       bs.join(',')
     ].join('|');
   }

@@ -1,0 +1,379 @@
+"use strict";
+  /* ================================================================
+     原初プロトタイプ（alpha.231）— α ライン専用の実験実装
+     ----------------------------------------------------------------
+     このファイルは α ライン専用の extras（headers/alpha/files.json
+     の extraJs / extraCss）で、set-line.py がライン切替時に
+     manifest へ機械的に付け外しする。β／本番のビルドには一切
+     含まれない（42-alpha-cheat.js と同じ置き方）。
+     本体側の受け口は typeof ガード付きの3点だけ：
+       - 40-main-loop.js の tick → primalProtoTick(dt)
+       - 36-offline.js の applyOffline → primalProtoSettleOffline(...)
+       - 08-derived.js の finishProd → primalProtoPhiLog()
+         （＋ 09-production.js の prodKey → primalProtoPhiKey()）
+     状態は state.proto（defaultState のデフォルト補完で入る。
+     移行ラッチは新設しない）にだけ持ち、転輪リセットの対象にも
+     ならない（doAscend は名前付きフィールドしか戻さない）。
+
+     ★暫定規則（プロトタイプ専用。本設計の決定ではない）：
+       - 靄が晴れる条件は、本設計の「限界突破の少し先」を暫定的に
+         「limitBroken かつ ptree_entry 以外の原初掌握ノードを
+         1つ以上所持」と読む。扉ノードの正式な置き場は未決。
+       - 効果の配線は第1段の仮置き：総影響 Φ が (1+Φ) として
+         全生産に乗るだけ（finishProd への log 加算）。経路別の
+         本配線・特殊効果は次の段の話で、ここには無い。
+       - 通貨名「原初の魔力」、経路名・数値の単位はすべて仮置き。
+
+     式は数式シミュレーション第2回（primal-formula-sim2）の
+     較正点 P* の移植：時間の単位は「時間（h）」で、ゲームの
+     tick dt（秒）を 1/3600 倍して同じ積分を回す。
+       dx_i/dt = ( a_i + Σ_j w_{j→i}·I_j + u_i ) / R_i − μ·x_i
+       I_i = A_i · r_i^γ,  r_i = x_i / S_i （飽和で頭打ち）
+       R_i = R0_i · 2^(−caps)   （耐性：速度だけを落とし止めない）
+       魔力生成 = g0 · (1 + φ·Φ),  Φ = Σ I_i
+       飽和超過分は下流の辺へ 50% が spill する（sim2 と同じ）。
+     較正点：γ=3、φ=0.1、μ=0.05、speed=3.5、seep=3e-4、η=0.01、
+     g0=1.0。caps=10 で発火（Φ=10%）約 8.25h を再現した点。
+     ================================================================ */
+  var PP_NAMES = ['蔦', '蜂', '果樹園パッシブ', '果樹園株', '鳥', '発掘', '土壌'];
+  var PP_COLORS = ['#4caf7d', '#e0a92e', '#7fb069', '#a3b18a', '#5aa9e6', '#b08968', '#8a6d4f'];
+  var PP_S = [100, 120, 150, 150, 200, 150, 400];       /* 規模：経路ごとの飽和量 */
+  var PP_A = [30, 25, 40, 35, 30, 25, 60];              /* 影響の天井（倍率軸） */
+  var PP_R0 = [1.0, 1.6, 1.2, 1.4, 3.0, 2.0, 5.0];      /* 耐性の初期値 */
+  var PP_SEEPW = [1.0, 0.8, 0.9, 0.85, 0.5, 0.6, 0.3];  /* 自律の染み出しの経路重み */
+  var PP_GAMMA = 3, PP_PHI_FB = 0.1, PP_MU = 0.05, PP_SPEED = 3.5;
+  var PP_SEEP = 3e-4, PP_G0 = 1.0, PP_ETA = 0.01;
+  var PP_PHI_MAX = 245; /* = Σ PP_A */
+  /* 伝播の辺 w_{j→i}（sim2 の W_BASE × speed）。行 j が源、列 i が受け手。 */
+  var PP_W = (function(){
+    var w = [], i, j;
+    for(j = 0; j < 7; j++){ w.push([0, 0, 0, 0, 0, 0, 0]); }
+    function edge(a, b, v){ w[a][b] = v; }
+    edge(0, 1, 0.5e-3); edge(1, 2, 0.4e-3); edge(2, 3, 0.5e-3); edge(3, 4, 0.3e-3);
+    edge(4, 5, 0.4e-3); edge(5, 6, 0.5e-3);
+    edge(0, 5, 0.4e-3); edge(0, 2, 0.3e-3); edge(4, 3, 0.3e-3);
+    for(j = 0; j < 6; j++) w[j][6] = Math.max(w[j][6], 0.35e-3);
+    for(j = 0; j < 7; j++){ if(j !== 2) w[2][j] = Math.max(w[2][j], 0.30e-3); }
+    for(j = 0; j < 7; j++) for(i = 0; i < 7; i++) w[j][i] *= PP_SPEED;
+    return w;
+  })();
+
+  /* ---------- 状態（防御的に読み直す：保存形が崩れても 0 に戻す） ---------- */
+  function ppState(){
+    var p = state.proto;
+    if(!p || typeof p !== 'object') p = state.proto = { x: [0, 0, 0, 0, 0, 0, 0], magic: 0, lastT: 0, dbgStage: 0 };
+    if(!Array.isArray(p.x) || p.x.length !== 7) p.x = [0, 0, 0, 0, 0, 0, 0];
+    for(var i = 0; i < 7; i++){
+      var v = Number(p.x[i]);
+      p.x[i] = isFinite(v) ? Math.min(Math.max(v, 0), PP_S[i]) : 0;
+    }
+    if(!(typeof p.magic === 'number' && isFinite(p.magic) && p.magic >= 0)) p.magic = 0;
+    if(!(typeof p.lastT === 'number' && isFinite(p.lastT) && p.lastT >= 0)) p.lastT = 0;
+    if(!(p.dbgStage === 1 || p.dbgStage === 2 || p.dbgStage === 3)) p.dbgStage = 0;
+    return p;
+  }
+
+  /* ---------- 段階：0=未発見（タブ無し） / 1=？？？（靄） / 2=解放 ---------- */
+  var ppStageCache = { sig: null, stage: 0 };
+  function ppStage(){
+    var p = ppState();
+    var own = 0;
+    if(state.primal) own += Object.keys(state.primal).length;
+    if(state.primalLv) own += Object.keys(state.primalLv).length;
+    var sig = p.dbgStage + '|' + own + '|' + (state.limitBroken ? 1 : 0) + '|' +
+      ((state.stats && (state.stats.primalDiscovered || state.stats.primalBought)) ? 1 : 0);
+    if(ppStageCache.sig === sig) return ppStageCache.stage;
+    var st;
+    if(p.dbgStage === 3) st = 0;
+    else if(p.dbgStage === 2) st = 2;
+    else if(p.dbgStage === 1) st = 1;
+    else if(!(state.stats && (state.stats.primalDiscovered || state.stats.primalBought))) st = 0;
+    else if(state.limitBroken && ppOwnsBeyondEntry()) st = 2; /* ★暫定規則（ヘッダ参照） */
+    else st = 1;
+    ppStageCache.sig = sig; ppStageCache.stage = st;
+    return st;
+  }
+  function ppOwnsBeyondEntry(){
+    var id;
+    if(state.primal) for(id in state.primal){ if(id !== 'ptree_entry' && state.primal[id]) return true; }
+    if(state.primalLv) for(id in state.primalLv){ if(id !== 'ptree_entry' && (state.primalLv[id] || 0) > 0) return true; }
+    return false;
+  }
+
+  /* ---------- 派生値 ---------- */
+  function ppInfluence(p){
+    var I = [], phi = 0;
+    for(var i = 0; i < 7; i++){
+      var r = p.x[i] / PP_S[i];
+      var v = PP_A[i] * Math.pow(r, PP_GAMMA);
+      I.push(v); phi += v;
+    }
+    return { I: I, phi: phi };
+  }
+  function primalProtoPhi(){
+    if(ppStage() < 2) return 0;
+    return ppInfluence(ppState()).phi;
+  }
+  /* finishProd の受け口：(1+Φ) の log10。未解放・Φ=0 では 0。 */
+  function primalProtoPhiLog(){
+    var phi = primalProtoPhi();
+    return phi > 0 ? Math.log10(1 + phi) : 0;
+  }
+  /* prodKey の受け口：Φ が動いたら生産キャッシュが切れるための指紋。 */
+  function primalProtoPhiKey(){
+    if(ppStage() < 2) return '';
+    return 'pp' + (Math.round(primalProtoPhi() * 1000) / 1000);
+  }
+  function ppCapsPow(){
+    var caps = (state.stats && state.stats.caps) || 0;
+    return Math.pow(2, -caps);
+  }
+
+  /* ---------- 積分（sim2 の1ステップと spill） ---------- */
+  function ppSpill(p, j, excess){
+    var tot = 0, i;
+    for(i = 0; i < 7; i++) if(PP_W[j][i] > 0) tot += PP_W[j][i];
+    if(tot <= 0 || excess <= 0) return;
+    for(i = 0; i < 7; i++){
+      if(PP_W[j][i] > 0){
+        p.x[i] += excess * (PP_W[j][i] / tot) * 0.5;
+        if(p.x[i] > PP_S[i]) p.x[i] = PP_S[i];
+      }
+    }
+  }
+  function ppStep(p, dtH, capsPow){
+    var inf = ppInfluence(p), I = inf.I;
+    p.magic += PP_G0 * (1 + PP_PHI_FB * inf.phi) * dtH;
+    var excess = [0, 0, 0, 0, 0, 0, 0], i, j;
+    for(i = 0; i < 7; i++){
+      var s = PP_SEEP * PP_SPEED * PP_SEEPW[i];
+      for(j = 0; j < 7; j++) s += PP_W[j][i] * I[j];
+      var dx = (s / (PP_R0[i] * capsPow) - PP_MU * p.x[i]) * dtH;
+      var nx = p.x[i] + dx;
+      if(nx < 0) nx = 0;
+      if(nx > PP_S[i]){ excess[i] = nx - PP_S[i]; nx = PP_S[i]; }
+      p.x[i] = nx;
+    }
+    for(j = 0; j < 7; j++) if(excess[j] > 0) ppSpill(p, j, excess[j]);
+  }
+  function ppIntegrate(p, hours){
+    if(!(hours > 0)) return;
+    var capsPow = ppCapsPow(), left = hours;
+    while(left > 1e-9){
+      var dtH = Math.min(0.05, left);
+      ppStep(p, dtH, capsPow);
+      left -= dtH;
+    }
+  }
+
+  /* ---------- 本体からの受け口 ---------- */
+  /* tick（40-main-loop.js）：森の時計 dt（秒）で進める。未解放の
+     間は到達済み時刻だけを今に合わせ、解放した瞬間から数える。 */
+  function primalProtoTick(dt){
+    var p = ppState();
+    if(ppStage() < 2){ p.lastT = Date.now(); return; }
+    if(p.lastT === 0) p.lastT = Date.now();
+    ppIntegrate(p, dt / 3600);
+    p.lastT = Date.now();
+  }
+  /* オフライン（36-offline.js の applyOffline）：不在スパン
+     [endMs−elapsedSec, endMs) を受ける。既に lastT まで積分
+     済みの分は差し引くので、起動時精算と下の起動時キャッチ
+     アップが重なっても二重計上にはならない。精算量は本体の
+     オフライン上限（offlineCapSec）に揃える。 */
+  function primalProtoSettleOffline(elapsedSec, endMs){
+    var p = ppState();
+    if(ppStage() < 2){ if(endMs > p.lastT) p.lastT = endMs; return; }
+    var from = Math.max(p.lastT || 0, endMs - elapsedSec * 1000);
+    var todo = Math.max(0, (endMs - from) / 1000);
+    var cap = (typeof offlineCapSec === 'function') ? offlineCapSec() : todo;
+    if(todo > 0) ppIntegrate(p, Math.min(todo, cap) / 3600);
+    if(endMs > p.lastT) p.lastT = endMs;
+  }
+
+  /* ---------- 注ぐ（プレイヤー操作） ---------- */
+  function ppPour(i){
+    var p = ppState();
+    if(ppStage() < 2) return;
+    if(p.x[i] >= PP_S[i]){ toast('その経路はもう満ちているわ'); return; }
+    if(!(p.magic > 0)){ toast('原初の魔力がまだ溜まっていないわ'); return; }
+    var before = p.x[i];
+    var dx = p.magic * PP_ETA * PP_SPEED / (PP_R0[i] * ppCapsPow());
+    p.magic = 0;
+    p.x[i] += dx;
+    if(p.x[i] > PP_S[i]){ var ex = p.x[i] - PP_S[i]; p.x[i] = PP_S[i]; ppSpill(p, i, ex); }
+    toast('🧪 原初：' + PP_NAMES[i] + ' へ魔力を注いだ（充填 +' + (Math.round((p.x[i] - before) * 10) / 10) + '）');
+    ppRender();
+    if(typeof saveGame === 'function') saveGame(true);
+  }
+
+  /* ---------- 画面（タスクバーボタン＋ドロワーペインを自前で建てる） ---------- */
+  var ppEls = null;
+  function ppBuildDom(){
+    if(document.getElementById('pane-primalproto')) return;
+    var inner = document.querySelector('.taskbar-inner');
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'task-btn';
+    btn.id = 'taskPrimalProto';
+    btn.setAttribute('data-panel', 'primalproto');
+    btn.setAttribute('aria-haspopup', 'true');
+    btn.setAttribute('aria-expanded', 'false');
+    btn.style.display = 'none';
+    btn.textContent = '？？？';
+    btn.addEventListener('click', function(){ openPanel('primalproto'); ppRender(); });
+    if(inner) inner.appendChild(btn);
+    var body = document.getElementById('panelDrawerBody');
+    var pane = document.createElement('div');
+    pane.className = 'drawer-pane';
+    pane.id = 'pane-primalproto';
+    pane.setAttribute('data-title', '？？？');
+    pane.innerHTML =
+      '<div class="shop proto-wrap">' +
+        '<h2><span id="ppTitle">？？？</span><span class="proto-badge">αプロトタイプ</span></h2>' +
+        '<div id="ppFog" style="display:none;">' +
+          '<div class="proto-fogrows" aria-hidden="true">' +
+            '<div class="proto-magicrow"><span>原初の魔力</span><b>······</b></div>' +
+            '<div class="pbar"><div style="width:38%;background:#6b7f72;"></div></div>' +
+            '<div class="proto-magicrow"><span>·········</span><b>····</b></div>' +
+            '<div class="pbar"><div style="width:12%;background:#6b7f72;"></div></div>' +
+            '<div class="proto-magicrow"><span>·········</span><b>····</b></div>' +
+            '<div class="pbar"><div style="width:64%;background:#6b7f72;"></div></div>' +
+          '</div>' +
+          '<p class="note proto-fogmsg">靄の向こうに、何かある。<br>まだ触れることはできない。</p>' +
+        '</div>' +
+        '<div id="ppMain" style="display:none;">' +
+          '<p class="note">狂気は、森の結線を伝って広がっていく。魔力は使わなくても少しずつ染み出し、注げば急に進む。（仮配線：総影響 Φ が生産 ×(1+Φ) に乗っている）</p>' +
+          '<div class="proto-magicrow"><span>原初の魔力</span><b id="ppMagic">0</b></div>' +
+          '<p class="note" id="ppGen"></p>' +
+          '<div class="proto-magicrow"><span>総影響 Φ</span><b id="ppPhi">0</b></div>' +
+          '<p class="note" id="ppMult"></p>' +
+          '<div id="ppPaths"></div>' +
+        '</div>' +
+        '<div class="proto-debug" id="ppDebug"></div>' +
+      '</div>';
+    if(body) body.appendChild(pane);
+    /* 経路の行（建てて使い回す） */
+    var paths = document.getElementById('ppPaths');
+    var rows = [];
+    PP_NAMES.forEach(function(name, i){
+      var row = document.createElement('div');
+      row.className = 'proto-row';
+      row.innerHTML =
+        '<div class="proto-row-head"><span>' + name + '</span>' +
+        '<span class="proto-row-nums"></span>' +
+        '<button type="button" class="btn proto-pour">注ぐ</button></div>' +
+        '<div class="pbar"><div style="width:0%;background:' + PP_COLORS[i] + ';"></div></div>';
+      row.querySelector('.proto-pour').addEventListener('click', function(){ ppPour(i); });
+      paths.appendChild(row);
+      rows.push({ nums: row.querySelector('.proto-row-nums'), fill: row.querySelector('.pbar > div'), bar: row.querySelector('.pbar'), btn: row.querySelector('.proto-pour') });
+    });
+    /* デバッグ（α検証用：段階の強制と時間の早回し） */
+    var dbg = document.getElementById('ppDebug');
+    dbg.innerHTML =
+      '<p class="proto-debug-title">🧪 α検証用（プロトタイプ）</p>' +
+      '<div class="proto-debug-row"><span>段階：</span><span id="ppDbgStage"></span></div>' +
+      '<div class="proto-debug-row">' +
+        '<button type="button" class="btn" data-ppstage="0">自動</button>' +
+        '<button type="button" class="btn" data-ppstage="1">？？？に固定</button>' +
+        '<button type="button" class="btn" data-ppstage="2">解放に固定</button>' +
+        '<button type="button" class="btn" data-ppstage="3">隠す</button>' +
+      '</div>' +
+      '<div class="proto-debug-row">' +
+        '<button type="button" class="btn" data-ppadv="600">+10分</button>' +
+        '<button type="button" class="btn" data-ppadv="3600">+1時間</button>' +
+        '<button type="button" class="btn" data-ppadv="21600">+6時間</button>' +
+        '<button type="button" class="btn" id="ppDbgReset">状態リセット</button>' +
+      '</div>';
+    dbg.querySelectorAll('[data-ppstage]').forEach(function(b){
+      b.addEventListener('click', function(){
+        var p = ppState();
+        p.dbgStage = Number(b.getAttribute('data-ppstage')) || 0;
+        ppStageCache.sig = null;
+        if(ppStage() >= 2 && p.lastT === 0) p.lastT = Date.now();
+        ppSyncChrome(); ppRender();
+        toast('🧪 原初プロトタイプ：段階の強制を「' + b.textContent + '」にしたわ');
+      });
+    });
+    dbg.querySelectorAll('[data-ppadv]').forEach(function(b){
+      b.addEventListener('click', function(){
+        var p = ppState();
+        if(ppStage() < 2){ toast('解放してから進めてね'); return; }
+        ppIntegrate(p, (Number(b.getAttribute('data-ppadv')) || 0) / 3600);
+        p.lastT = Date.now();
+        ppRender();
+        if(typeof saveGame === 'function') saveGame(true);
+        toast('🧪 原初プロトタイプ：時間を進めたわ');
+      });
+    });
+    document.getElementById('ppDbgReset').addEventListener('click', function(){
+      var p = ppState();
+      p.x = [0, 0, 0, 0, 0, 0, 0]; p.magic = 0; p.lastT = Date.now();
+      ppRender();
+      if(typeof saveGame === 'function') saveGame(true);
+      toast('🧪 原初プロトタイプ：充填と魔力をリセットしたわ');
+    });
+    ppEls = { rows: rows };
+  }
+  function ppFmt(v, d){
+    var m = Math.pow(10, d);
+    return String(Math.round(v * m) / m);
+  }
+  function ppRender(){
+    var pane = document.getElementById('pane-primalproto');
+    if(!pane || !ppEls) return;
+    var st = ppStage(), p = ppState();
+    document.getElementById('ppTitle').textContent = st === 2 ? '原初' : '？？？';
+    document.getElementById('ppFog').style.display = st === 1 ? '' : 'none';
+    document.getElementById('ppMain').style.display = st === 2 ? '' : 'none';
+    var dbgStage = document.getElementById('ppDbgStage');
+    if(dbgStage) dbgStage.textContent = ['自動', '？？？に固定', '解放に固定', '隠す'][p.dbgStage || 0] + '（現在：' + ['未発見', '？？？', '解放'][st] + '）';
+    if(st < 2) return;
+    var inf = ppInfluence(p);
+    document.getElementById('ppMagic').textContent = ppFmt(p.magic, 2);
+    document.getElementById('ppGen').textContent = '生成 ' + ppFmt(PP_G0 * (1 + PP_PHI_FB * inf.phi), 2) + ' /時（総影響が生成を加速している）';
+    document.getElementById('ppPhi').textContent = ppFmt(inf.phi, 2) + ' / ' + PP_PHI_MAX;
+    document.getElementById('ppMult').textContent = '仮配線：全生産 ×' + ppFmt(1 + inf.phi, 2);
+    ppEls.rows.forEach(function(row, i){
+      var r = p.x[i] / PP_S[i];
+      row.nums.textContent = '充填 ' + ppFmt(r * 100, 1) + '% ／ 影響 ' + ppFmt(inf.I[i], 1);
+      row.fill.style.width = (r * 100) + '%';
+      row.bar.classList.toggle('pbar-done', r >= 1);
+      row.btn.disabled = !(p.magic > 0) || r >= 1;
+    });
+  }
+  /* タスクバーの出し分けと、開いている間の再描画（500ms） */
+  function ppSyncChrome(){
+    var st = ppStage();
+    var btn = document.getElementById('taskPrimalProto');
+    if(btn){
+      btn.style.display = st === 0 ? 'none' : '';
+      btn.textContent = st === 2 ? '原初' : '？？？';
+    }
+    var pane = document.getElementById('pane-primalproto');
+    if(pane) pane.setAttribute('data-title', st === 2 ? '原初' : '？？？');
+    if(st === 0 && typeof openPanelKey !== 'undefined' && openPanelKey === 'primalproto' && typeof closePanelDrawer === 'function') closePanelDrawer();
+    if(st >= 1 && pane && pane.classList.contains('active')) ppRender();
+  }
+
+  /* ---------- 起動配線（extras は全 JS の最後に読まれる） ---------- */
+  ppBuildDom();
+  /* 起動時の不在分：本体の起動時精算（applyOffline）は extras
+     読込より前に走ることがあるため、lastT から残りをここで
+     積分する。精算側が先に処理していた分は lastT が進んで
+     いるので二重にはならない（primalProtoSettleOffline の
+     差し引きと同じ理屈）。 */
+  (function ppBootCatchUp(){
+    var p = ppState(), now = Date.now();
+    if(p.lastT === 0){ p.lastT = now; return; }
+    if(ppStage() >= 2){
+      var span = (now - p.lastT) / 1000;
+      if(span > 1){
+        var cap = (typeof offlineCapSec === 'function') ? offlineCapSec() : span;
+        ppIntegrate(p, Math.min(span, cap) / 3600);
+      }
+    }
+    p.lastT = now;
+  })();
+  ppSyncChrome();
+  setInterval(ppSyncChrome, 500);

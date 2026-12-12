@@ -384,6 +384,11 @@
     var e = expBoost();
     if(e) L = L * (1 + e);
     if(critActive()) L += critCharge;
+    /* alpha.231: 原初プロトタイプ（α限定 extras）の仮配線——
+       総影響 Φ が (1+Φ) として全生産に乗る。extras の無い
+       ライン（β／本番）では typeof ガードで常に素通りし、
+       未解放のセーブでは Φ=0 で加算も 0 のまま動かない。 */
+    if(typeof primalProtoPhiLog === 'function') L += primalProtoPhiLog();
     return bnFromLog10(L);
   }
   /* Tree discount lines — two separate lines, each with its own target.
