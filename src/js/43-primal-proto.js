@@ -1,6 +1,6 @@
 "use strict";
   /* ================================================================
-     原初プロトタイプ（alpha.231）— α ライン専用の実験実装
+     原初プロトタイプ（alpha.231 実装／alpha.232 調整）— α ライン専用の実験実装
      ----------------------------------------------------------------
      このファイルは α ライン専用の extras（headers/alpha/files.json
      の extraJs / extraCss）で、set-line.py がライン切替時に
@@ -32,17 +32,28 @@
        R_i = R0_i · 2^(−caps)   （耐性：速度だけを落とし止めない）
        魔力生成 = g0 · (1 + φ·Φ),  Φ = Σ I_i
        飽和超過分は下流の辺へ 50% が spill する（sim2 と同じ）。
-     較正点：γ=3、φ=0.1、μ=0.05、speed=3.5、seep=3e-4、η=0.01、
-     g0=1.0。caps=10 で発火（Φ=10%）約 8.25h を再現した点。
+     較正点（alpha.231）：γ=3、φ=0.1、μ=0.05、speed=3.5、
+     seep=3e-4、η=0.01、g0=1.0。caps=10 で発火約 8.25h の点。
+
+     alpha.232 調整（あけ承認 2026-12-13）：「初到達は長く」の
+     ため定数だけを締めた（式の形は不変）。新較正点は sim3 系の
+     モデルにゲーム準拠の離散注ぎ（効率優先）を足した探索で選定：
+       γ=3、φ=0.05、μ=0.025、speed=2.0、seep=3e-4、η=0.005、
+       g0=0.5、R0 は全経路 ×2。
+     caps=10・静的プロファイル・効率優先の注ぎで、潜伏 19h →
+     点火 37h → 飽和 63h（sim3 主較正点の点火 20.05h＋弧 8.45h
+     に対して初到達は約2倍の長さ）。caps<10 の自律相は Φ が
+     ほぼ 0 のまま静かで、操作できる弧は caps≈10 から始まる
+     （最初の10回の強制転輪は無操作が前提、という今朝の決定）。
      ================================================================ */
   var PP_NAMES = ['蔦', '蜂', '果樹園パッシブ', '果樹園株', '鳥', '発掘', '土壌'];
   var PP_COLORS = ['#4caf7d', '#e0a92e', '#7fb069', '#a3b18a', '#5aa9e6', '#b08968', '#8a6d4f'];
   var PP_S = [100, 120, 150, 150, 200, 150, 400];       /* 規模：経路ごとの飽和量 */
   var PP_A = [30, 25, 40, 35, 30, 25, 60];              /* 影響の天井（倍率軸） */
-  var PP_R0 = [1.0, 1.6, 1.2, 1.4, 3.0, 2.0, 5.0];      /* 耐性の初期値 */
+  var PP_R0 = [2.0, 3.2, 2.4, 2.8, 6.0, 4.0, 10.0];     /* 耐性の初期値（alpha.232 で全経路 ×2） */
   var PP_SEEPW = [1.0, 0.8, 0.9, 0.85, 0.5, 0.6, 0.3];  /* 自律の染み出しの経路重み */
-  var PP_GAMMA = 3, PP_PHI_FB = 0.1, PP_MU = 0.05, PP_SPEED = 3.5;
-  var PP_SEEP = 3e-4, PP_G0 = 1.0, PP_ETA = 0.01;
+  var PP_GAMMA = 3, PP_PHI_FB = 0.05, PP_MU = 0.025, PP_SPEED = 2.0;
+  var PP_SEEP = 3e-4, PP_G0 = 0.5, PP_ETA = 0.005;
   var PP_PHI_MAX = 245; /* = Σ PP_A */
   /* 伝播の辺 w_{j→i}（sim2 の W_BASE × speed）。行 j が源、列 i が受け手。 */
   var PP_W = (function(){
@@ -167,11 +178,15 @@
   }
 
   /* ---------- 本体からの受け口 ---------- */
-  /* tick（40-main-loop.js）：森の時計 dt（秒）で進める。未解放の
-     間は到達済み時刻だけを今に合わせ、解放した瞬間から数える。 */
+  /* tick（40-main-loop.js）：森の時計 dt（秒）で進める。
+     alpha.232：仮解放（段階1）の間も積分だけは回す——靄の中で
+     魔力の数字が溜まっていくのが仮解放の見せ方（あけ決定
+     2026-12-13）。効果（生産への Φ）と操作（注ぐ）は従来どおり
+     解放後（段階2）だけに限る。未発見（段階0）の間は到達済み
+     時刻だけを今に合わせ、発見した瞬間から数える。 */
   function primalProtoTick(dt){
     var p = ppState();
-    if(ppStage() < 2){ p.lastT = Date.now(); return; }
+    if(ppStage() < 1){ p.lastT = Date.now(); return; }
     if(p.lastT === 0) p.lastT = Date.now();
     ppIntegrate(p, dt / 3600);
     p.lastT = Date.now();
@@ -183,7 +198,7 @@
      オフライン上限（offlineCapSec）に揃える。 */
   function primalProtoSettleOffline(elapsedSec, endMs){
     var p = ppState();
-    if(ppStage() < 2){ if(endMs > p.lastT) p.lastT = endMs; return; }
+    if(ppStage() < 1){ if(endMs > p.lastT) p.lastT = endMs; return; }
     var from = Math.max(p.lastT || 0, endMs - elapsedSec * 1000);
     var todo = Math.max(0, (endMs - from) / 1000);
     var cap = (typeof offlineCapSec === 'function') ? offlineCapSec() : todo;
@@ -232,15 +247,10 @@
       '<div class="shop proto-wrap">' +
         '<h2><span id="ppTitle">？？？</span><span class="proto-badge">αプロトタイプ</span></h2>' +
         '<div id="ppFog" style="display:none;">' +
-          '<div class="proto-fogrows" aria-hidden="true">' +
-            '<div class="proto-magicrow"><span>原初の魔力</span><b>······</b></div>' +
-            '<div class="pbar"><div style="width:38%;background:#6b7f72;"></div></div>' +
-            '<div class="proto-magicrow"><span>·········</span><b>····</b></div>' +
-            '<div class="pbar"><div style="width:12%;background:#6b7f72;"></div></div>' +
-            '<div class="proto-magicrow"><span>·········</span><b>····</b></div>' +
-            '<div class="pbar"><div style="width:64%;background:#6b7f72;"></div></div>' +
-          '</div>' +
-          '<p class="note proto-fogmsg">靄の向こうに、何かある。<br>まだ触れることはできない。</p>' +
+          /* 仮解放の間に出すのは魔力の数値だけ（あけ決定
+             2026-12-13）。名称・説明・バー・経路情報は出さない。
+             それが何なのかは、靄が晴れるまで示さない。 */
+          '<div class="proto-fognum" id="ppFogNum">0</div>' +
         '</div>' +
         '<div id="ppMain" style="display:none;">' +
           '<p class="note">狂気は、森の結線を伝って広がっていく。魔力は使わなくても少しずつ染み出し、注げば急に進む。（仮配線：総影響 Φ が生産 ×(1+Φ) に乗っている）</p>' +
@@ -298,7 +308,7 @@
     dbg.querySelectorAll('[data-ppadv]').forEach(function(b){
       b.addEventListener('click', function(){
         var p = ppState();
-        if(ppStage() < 2){ toast('解放してから進めてね'); return; }
+        if(ppStage() < 1){ toast('まだ何も無いわ'); return; }
         ppIntegrate(p, (Number(b.getAttribute('data-ppadv')) || 0) / 3600);
         p.lastT = Date.now();
         ppRender();
@@ -328,6 +338,12 @@
     document.getElementById('ppMain').style.display = st === 2 ? '' : 'none';
     var dbgStage = document.getElementById('ppDbgStage');
     if(dbgStage) dbgStage.textContent = ['自動', '？？？に固定', '解放に固定', '隠す'][p.dbgStage || 0] + '（現在：' + ['未発見', '？？？', '解放'][st] + '）';
+    if(st === 1){
+      /* 靄の中では魔力の数値だけを出す（書式は本体の fmt＝
+         表記設定に従う既存の流儀）。 */
+      var fogNum = document.getElementById('ppFogNum');
+      if(fogNum) fogNum.textContent = (typeof fmt === 'function') ? fmt(p.magic) : ppFmt(p.magic, 2);
+    }
     if(st < 2) return;
     var inf = ppInfluence(p);
     document.getElementById('ppMagic').textContent = ppFmt(p.magic, 2);
@@ -366,7 +382,7 @@
   (function ppBootCatchUp(){
     var p = ppState(), now = Date.now();
     if(p.lastT === 0){ p.lastT = now; return; }
-    if(ppStage() >= 2){
+    if(ppStage() >= 1){
       var span = (now - p.lastT) / 1000;
       if(span > 1){
         var cap = (typeof offlineCapSec === 'function') ? offlineCapSec() : span;
