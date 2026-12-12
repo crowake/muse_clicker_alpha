@@ -2,7 +2,7 @@
   /* ================= wiki （図鑑） =================
      Every list below is generated from the live definitions at the
      moment the tab opens — UPGRADES, ONCE, MILESTONES, ACHS, TREE,
-     CEILTREE, MTREE — so the wiki can never drift from the game:
+     MTREE — so the wiki can never drift from the game:
      rebalance a definition and the list (and the CSV exports, which
      are built from the same rows) follow on the next open.
      alpha.173: the growth-curve card (base scenario only: all nine
@@ -133,17 +133,16 @@
       var req = (n.req && n.req.length) ? n.req.map(function(r){ return TREE[r] ? TREE[r].name : r; }).join(' ／ ') : 'なし';
       return wRow(n.name, 'コスト 森の核 ' + n.cost + ' 個 ・ 前提：' + req, n.desc, !!state.tree[n.id], state.tree[n.id] ? '解放済み' : '未解放');
     }).join(''));
-    /* 天井ツリー */
-    html += wSection('天井ツリー', CEILTREE.length + ' ノード', '森が旧き天井へ近づくと姿を見せる枝。コストは森の核。', CEILTREE.map(function(n){
-      var req = (n.req && n.req.length) ? n.req.map(function(r){ return CEILTREE_BY_ID[r] ? CEILTREE_BY_ID[r].name : r; }).join(' ／ ') : 'なし';
-      var owned = !!(state.ceiltree && state.ceiltree[n.id]);
-      return wRow(n.name, 'コスト 森の核 ' + n.cost + ' 個 ・ 前提：' + req + ' ・ 出現条件：' + n.revealText, n.desc, owned, owned ? '解放済み' : '未解放');
-    }).join(''));
+    /* 天井ツリーのカタログは alpha.235 で撤去した：ツリー自体は
+       beta.3 で廃止済みで、ノードは購入できず所持もできない
+       （移行が ceiltree を恒常的に空にする）。買えない枝のコストと
+       効果を並べる節は実態のない約束になるため、図鑑からは消す。
+       CEILTREE 定義そのものは返金移行とスナップショット出力が
+       読むのでコードには残る。 */
     /* 原初掌握： the second-layer catalog is itself a spoiler —
        before the primal discovery (stats.primalDiscovered) the
        section does not exist in the wiki at all, not even as a
-       title. (The abolished 天井ツリー catalog above is the known
-       exception and stays as-is.) */
+       title. */
     if(state.stats && state.stats.primalDiscovered){
       html += wSection('原初掌握（第二層ツリー）', PRIMAL.length + ' ノード', '上限突破の先にある第二層。コストは第二層の通貨。', PRIMAL.map(function(n){
         var req = (n.req && n.req.length) ? n.req.map(function(r){ return PRIMAL_BY_ID[r] ? PRIMAL_BY_ID[r].name : r; }).join(' ／ ') : 'なし';
