@@ -514,6 +514,22 @@
      eye's vertical single eye. */
   var CEIL_DARK_FLOOR_LOG = 250;
   var CEIL_DARK_MAX = 0.82;
+  /* alpha.254 (Ake 2026-12-14): the approach's weight moved
+     into the last stretch. On his device the old composite
+     (dark × fog transmittance) already hindered operation at
+     log 303 and measured ≈0.09 at log 307.4 — the veil cost
+     the player the run's final hours, not its final minutes.
+     Both exponents steepened (dark 2.2 → 6, fog 1.6 → 6.5);
+     the caps (0.82 / 0.62), the fog's start (t = 0.5), the
+     band itself and the t = 1 composite (0.068) are all
+     unchanged, so the two stages still read in order — the
+     darkening does the long approach, the fog rushes the
+     last of it. Nominal composite transmittance, before →
+     after: log 285: 0.70 → 0.96 / 300: 0.26 → 0.62 /
+     303: 0.18 → 0.44 / 307: 0.09 → 0.15 / 307.9: 0.07 →
+     0.09 / cap: 0.068 → 0.068. PROVISIONAL knobs: CEIL_DARK_EXP
+     and CEIL_FOG_EXP below. */
+  var CEIL_DARK_EXP = 6;
   var ceilDarkShown = -1;
   /* the band's progress, shared by both approach stages
      (alpha.248): 0 outside the staging's gates — the cap
@@ -529,7 +545,7 @@
     return t > 1 ? 1 : t;
   }
   function ceilingDarkOpacity(){
-    return Math.round(CEIL_DARK_MAX * Math.pow(ceilingBandT(), 2.2) * 50) / 50;
+    return Math.round(CEIL_DARK_MAX * Math.pow(ceilingBandT(), CEIL_DARK_EXP) * 50) / 50;
   }
   /* ---- alpha.248: the approach's second stage — fog ----
      Ake (2026-12-13): 「始まったらまず暗く。そして進むと
@@ -547,7 +563,9 @@
      (transform, gated by the .ceil-fog-on class) gives the
      standing mist its breath.
      Band (PROVISIONAL): the fog's progress u starts at
-     t = 0.5 (L ≈ 279.1) and rises as CEIL_FOG_MAX × u^1.6
+     t = 0.5 (L ≈ 279.1) and rises as CEIL_FOG_MAX × u^CEIL_FOG_EXP
+     (1.6 at alpha.248; 6.5 since the alpha.254 retune —
+     see the note at CEIL_DARK_EXP)
      to the ceiling, quantized to the same 0.02 steps as
      the darkening and driven from the same tick seat. The
      gates are the darkening's own (ceilingBandT), so the
@@ -556,6 +574,7 @@
      fade-out, one weather handing over to itself. */
   var CEIL_FOG_START_T = 0.5;
   var CEIL_FOG_MAX = 0.62;
+  var CEIL_FOG_EXP = 6.5;
   var ceilFogShown = -1;
   var ceilFogPainted = false;
   function ceilingFogU(){
@@ -567,7 +586,7 @@
   function ceilingFogOpacity(){
     var u = ceilingFogU();
     if(u <= 0) return 0;
-    return Math.round(CEIL_FOG_MAX * Math.pow(u, 1.6) * 50) / 50;
+    return Math.round(CEIL_FOG_MAX * Math.pow(u, CEIL_FOG_EXP) * 50) / 50;
   }
   /* ---- alpha.250: the approach breathes ----
      Ake (2026-12-14): the approach read as a still picture

@@ -96,7 +96,16 @@
      track the real bar instead of this guess. */
   :root{ --taskbar-h: calc(62px + env(safe-area-inset-bottom)); --subtab-h: 54px; }
   body{ padding-bottom: calc(var(--taskbar-h) + 14px); }
-  .taskbar{position:fixed;left:0;right:0;bottom:0;z-index:96;background:var(--card);border-top:1px solid var(--card-line);box-shadow:0 -8px 24px rgba(29,92,56,.14);padding:8px 10px calc(8px + env(safe-area-inset-bottom));}
+  /* alpha.254: the whole working stack — backdrop / drawer /
+     subtaskbar / taskbar — moved up as one band (115–118):
+     above the ceiling approach's veil (#ceilDark / #ceilBreath
+     / #ceilFog at z 114, 07-primal.css), so the panes and the
+     tab bar stay lit and operable at every depth of the
+     approach, and still below the cap presentation's stack
+     (capDark 119 and up), which keeps covering everything
+     exactly as before. The band's internal order is unchanged
+     (backdrop < drawer < subtaskbar < taskbar). */
+  .taskbar{position:fixed;left:0;right:0;bottom:0;z-index:118;background:var(--card);border-top:1px solid var(--card-line);box-shadow:0 -8px 24px rgba(29,92,56,.14);padding:8px 10px calc(8px + env(safe-area-inset-bottom));}
   .taskbar-inner{max-width:1060px;margin:0 auto;display:flex;gap:6px;}
   .task-btn{position:relative;font-family:inherit;flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:5px;padding:11px 4px;border-radius:10px;border:1px solid var(--card-line);background:var(--bg);color:var(--ink);font-size:13.5px;font-weight:700;cursor:pointer;white-space:nowrap;letter-spacing:.02em;overflow:hidden;}
   .task-btn:active{background:var(--bg-deep);}
@@ -119,7 +128,7 @@
      it overlays the drawer's bottom edge, so the drawer body
      grows matching bottom padding (see .has-subtabs below) and
      no row can hide underneath it. */
-  .subtaskbar{position:fixed;left:0;right:0;bottom:var(--taskbar-h);z-index:95;height:var(--subtab-h);background:var(--card);border-top:1px solid var(--card-line);box-shadow:0 -8px 24px rgba(29,92,56,.14);transform:translateY(100%);visibility:hidden;pointer-events:none;transition:transform .28s cubic-bezier(.32,.72,.24,1),visibility 0s linear .28s;}
+  .subtaskbar{position:fixed;left:0;right:0;bottom:var(--taskbar-h);z-index:117;height:var(--subtab-h);background:var(--card);border-top:1px solid var(--card-line);box-shadow:0 -8px 24px rgba(29,92,56,.14);transform:translateY(100%);visibility:hidden;pointer-events:none;transition:transform .28s cubic-bezier(.32,.72,.24,1),visibility 0s linear .28s;}
   .subtaskbar.open{transform:translateY(0);visibility:visible;pointer-events:auto;transition:transform .28s cubic-bezier(.32,.72,.24,1),visibility 0s;}
   .subtaskbar-inner{max-width:1060px;margin:0 auto;height:100%;display:flex;align-items:center;padding:0 10px;}
   .subtaskbar .subtabs{display:flex;gap:6px;flex:1 1 auto;flex-wrap:nowrap;margin:0;}
@@ -127,9 +136,9 @@
   .subtaskbar .subtabs button:active{background:var(--bg-deep);}
   .subtaskbar .subtabs button.active{background:var(--emerald);color:#fff;border-color:var(--emerald);}
   @media (max-width:430px){ .subtaskbar .subtabs button{font-size:12px;padding:10px 2px;} }
-  .drawer-backdrop{position:fixed;left:0;right:0;top:0;bottom:var(--taskbar-h);z-index:89;background:rgba(8,25,14,.48);opacity:0;pointer-events:none;transition:opacity .25s ease;}
+  .drawer-backdrop{position:fixed;left:0;right:0;top:0;bottom:var(--taskbar-h);z-index:115;background:rgba(8,25,14,.48);opacity:0;pointer-events:none;transition:opacity .25s ease;}
   .drawer-backdrop.open{opacity:1;pointer-events:auto;}
-  .panel-drawer{position:fixed;top:0;right:0;bottom:var(--taskbar-h);z-index:90;width:min(620px,96vw);display:flex;flex-direction:column;background:var(--card);border-left:1px solid var(--card-line);box-shadow:-18px 0 44px rgba(0,0,0,.28);transform:translateX(105%);visibility:hidden;pointer-events:none;transition:transform .28s cubic-bezier(.32,.72,.24,1),visibility 0s linear .28s;}
+  .panel-drawer{position:fixed;top:0;right:0;bottom:var(--taskbar-h);z-index:116;width:min(620px,96vw);display:flex;flex-direction:column;background:var(--card);border-left:1px solid var(--card-line);box-shadow:-18px 0 44px rgba(0,0,0,.28);transform:translateX(105%);visibility:hidden;pointer-events:none;transition:transform .28s cubic-bezier(.32,.72,.24,1),visibility 0s linear .28s;}
   .panel-drawer.open{transform:translateX(0);visibility:visible;pointer-events:auto;transition:transform .28s cubic-bezier(.32,.72,.24,1),visibility 0s;}
   .panel-drawer .drawer-head{display:flex;align-items:center;gap:10px;padding:14px 16px 12px;border-bottom:1px solid var(--card-line);flex:0 0 auto;}
   .panel-drawer .drawer-title{flex:1;font-family:"Kaisei Decol",serif;font-size:20px;font-weight:700;color:var(--emerald-deep);}

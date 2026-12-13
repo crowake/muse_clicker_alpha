@@ -221,7 +221,7 @@
   .garden-log li b{color:var(--emerald-deep);font-weight:700;}
   .garden-log li.locked{opacity:.45;}
 
-  .modal-wrap{position:fixed;inset:0;background:rgba(8,25,14,.55);display:none;align-items:center;justify-content:center;z-index:120;padding:18px;}
+  .modal-wrap{position:fixed;inset:0;background:rgba(8,25,14,.55);display:none;align-items:center;justify-content:center;z-index:123;padding:18px;}
   .modal-wrap.open{display:flex;}
   /* beta.61: EVERY modal caps at the viewport height and scrolls
      internally. Without this, a modal taller than the screen is
@@ -243,22 +243,32 @@
   #offlineModal{z-index:130;}
   /* beta.69: 暗転 for the forced-ascension presentation. While
      body.cap-dark stands, the forest falls to near-black on a
-     slow fade. The overlay sits below the modal wrap (z 120),
+     slow fade. The overlay sits below the modal wrap (z 123),
      so the story narration itself stays lit — only the world
-     behind it goes dark. Pointer events stay with the modal. */
-  #capDark{position:fixed;inset:0;background:#010403;opacity:0;pointer-events:none;transition:opacity 1.4s ease;z-index:115;}
+     behind it goes dark. Pointer events stay with the modal.
+     alpha.254: the whole cap stack (capDark 119 / capFog
+     120 / capGlow and capEyes 121 / capShield 122 / modal
+     wrap 123) sits above the drawer band (115–118,
+     02-shell.css), which itself rose above the approach
+     veil (114); every internal order is as before. */
+  #capDark{position:fixed;inset:0;background:#010403;opacity:0;pointer-events:none;transition:opacity 1.4s ease;z-index:119;}
   body.cap-dark #capDark{opacity:.96;}
   /* alpha.246: the ceiling's approach (Ake 2026-12-13). Long
      before the cap presentation's own dark, the world itself
      dims as the run climbs the band past e250 toward the old
-     ceiling: #ceilDark sits one step under #capDark (114 under
-     115), and its opacity is driven from the main loop
-     (updateCeilingDark in 17-ceiling.js) as a quantized pure
-     function of the run's log — convex, so most of the band is
-     a faint dusk and only the last stretch goes deep enough to
-     cost readability. The .8s linear transition irons the
-     0.02 steps into a continuous creep. Pointer events never
-     land here: the dimming is weather, not a wall. */
+     ceiling: #ceilDark sits at 114, and its opacity is driven
+     from the main loop (updateCeilingDark in 17-ceiling.js)
+     as a quantized pure function of the run's log — convex,
+     so most of the band is a faint dusk and only the last
+     stretch goes deep enough to cost readability. The .8s
+     linear transition irons the 0.02 steps into a continuous
+     creep. Pointer events never land here: the dimming is
+     weather, not a wall.
+     alpha.254: the veil's SCOPE narrowed to the home side —
+     the drawer band (115–118, 02-shell.css) and everything
+     above it stand clear of the approach now, so the panes
+     and the tab bar stay lit while the forest sinks; the cap
+     presentation's stack (119 and up) still covers all. */
   #ceilDark{position:fixed;inset:0;background:#010403;opacity:0;pointer-events:none;transition:opacity .8s linear;z-index:114;}
   /* alpha.248: the approach's second stage — grain fog over
      the darkening (updateCeilingDark in 17-ceiling.js). The
@@ -319,7 +329,7 @@
      and CLOSE. The whole segment stays in full dark; only
      after the eyes close does any light come, and it comes
      around Muse alone (#capGlow below). */
-  #capEyes{position:fixed;left:0;right:0;top:9%;display:flex;justify-content:center;align-items:center;gap:11vmin;opacity:0;pointer-events:none;transition:opacity .45s ease;z-index:118;}
+  #capEyes{position:fixed;left:0;right:0;top:9%;display:flex;justify-content:center;align-items:center;gap:11vmin;opacity:0;pointer-events:none;transition:opacity .45s ease;z-index:121;}
   body.cap-eyes #capEyes{opacity:1;}
   .cap-eye{width:21vmin;max-width:144px;height:auto;overflow:visible;transform:scaleY(.06) rotate(var(--cap-eye-rot));transform-origin:50% 50%;filter:drop-shadow(0 0 10px rgba(255,42,8,.5)) drop-shadow(0 0 30px rgba(255,42,8,.26));}
   .cap-eye-l{--cap-eye-rot:5deg;}
@@ -349,15 +359,16 @@
      dawn rules outrank the standing cap rules by the extra
      class, wherever they sit in the file. */
   /* alpha.253: the presentation's input lock. An invisible
-     full-screen shield one step under the story modal (120):
-     while body.cap-lock stands it swallows every pointer
-     event bound for the game — taps, tabs, buttons — and
-     passes nothing through; the modal above it stays live.
-     The keyboard paths are guarded in 17-ceiling.js and at
-     doClick's gate. */
-  #capShield{position:fixed;inset:0;pointer-events:none;z-index:119;}
+     full-screen shield one step under the story modal (123
+     since the alpha.254 stack shift): while body.cap-lock
+     stands it swallows every pointer event bound for the
+     game — taps, tabs, buttons — and passes nothing
+     through; the modal above it stays live. The keyboard
+     paths are guarded in 17-ceiling.js and at doClick's
+     gate. */
+  #capShield{position:fixed;inset:0;pointer-events:none;z-index:122;}
   body.cap-lock #capShield{pointer-events:auto;}
-  #capGlow{position:fixed;border-radius:50%;background:radial-gradient(circle at 50% 50%, rgba(255,236,190,.5) 0%, rgba(255,214,150,.22) 42%, rgba(255,200,130,0) 70%);opacity:0;pointer-events:none;z-index:118;}
+  #capGlow{position:fixed;border-radius:50%;background:radial-gradient(circle at 50% 50%, rgba(255,236,190,.5) 0%, rgba(255,214,150,.22) 42%, rgba(255,200,130,0) 70%);opacity:0;pointer-events:none;z-index:121;}
   body.cap-glow #capGlow{opacity:1;transition:opacity 1.2s ease;}
   body.cap-dawn #capGlow{opacity:0;transform:scale(3.4);transition:transform 2.8s ease-in-out, opacity 2.8s ease-in-out;}
   body.cap-fog.cap-dawn #capFog{opacity:0;transition:opacity 2.8s ease-in-out;}
@@ -377,7 +388,7 @@
      fog field itself (near-opaque grain) carries the darkness,
      and the clearing must not sit on top of a second near-black
      layer or her figure would drown in it. */
-  #capFog{position:fixed;inset:0;width:100%;height:100%;opacity:0;pointer-events:none;transition:opacity .9s ease;z-index:117;}
+  #capFog{position:fixed;inset:0;width:100%;height:100%;opacity:0;pointer-events:none;transition:opacity .9s ease;z-index:120;}
   body.cap-fog #capFog{opacity:1;transition:opacity 2.6s ease;}
   body.cap-dark.cap-fog #capDark{opacity:.55;}
   /* while the fog scene stands, the story card sits at the
