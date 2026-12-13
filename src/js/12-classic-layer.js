@@ -498,7 +498,13 @@
     stageNameEl.textContent = stages[idx].name;
     if(idx > lastStageIdx){
       lastStageIdx = idx;
-      sayPriority(stages[idx].line);
+      /* alpha.245: while a post-cap dialogue scene stands, the
+         scene holds the bubble, so the stage line is held off
+         (same ruling as the zone-entry lines in
+         40-main-loop.js) — a fresh run re-climbs the stages
+         within minutes of a cap and would otherwise stomp the
+         silence. The stage advance and the burst stay. */
+      if(!capDlgActive()) sayPriority(stages[idx].line);
       var rect = frameRect();
       burst(rect.width/2, rect.height*0.4, 18, rect.width);
     }

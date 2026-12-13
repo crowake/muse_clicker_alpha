@@ -369,6 +369,17 @@
        its unlock toasts queue behind the silence like
        everything else this moment produces. */
     state.capStory = { pend: pend, gain: gain };
+    /* alpha.245: arm the post-cap dialogue scene for this cap
+       (11-notices.js) in the same breath as capStory, so a page
+       that dies mid-presentation re-stages both on the next
+       boot. When the story closes, Muse falls silent until
+       the player's first action, speaks this cap's opening
+       lines, and her everyday pools follow the cap era from
+       there. The limit-break path above never reaches here —
+       its own story and closing line stand as they are. A
+       re-entry after the grant (the death-gap above) re-arms
+       the same scene for the same cap count. */
+    state.capDlg = { n: state.stats.caps, step: 0 };
     beginCapPresentation();
     checkAchievements();
     doAscend(true);
@@ -481,6 +492,12 @@
     delete state.capStory;
     capInProgress = false;
     capSilenceEnd();
+    /* alpha.245: the post-cap dialogue scene takes the bubble
+       from here — silence until the player's first action
+       (capDlgOnStoryClosed in 11-notices.js). Runs after the
+       silence flush, so this moment's queued toasts still land
+       and the silence is the last word of the pass. */
+    capDlgOnStoryClosed();
     saveGame(true);
   }
   /* Every absolute-time anchor the live loop and the boot settle

@@ -2197,6 +2197,16 @@
       proto: { x: [0, 0, 0, 0, 0, 0, 0], magic: 0, lastT: 0, dbgStage: 0 },
       mystery: 0,
       limitBroken: false,
+      /* alpha.245: the post-cap dialogue scene (11-notices.js):
+         { n, step } while a forced ascension's opening sequence
+         stands — n is the cap count that just landed, step how
+         many of that cap's opening lines have been shown (0 =
+         the silence before the player's first action) — else
+         null. Backfilled by the defaultState merge like every
+         field and shape-checked in normalizeLoadedData; no
+         migration latch: a save that never met the ceiling
+         simply carries null, and no calculation reads it. */
+      capDlg: null,
       migCeilRefundV1: false,
       migSoilV1: false,
       migHumusV1: false,

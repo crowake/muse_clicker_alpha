@@ -59,13 +59,32 @@
        already lost unit precision at 2^53, so no behaviour
        that ever existed is changed). */
     var clicksNow = bnFloorNumCapped(state.clicks || BN_ZERO, 1e15);
+    /* alpha.245: while a post-cap dialogue scene stands, EVERY
+       tap is the action the scene waits for — it breaks the
+       silence and walks the opening lines (capDlgTap in
+       11-notices.js), and the ordinary tap lines below stay
+       out of its way. doClick is the only door: bee auto-taps
+       and offline arithmetic never pass through here, so they
+       can never act for the player. The bloom visuals are not
+       dialogue and keep their cadence either way. */
+    var capDlgTook = capDlgTap();
     if(clicksNow % 25 === 0){
       for(var i = 0; i < 3; i++) bloomAt(40 + Math.random()*(W-80), 90 + Math.random()*(H-160), true);
       burst(rect.width/2, rect.height/2, 16, rect.width);
-      sayTap('大開花よ、{PlayerName}！ 見て、この花の雨……綺麗でしょ。');
+      if(!capDlgTook) sayTap('大開花よ、{PlayerName}！ 見て、この花の雨……綺麗でしょ。');
     }else if(clicksNow % 12 === 0){
-      if(state.limitBroken && Math.random() < 0.45) sayTap(pickLine(controlLines));
-      else sayTap(randomLines[Math.floor(Math.random()*randomLines.length)]);
+      if(!capDlgTook){
+        /* alpha.245: after the first forced ascension, the
+           everyday tap lines come from the cap era's pool
+           (capEraPool in 11-notices.js) — the post-mastery
+           pool has the old controlLines folded into it, so
+           the limitBroken mix that stood here is carried by
+           the pool itself. Before the first cap the pool is
+           null and the draw below is the old one, unchanged. */
+        var eraPool = capEraPool();
+        if(eraPool) sayTap(pickLine(eraPool));
+        else sayTap(randomLines[Math.floor(Math.random()*randomLines.length)]);
+      }
     }
     queueTapRefresh();
   }

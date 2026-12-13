@@ -99,9 +99,20 @@
       var z = zoneFor(bnLog10(state.run.dew));
       if(z > runZone){
         runZone = z;
-        if(z === 1) sayPriority(pickLine(growthLines));
-        else if(z === 2) sayPriority(pickLine(deepLines));
-        else if(z === 3) sayPriority(pickLine(uneaseLines));
+        /* alpha.245: while a post-cap dialogue scene stands,
+           the scene holds the bubble, so the zone-entry lines
+           are held off — on a strong save the fresh run climbs
+           back through the zones within seconds of the cap,
+           and these would otherwise stomp the silence before
+           the player's first action. The zone advance itself
+           is unaffected; only the spoken line is skipped, and
+           the entry lines resume with the next run that climbs
+           without a scene standing. */
+        if(!capDlgActive()){
+          if(z === 1) sayPriority(pickLine(growthLines));
+          else if(z === 2) sayPriority(pickLine(deepLines));
+          else if(z === 3) sayPriority(pickLine(uneaseLines));
+        }
         /* Zone 4 (e250+) has no entry line of its own since
            alpha.234 removed the critical staging; the faint-unease
            flag lines stay with zone 3, exactly as before. */
@@ -123,7 +134,18 @@
     }
     /* ---- ambient lines when the forest has been quiet ---- */
     if(now - lastSayAt > 22000 && Math.random() < 0.3){
-      if(state.limitBroken) say(pickLine(controlLines));
+      /* alpha.245: a standing post-cap dialogue scene holds
+         the bubble (the silence, then its opening lines), so
+         ambient lines stay out until the scene completes.
+         After the first cap, the cap era's pool is the
+         everyday ambient voice — the post-mastery pool
+         included, which has the old controlLines folded into
+         it. Before the first cap (era 0) the zone pools below
+         are unchanged. Zone-ENTRY priority lines above stay
+         progress triggers, with one exception: while a scene
+         stands they are held off (see the ceiling block). */
+      if(capDlgActive()){ /* the scene holds the bubble */ }
+      else if(capEra() >= 1) say(pickLine(capEraPool()));
       else if(runZone === 2) say(pickLine(deepLines));
       else if(runZone === 1) say(pickLine(growthLines));
     }

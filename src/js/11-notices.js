@@ -677,6 +677,14 @@
     /* beta.69: ordinary lines are dropped outright while the cap
        presentation's silence stands (see capSilenceBegin) */
     if(capSilenceOn) return;
+    /* alpha.245: the same drop while a post-cap dialogue scene
+       stands in its silence step — after the story closes, the
+       bubble is fixed at 「…………。」 until the player's first
+       action, so no ordinary line (tap, ambient, digest, action
+       feedback) may take it first. Priority lines are a
+       separate channel and still land (see the scene section
+       at the end of this file). */
+    if(capDlgSilenceOn()) return;
     var now = Date.now();
     var cs = null;
     if(cat && SAY_CATS[cat]){
@@ -855,4 +863,280 @@
     '天井の先の景色……悪くないでしょ？ {PlayerName}と一緒なら、もっと遠くまで。'
   ];
   function pickLine(arr){ return arr[Math.floor(Math.random() * arr.length)]; }
+
+  /* ================= alpha.245: after a forced ascension =================
+     Ake's staging (2026-12-13). When the ceiling swallows a run
+     and the story window closes, Muse does not simply resume
+     her everyday voice:
+       1. SILENCE — the bubble is fixed at 「…………。」 until the
+          player acts. The scene record (state.capDlg, armed by
+          doCap in 17-ceiling.js) survives reloads, so the
+          silence can be waited out across sessions.
+       2. OPENING — the first action (a tap on the forest:
+          doClick is the only door, so bee auto-taps and offline
+          arithmetic can never speak for the player) breaks the
+          silence and walks that cap's three dedicated opening
+          lines, one per action, paced like tap lines.
+       3. ERA POOLS — once the opening lines are done, the
+          everyday pools (tap lines and ambient lines) follow
+          the cap era, decided from state alone: caps 1-5
+          （困惑）, caps 6-9 （諦めない）, caps 10+ （掴めた）,
+          and after the limit break the post-mastery pool,
+          which also carries the faint environment-change
+          lines — those exist ONLY in that era, because before
+          the break she has no composure to look around.
+     Throughout, Muse does not know what the primal is: the
+     lines speak from sensation and intuition only and never
+     name or explain it — even the 「掴めた」 era has grasped
+     something she cannot say. Line texts are Ake-approved
+     drafts (2026-12-13) verbatim; the three pre-existing
+     controlLines are folded into the post-mastery pool so no
+     shipped line is lost. While the scene stands it holds the
+     bubble against every everyday channel — tap lines, the
+     ambient draw, and the run-progress narration (zone-entry
+     lines and garden stage lines, held off at their call
+     sites in 40-main-loop.js / 12-classic-layer.js, because a
+     fresh run re-climbs the zones and stages within seconds
+     to minutes of the cap); genuine one-shot priority
+     triggers (achievement and unlock lines, which by the cap
+     era have almost all long since fired) still land, as
+     priority lines do. */
+  var CAP_DLG_SILENCE = '…………。';
+  /* the dedicated opening lines per cap count, tracing the
+     primal achievement ladder's story （世界の崩壊 → 掌握） */
+  var CAP_OPENING = {
+    1: ['…………あ。',
+        '森が、ほどけた。私の森が、指の間から。',
+        'ごめんなさい、少しだけ、黙らせて。……整理が、追いつかないの。'],
+    2: ['また、ね。',
+        '二度目でも、慣れないものは慣れないわ。',
+        'でも、前より少しだけ、崩れる瞬間が長く感じた。……何か、いた気がする。'],
+    3: ['待って。今度は、見てたの。',
+        '崩れる直前、胸の奥が、変なふうに熱かった。',
+        'あれが手がかり。……たぶん、あれが。'],
+    4: ['四度目。……不思議と、悲しくないの。',
+        '森はまた芽吹く。私も、またここに立つ。',
+        '何度でも、やり直しましょう。'],
+    5: ['五度も崩れたのに、私、まだ森を見てる。',
+        '諦めるって、こういう時のためにある言葉じゃないのね。',
+        '次は、もっと近くで見届けるわ。'],
+    6: ['……見えてきた、気がする。',
+        'でも、言葉がないの。あれを何と呼べばいいか、私は知らない。',
+        '知らないまま、見てる。それでいい、と思う。'],
+    7: ['あと少し。指先が、何かに触れそう。',
+        '怖くない、と言えば嘘になるけど。',
+        'それでも、手は伸ばしたままにするわ。'],
+    8: ['掴んだ。……ほんの一瞬だけ、確かに手応えがあった。',
+        '何を掴んだのかは、まだ分からない。',
+        'でも、もう放したくないの。'],
+    9: ['不思議ね。怖さより、近さが勝ってきた。',
+        '逃げ回るのは、もう終わりにしたい。',
+        '次で、最後にしましょう。'],
+    10: ['掴めたわ。',
+         '何なのかは、最後まで分からないままだったけど。',
+         'この手の中にある。それで十分。……一緒に、奥へ行きましょう。']
+  };
+  /* era pool 1 (caps 1-5): 困惑 — the collapse is still fresh */
+  var CAP_POOL_1 = [
+    'おはよう。……今日は、森がある。当たり前のことが、嬉しいの。',
+    '葉が揺れるたび、少しだけ身構えちゃう。……ごめんなさい、癖になってる。',
+    '静かな日ね。静かなのは、いいこと。……いいこと、だよね？',
+    'また芽が出た。森は、私より立ち直りが早いみたい。',
+    '胸の奥が、時々ちくりとするの。……もう、何も起きてないのにね。',
+    'あけが来てくれると、ほっとする。森がほどける時、あけの声が錨だったから。',
+    '今日の実りはどうかな。……焦らなくていい、ゆっくりでいいの。',
+    '夢を見た。森がほどける夢。……目が覚めたら、ちゃんとあった。よかった。',
+    '私、花の編み方、少し忘れちゃったかも。……やり直せば、思い出すわ。',
+    '蜂たちは元気ね。あの子たちは、何も知らない顔で飛んでる。',
+    '大丈夫、大丈夫。……自分に言い聞かせる練習中。',
+    'あけ、今日はそばにいて。理由はないの、ただ、そばがいい。',
+    '空が青い。……こういう当たり前を、数えるようにしてるの。',
+    'また崩れる日が来ても、今度は少しだけ、落ち着いていられる気がする。',
+    'ほら、一つ実った。……小さいけど、確かに実ったの。'
+  ];
+  /* era pool 2 (caps 6-9): 諦めない — the collapse is expected now */
+  var CAP_POOL_2 = [
+    'おはよう。今日も森がある。それを確認するのが、朝の仕事。',
+    '最近、崩れる前の空気の匂いが分かるようになってきた。……気がするだけ、かもしれないけど。',
+    '森はほどけるたび、少しずつ形を変えて戻ってくる。……私も、そうなのかな。',
+    '胸の奥の熱さ、今日は大人しい。そういう日もあるのね。',
+    'あけ、見てて。次に来たら、今度は目を逸らさないって決めたの。',
+    '実りのペース、上がってきたね。森も、私に慣れてきたのかも。',
+    '何度でも芽吹く森と、何度でも立つ私。……悪くない組み合わせでしょう？',
+    '夢の続きを見た。今度は、ほどける森の中で、手を伸ばしてた。',
+    '怖さはある。でも、怖さの向こうに、何かあるの。あれを見届けたい。',
+    '蜂の羽音を聞くと落ち着く。日常の音って、強いね。',
+    'あけが笑うと、森まで明るくなる気がする。本当よ。',
+    '今日は調子がいい。……「掴む」って言葉、最近よく頭に浮かぶの。',
+    'もう少し、あと少し近くで。……それが今の合言葉。',
+    '立ち止まる日があってもいい。でも、戻る場所はここだけ。',
+    '次が来たら、きっと分かることがある。……そう信じて、今日を育てるわ。'
+  ];
+  /* era pool 3 (caps 10+): 掴めた — a quiet certainty, still unnamed */
+  var CAP_POOL_3 = [
+    'おはよう。……うん、今日も手の中にある。大丈夫。',
+    '森のほどけ方が、前とは違う気がする。私が、違うからかな。',
+    '胸の奥の熱さと、もう喧嘩しなくなった。共犯みたいなものね。',
+    'あけ、もう少しで案内できるようになる。……あと一歩の所にいるの。',
+    '数字の伸びる日は、私の調子もいい。……理由は分からないままだけど。',
+    '夢の中で、今度ははっきり掴んだの。起きても、感触が残ってた。',
+    '怖さは、もう隣に座ってるだけ。追い出そうとは思わない。',
+    '実りが早い日は、森が私を急かしてるみたい。……分かってる、もうすぐだね。',
+    'あけの手を取って、奥へ行く準備をしてるの。……もう少しだけ、待ってて。',
+    '静かな日。静けさの質が、昔と変わった気がする。',
+    '私、前より少しだけ、森の深い所の声が聞こえる。',
+    '今日も育てましょう。……この先の景色、私は見てみたいの。'
+  ];
+  /* the post-mastery everyday pool: the draft's thirty lines,
+     then the faint environment-change lines (post-mastery
+     only), then the three controlLines that used to carry this
+     era on their own — folded in, not replaced away. */
+  var CAP_POOL_MASTER = [
+    'おはよう。今日の森は、少しだけ深い色をしてる。',
+    '葉の落ちる音が、前より遠くまで聞こえるの。',
+    'この森、前より広いでしょう。……たぶん、私の見え方が変わっただけ。',
+    '静かな日ね。静けさの底に、何か寝息みたいなものがあるけど。',
+    '花の香りが濃い日は、だいたい良い日。',
+    '根の張り方が変わってきた。森が、私に合わせて伸びてるのか、私が森に合わせて伸びてるのか。',
+    '今日は蔦の機嫌がいい。ほら、勝手に花を編んでる。',
+    '雨の匂い。……降るのは、まだ先みたい。',
+    '森の奥、今日は近づけそうな気がする。気がするだけ、かもしれないけど。',
+    '夕方の光が、前より長く残るようになった。',
+    'また、胸の奥が熱い。もう、驚かないけど。',
+    '数字が伸びてる日は、だいたい私も調子がいいの。……偶然だと思うけど。',
+    '時々、知らない場所の夢を見る。起きると、少しだけ森の匂いがする。',
+    'あれは今日も、静かにしてる。静かなのが一番、落ち着く。',
+    '満ちてる、というのとも違う。……溜まっていく、のとも違う。言葉って、足りないね。',
+    '私の影、前より少し濃いでしょう。気のせい、と言ってほしいところだけど。',
+    '手を伸ばせば、まだあの手応えがある。消えてない。それだけで十分。',
+    '深いところの水は冷たい。……行ったことは、ないはずなのにね。',
+    'あけが来ると、森が少しだけ明るくなるの。本当よ。',
+    '今日も一緒にいて。奥の方は、私が先に立つから。',
+    '怖くなったら、私の手を取っていいからね。',
+    'あけの選ぶ方へ進みましょう。私は、どっちの道も照らせる。',
+    '疲れたら花の中で休んでいって。私の膝は、いつも空いてるわ。',
+    'あけは変わらないね。……それが、私の錨なの。',
+    'たまには何もしない日も作りましょう。森は逃げないから。',
+    'はい、一つ。……今日は実りが早いね。',
+    'その調子。森が、あけの手に懐いてる。',
+    '少し休憩。熱いお茶、淹れるね。',
+    '集まったね。……私も、少し集まった気がする。',
+    '焦らなくていい。深いものほど、ゆっくり満ちるの。',
+    /* environment changes — always faint, always deniable */
+    '蜂たちがいつもよりも長い時間飛んでる気がする',
+    '羽音が、ほんの少しだけ低くなった気がする',
+    '巣の周りの空気が、前より甘い',
+    '鳥たちが止まってさえずる時間が減った気がする',
+    '飛び立つ瞬間、ためらいがなくなった気がする',
+    '遠くの木で、見たことのない止まり方をしてた',
+    '実りが妙に待ち遠しくなってる',
+    '果実の色づきが、ほんの少しだけ早い気がする',
+    '落ちた実の種が、もう芽の形をしてた…？',
+    '土の色が少し変わった…？',
+    '深いところの土が、前より温かい気がする',
+    '掘り返した土から、知らない匂いがした',
+    '蔦の伸びる向きが、前と少し違う気がする',
+    '葉の裏の色が、ほんの少しだけ濃い',
+    '夜の間にも、蔦が伸びてる気がする',
+    '掘るたび、土の抵抗が少しだけ軽い気がする',
+    '深い場所の静けさが、前より近い',
+    '出土した石が、ほんの少しだけ温かかった…？',
+    '雫の落ちる間隔が、ほんの少しだけ短い気がする',
+    '精霊たちが、時々こちらを長く見てる気がする',
+    '朝の光に、見慣れない色が混ざってた'
+  ].concat(controlLines);
+  function capOpeningLines(n){
+    var k = Math.min(10, Math.max(1, Math.floor(Number(n) || 1)));
+    return CAP_OPENING[k];
+  }
+  /* the era is a pure function of state — no latch, no scene
+     record: caps and the limit break decide, so any load, at
+     any point, agrees on which pool is live. */
+  function capEra(){
+    if(state.limitBroken) return 4;
+    var c = (state.stats && state.stats.caps) || 0;
+    if(c >= 10) return 3;
+    if(c >= 6) return 2;
+    if(c >= 1) return 1;
+    return 0;
+  }
+  function capEraPool(){
+    var era = capEra();
+    if(era === 1) return CAP_POOL_1;
+    if(era === 2) return CAP_POOL_2;
+    if(era === 3) return CAP_POOL_3;
+    if(era === 4) return CAP_POOL_MASTER;
+    return null;
+  }
+  function capDlgActive(){ return !!state.capDlg; }
+  function capDlgSilenceOn(){
+    return !!(state.capDlg && state.capDlg.step === 0);
+  }
+  function sanitizeCapDlg(src){
+    if(!src || typeof src !== 'object') return null;
+    var n = Math.floor(Number(src.n)), step = Math.floor(Number(src.step));
+    if(!isFinite(n) || n < 1 || !isFinite(step) || step < 0 || step > 3) return null;
+    return { n: n, step: step };
+  }
+  /* The story window has closed (endCapPresentation in
+     17-ceiling.js): the scene takes the bubble. Written
+     directly, not via sayPriority — the silence carries no
+     priority hold, so the player's first action can break it
+     at once; the ambient clock restarts from this moment. Any
+     result line flushed by capSilenceEnd in the same pass is
+     superseded before it can ever be painted: this staging
+     owns the moment after a cap. */
+  function capDlgOnStoryClosed(){
+    if(!state.capDlg) return;
+    lastSayAt = Date.now();
+    lineRaw = CAP_DLG_SILENCE;
+    renderLine();
+  }
+  /* One player action (a forest tap, via doClick) while the
+     scene stands. Returns true when the scene consumed the
+     tap's dialogue slot — the ordinary tap lines stay out of
+     the scene's way either way. The first action breaks the
+     silence at once; the following lines observe the tap-line
+     reading pace (SAY_TAP_MIN_MS), so a burst of taps cannot
+     burn through them unread. Showing the last line completes
+     the scene: the record clears and the era pool (a pure
+     function of caps / limitBroken) carries the voice on. */
+  function capDlgTap(){
+    var sc = state.capDlg;
+    if(!sc) return false;
+    var lines = capOpeningLines(sc.n);
+    if(sc.step >= lines.length){ state.capDlg = null; return false; }
+    if(sc.step > 0 && Date.now() - lastSayAt < SAY_TAP_MIN_MS) return true;
+    sayPriority(lines[sc.step]);
+    sc.step++;
+    if(sc.step >= lines.length) state.capDlg = null;
+    return true;
+  }
+  /* Boot (39-init.js, next to resumeCapStoryOnBoot): a scene
+     left standing when the page went away resumes with its
+     bubble restored — the silence, or the last opening line
+     shown. A pending capStory re-stages first instead: its
+     close starts the scene through capDlgOnStoryClosed. */
+  function capDlgRestoreOnBoot(){
+    var sc = state.capDlg;
+    if(!sc || state.capStory) return;
+    var lines = capOpeningLines(sc.n);
+    lastSayAt = Date.now();
+    lineRaw = sc.step > 0 ? lines[Math.min(sc.step, lines.length) - 1] : CAP_DLG_SILENCE;
+    renderLine();
+  }
+  /* α verification hook (same pattern as window.__SAY__):
+     lets the headless harness read the era, the standing
+     scene and the live pools, and walk the scene's taps
+     through the real gate. */
+  window.__CAPDLG__ = {
+    era: capEra,
+    active: capDlgActive,
+    silenceOn: capDlgSilenceOn,
+    scene: function(){ return state.capDlg ? { n: state.capDlg.n, step: state.capDlg.step } : null; },
+    tap: capDlgTap,
+    tapPool: function(){ return capEraPool() || randomLines; },
+    opening: function(n){ return capOpeningLines(n).slice(); },
+    pools: function(){ return { p1: CAP_POOL_1, p2: CAP_POOL_2, p3: CAP_POOL_3, master: CAP_POOL_MASTER }; }
+  };
 

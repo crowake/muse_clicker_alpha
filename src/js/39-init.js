@@ -134,6 +134,13 @@
        re-stages the dark, silent moment — it never settles twice
        (see resumeCapStoryOnBoot in 17-ceiling.js). */
     resumeCapStoryOnBoot();
+    /* alpha.245: a post-cap dialogue scene left standing when
+       the page went away resumes with its bubble restored —
+       the silence, or the last opening line shown
+       (capDlgRestoreOnBoot in 11-notices.js). A pending
+       capStory re-staged itself just above instead; its close
+       starts the scene, so the restore steps aside for it. */
+    capDlgRestoreOnBoot();
     /* initialisation (incl. the offline simulation above) is done:
        sounds from here on are live play, so the boot mute lifts.
        Pre-gesture sounds are still dropped by the unlock gate in

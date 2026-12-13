@@ -591,6 +591,15 @@
       var capStoryIn = sanitizeCapStory(data.capStory);
       if(capStoryIn) d.capStory = capStoryIn;
     }
+    /* alpha.245: the post-cap dialogue scene (11-notices.js)
+       rides the standard pipeline instead: it IS declared in
+       defaultState, so the merge above already backfilled null
+       for saves that never met the ceiling; here a live scene
+       is shape-checked and carried on EVERY load, imports
+       included — unlike the presentation record above, the
+       scene is a state of the forest (where Muse's voice
+       stands after the cap), not of the device that staged it. */
+    d.capDlg = sanitizeCapDlg(data.capDlg);
     return normalizeSave(d);
   }
   function tryParseSave(raw){
