@@ -953,22 +953,71 @@
      never speaks of numbers — numbers are the player's
      sight, not hers. Line texts are Ake-approved drafts
      (2026-12-13) verbatim, the last one Ake's own. */
-  var CAP_POOL_0 = [
-    '最近、森が少し暗くなった気がするの。木漏れ日が、届きにくくなったみたい。',
-    '靄の日が増えたわね。この森で、こんなに続くのは珍しい。',
-    'なんだか、胸の奥がざわつくの。理由は分からないんだけど。',
-    '蜂たちが、ときどき一斉に止まるの。何かを聞いてるみたいに。',
-    '暗い所を見てると、目が離せなくなることがあるの。困ったわね。',
-    '今日の森は静かすぎる気がする。静かなのは好きなはずなのに。',
-    '靄の向こうに、何かいる気がすることがあるの。気のせいだとは思うけど。',
-    '実りの色が、少しだけ深くなった気がする。悪いことじゃないはずなのに。',
-    '眠りが浅いの。森の夢ばかり見る……内容は、起きると忘れちゃう。',
-    '土の匂いが変わった気がするの。濃くなった、というか。',
-    'ねえ、あけ。最近、見られてる感じがすることはない？ ……ううん、なんでもない。',
-    '鳥の声が遠いの。いつもの枝にいるはずなのにね。',
-    '大丈夫、私はここにいるわ。……私が言い聞かせてるのは、どっちにかしらね。',
-    '得体のしれない力が…蠢いている気がするの。'
+  /* alpha.251: the discovered pool is staged by the same
+     band progress t the approach presentation reads
+     (ceilingBandT in 17-ceiling.js — one formula, two
+     readers). Ake (2026-12-14): as the ceiling approaches,
+     the lines should change in stages too, so sight and
+     voice climb the same slope. The split follows the
+     presentation's own seams: stage 1 while t = 0 (the
+     run still below the band's floor — the faintest
+     unease), stage 2 through the darkening band
+     (0 < t < 0.5), stage 3 through the fog band
+     (0.5 <= t < 0.85), stage 4 in the deepest stretch
+     (t >= 0.85) — short, sparse, the register just
+     before the silence. The stage is run-scoped (t reads
+     run.dew), so a voluntary ascension returns the voice
+     to stage 1; that is the spec, not a leak. The era
+     pools (caps >= 1) take no staging yet — the pure
+     function below is shaped so a stage can be added
+     there later the same way. Lines are the Ake-approved
+     staged draft (2026-12-14) verbatim: the alpha.248
+     fourteen redistributed with no line in two stages,
+     plus four new deepest-stage lines and Ake's own. */
+  var CAP_POOL_0_STAGES = [
+    /* stage 1 (t = 0): the faintest unease */
+    [
+      'なんだか、胸の奥がざわつくの。理由は分からないんだけど。',
+      '今日の森は静かすぎる気がする。静かなのは好きなはずなのに。',
+      '実りの色が、少しだけ深くなった気がする。悪いことじゃないはずなのに。',
+      '土の匂いが変わった気がするの。濃くなった、というか。'
+    ],
+    /* stage 2 (0 < t < 0.5): the darkening band */
+    [
+      '最近、森が少し暗くなった気がするの。木漏れ日が、届きにくくなったみたい。',
+      '蜂たちが、ときどき一斉に止まるの。何かを聞いてるみたいに。',
+      '眠りが浅いの。森の夢ばかり見る……内容は、起きると忘れちゃう。',
+      '鳥の声が遠いの。いつもの枝にいるはずなのにね。'
+    ],
+    /* stage 3 (0.5 <= t < 0.85): the fog band */
+    [
+      '靄の日が増えたわね。この森で、こんなに続くのは珍しい。',
+      '暗い所を見てると、目が離せなくなることがあるの。困ったわね。',
+      '靄の向こうに、何かいる気がすることがあるの。気のせいだとは思うけど。',
+      'ねえ、あけ。最近、見られてる感じがすることはない？ ……ううん、なんでもない。',
+      '大丈夫、私はここにいるわ。……私が言い聞かせてるのは、どっちにかしらね。'
+    ],
+    /* stage 4 (t >= 0.85): the deepest stretch */
+    [
+      'なにか、近づいてる気がするの。',
+      '暗い……。目を逸らしたら、負ける気がする。',
+      'あけ、そばにいて。……理由は、ないの。',
+      '息が、浅くなる。森全体が、止まってるみたい。',
+      '得体のしれない力が…蠢いている気がするの。'
+    ]
   ];
+  /* the discovered stage's depth, 1..4 — a pure function
+     of the shared band progress, exactly the seams the
+     draft names. ceilingBandT is 0 while a cap
+     presentation stands, but the scene owns the bubble
+     then, so the pool is never drawn in that state. */
+  function capDiscStage(){
+    var t = ceilingBandT();
+    if(t <= 0) return 1;
+    if(t < 0.5) return 2;
+    if(t < 0.85) return 3;
+    return 4;
+  }
   /* era pool 1 (caps 1-5): 困惑 — the collapse is still fresh */
   var CAP_POOL_1 = [
     'おはよう。……今日は、森がある。当たり前のことが、嬉しいの。',
@@ -1109,7 +1158,7 @@
     if(era === 2) return CAP_POOL_2;
     if(era === 3) return CAP_POOL_3;
     if(era === 4) return CAP_POOL_MASTER;
-    if(era === 0 && capDiscoveredStage()) return CAP_POOL_0;
+    if(era === 0 && capDiscoveredStage()) return CAP_POOL_0_STAGES[capDiscStage() - 1];
     return null;
   }
   function capDlgActive(){ return !!state.capDlg; }
@@ -1182,6 +1231,7 @@
     tapPool: function(){ return capEraPool() || randomLines; },
     opening: function(n){ return capOpeningLines(n).slice(); },
     discovered: capDiscoveredStage,
-    pools: function(){ return { p0: CAP_POOL_0, p1: CAP_POOL_1, p2: CAP_POOL_2, p3: CAP_POOL_3, master: CAP_POOL_MASTER }; }
+    discStage: capDiscStage,
+    pools: function(){ return { p0: CAP_POOL_0_STAGES[0].concat(CAP_POOL_0_STAGES[1], CAP_POOL_0_STAGES[2], CAP_POOL_0_STAGES[3]), p0stages: CAP_POOL_0_STAGES, p1: CAP_POOL_1, p2: CAP_POOL_2, p3: CAP_POOL_3, master: CAP_POOL_MASTER }; }
   };
 
