@@ -274,8 +274,30 @@
      fog's first step), so an invisible canvas costs no
      frames. Pointer events never land here either. */
   #ceilFog{position:fixed;top:-4%;left:-4%;width:108%;height:108%;opacity:0;pointer-events:none;transition:opacity .8s linear;z-index:114;}
-  #ceilFog.ceil-fog-on{animation:ceilFogDrift 90s ease-in-out infinite alternate;}
-  @keyframes ceilFogDrift{from{transform:translate3d(-1.1%,-.7%,0);}to{transform:translate3d(1.1%,.7%,0);}}
+  /* alpha.250: the drift gains a pulse of its own (Ake
+     2026-12-14: the approach read as a still picture — 「暗く
+     なるだけ」). The travel and the period are no longer
+     constants: the driver (updateCeilingDark in
+     17-ceiling.js) writes --ceilFogAmpX / --ceilFogAmpY /
+     --ceilFogDriftDur from the fog's own progress u on the
+     same quantized steps that move the opacity, so the
+     mist drifts wider and quicker the nearer the ceiling
+     stands. Still transform and opacity only — the canvas
+     is never repainted, and the animation exists only
+     while .ceil-fog-on stands. */
+  #ceilFog.ceil-fog-on{animation:ceilFogDrift var(--ceilFogDriftDur,34s) ease-in-out infinite alternate;}
+  @keyframes ceilFogDrift{from{transform:translate3d(calc(var(--ceilFogAmpX,1.1%) * -1),calc(var(--ceilFogAmpY,.7%) * -1),0);}to{transform:translate3d(var(--ceilFogAmpX,1.1%),var(--ceilFogAmpY,.7%),0);}}
+  /* alpha.250: the deep band breathes. Past t = 0.8 the
+     darkness itself slowly swells and settles — a second,
+     plain black veil (#ceilBreath, between #ceilDark and
+     #ceilFog at the same z) whose opacity a long, small
+     CSS cycle raises and lowers. Not a flicker: an 11s
+     ease-in-out swell of at most +.05 over the standing
+     dark. The driver only toggles the class at the band's
+     edge; the cycle itself costs no script at all. */
+  #ceilBreath{position:fixed;inset:0;background:#010403;opacity:0;pointer-events:none;transition:opacity .8s linear;z-index:114;}
+  #ceilBreath.ceil-breath-on{animation:ceilBreathSwell 11s ease-in-out infinite alternate;}
+  @keyframes ceilBreathSwell{from{opacity:0;}to{opacity:.05;}}
   /* alpha.246: the beast's eyes — the cap presentation's climax
      beat (beginCapPresentation in 17-ceiling.js). A pair of
      ordinary beast eyes, no body, opening in the full dark

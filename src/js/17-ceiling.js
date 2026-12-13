@@ -536,11 +536,51 @@
   var CEIL_FOG_MAX = 0.62;
   var ceilFogShown = -1;
   var ceilFogPainted = false;
-  function ceilingFogOpacity(){
+  function ceilingFogU(){
     var t = ceilingBandT();
     if(t <= CEIL_FOG_START_T) return 0;
     var u = (t - CEIL_FOG_START_T) / (1 - CEIL_FOG_START_T);
+    return u > 1 ? 1 : u;
+  }
+  function ceilingFogOpacity(){
+    var u = ceilingFogU();
+    if(u <= 0) return 0;
     return Math.round(CEIL_FOG_MAX * Math.pow(u, 1.6) * 50) / 50;
+  }
+  /* ---- alpha.250: the approach breathes ----
+     Ake (2026-12-14): the approach read as a still picture
+     — 「暗くなるだけ？動的エフェクトなし？」 Two motions,
+     both pure presentation and both ridden on seats that
+     already exist, so the standing scene still costs no
+     per-frame work:
+     (1) The fog's drift (a CSS transform animation on the
+     once-painted canvas) was a fixed 90s sway — too slow
+     to see. Its period and travel now follow the fog's
+     own progress u: the driver below writes the CSS
+     variables the keyframes read, on the same quantized
+     steps that move the fog's opacity. Far out the mist
+     barely stirs (34s period, ±1.1% travel); near the
+     ceiling it drifts wide and quick (12s, ±2.6%) — the
+     weather itself hurrying as the end of the band nears.
+     (2) In the band's deep stretch (t ≥ 0.8, PROVISIONAL)
+     the darkness breathes: a second black veil
+     (#ceilBreath) runs a slow, small CSS opacity cycle
+     (11s, at most +.05) over the standing dark — a swell,
+     never a flicker. The driver only toggles its class at
+     the band's edge; when the gates fall (the cap takes
+     the screen, the limit breaks) the class falls with
+     them and the cap's own staging owns the dark. */
+  var CEIL_FOG_DRIFT_DUR_FAR = 34, CEIL_FOG_DRIFT_DUR_NEAR = 12;
+  var CEIL_FOG_AMP_X_FAR = 1.1, CEIL_FOG_AMP_X_NEAR = 2.6;
+  var CEIL_FOG_AMP_Y_FAR = 0.7, CEIL_FOG_AMP_Y_NEAR = 1.6;
+  var CEIL_BREATH_START_T = 0.8;
+  var ceilBreathShown = false;
+  function ceilFogDriftParams(u){
+    return {
+      dur: CEIL_FOG_DRIFT_DUR_FAR + (CEIL_FOG_DRIFT_DUR_NEAR - CEIL_FOG_DRIFT_DUR_FAR) * u,
+      ax: CEIL_FOG_AMP_X_FAR + (CEIL_FOG_AMP_X_NEAR - CEIL_FOG_AMP_X_FAR) * u,
+      ay: CEIL_FOG_AMP_Y_FAR + (CEIL_FOG_AMP_Y_NEAR - CEIL_FOG_AMP_Y_FAR) * u
+    };
   }
   function paintCeilFog(){
     var cv = $('ceilFog');
@@ -582,7 +622,19 @@
         if(f > 0 && !ceilFogPainted) paintCeilFog();
         fel.style.opacity = f > 0 ? String(f) : '';
         fel.classList.toggle('ceil-fog-on', f > 0);
+        if(f > 0){
+          var dp = ceilFogDriftParams(ceilingFogU());
+          fel.style.setProperty('--ceilFogDriftDur', dp.dur.toFixed(1) + 's');
+          fel.style.setProperty('--ceilFogAmpX', dp.ax.toFixed(2) + '%');
+          fel.style.setProperty('--ceilFogAmpY', dp.ay.toFixed(2) + '%');
+        }
       }
+    }
+    var bOn = ceilingBandT() >= CEIL_BREATH_START_T;
+    if(bOn !== ceilBreathShown){
+      ceilBreathShown = bOn;
+      var bel = $('ceilBreath');
+      if(bel) bel.classList.toggle('ceil-breath-on', bOn);
     }
   }
   var capEyesTimers = [];
