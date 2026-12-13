@@ -107,8 +107,20 @@
            the player's first action. The zone advance itself
            is unaffected; only the spoken line is skipped, and
            the entry lines resume with the next run that climbs
-           without a scene standing. */
-        if(!capDlgActive()){
+           without a scene standing.
+           alpha.249 (Ake's ruling, option B of the first-time
+           audit): the zone-entry lines speak in the register
+           of noticing something for the first time, so they
+           belong to the 0th era only — once the first forced
+           ascension has happened (caps >= 1), Muse knows this
+           feeling, and the band's voice is the cap era pool's
+           alone. The gate is capEra() itself: this block only
+           runs while the limit is unbroken, where era 0 is
+           exactly caps === 0. As with the scene hold, the zone
+           advance is unaffected; only the spoken line is
+           skipped. After the limit break this whole block no
+           longer runs, exactly as before. */
+        if(!capDlgActive() && capEra() === 0){
           if(z === 1) sayPriority(pickLine(growthLines));
           else if(z === 2) sayPriority(pickLine(deepLines));
           else if(z === 3) sayPriority(pickLine(uneaseLines));
