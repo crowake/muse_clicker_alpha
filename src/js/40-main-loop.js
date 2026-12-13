@@ -153,9 +153,14 @@
          it. Before the first cap (era 0) the zone pools below
          are unchanged. Zone-ENTRY priority lines above stay
          progress triggers, with one exception: while a scene
-         stands they are held off (see the ceiling block). */
+         stands they are held off (see the ceiling block).
+         alpha.248: the draw reads capEraPool() itself, so
+         the discovered stage (gift bought, caps still 0)
+         speaks its own pool here too, through the same seat
+         as the eras; era 0 without discovery still falls
+         through to the zone pools, unchanged. */
       if(capDlgActive()){ /* the scene holds the bubble */ }
-      else if(capEra() >= 1) say(pickLine(capEraPool()));
+      else if(capEraPool()) say(pickLine(capEraPool()));
       else if(runZone === 2) say(pickLine(deepLines));
       else if(runZone === 1) say(pickLine(growthLines));
     }

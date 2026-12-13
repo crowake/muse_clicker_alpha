@@ -493,22 +493,97 @@
   var CEIL_DARK_FLOOR_LOG = 250;
   var CEIL_DARK_MAX = 0.82;
   var ceilDarkShown = -1;
-  function ceilingDarkOpacity(){
+  /* the band's progress, shared by both approach stages
+     (alpha.248): 0 outside the staging's gates — the cap
+     presentation standing, the limit broken, the gift not
+     yet bought, or the run at or below the band's floor. */
+  function ceilingBandT(){
     if(capInProgress || state.limitBroken) return 0;
     if(!(state.stats && state.stats.primalBought)) return 0;
     if(!state.run || !state.run.dew) return 0;
     var L = bnLog10(state.run.dew);
     if(L === -Infinity || L <= CEIL_DARK_FLOOR_LOG) return 0;
     var t = (L - CEIL_DARK_FLOOR_LOG) / (CAP_LOG - CEIL_DARK_FLOOR_LOG);
-    if(t > 1) t = 1;
-    return Math.round(CEIL_DARK_MAX * Math.pow(t, 2.2) * 50) / 50;
+    return t > 1 ? 1 : t;
   }
+  function ceilingDarkOpacity(){
+    return Math.round(CEIL_DARK_MAX * Math.pow(ceilingBandT(), 2.2) * 50) / 50;
+  }
+  /* ---- alpha.248: the approach's second stage — fog ----
+     Ake (2026-12-13): 「始まったらまず暗く。そして進むと
+     靄がかかり…」 — the darkening is only the first stage.
+     In the band's latter half the darkness itself gains
+     weather: the primal's grain fog (#ceilFog, a canvas
+     painted ONCE with primalFogGrainPattern — the same
+     grain the cap scene's fog and the primal pane speak)
+     creeps over the dimmed world and thickens toward the
+     ceiling, so the cap presentation's own fog reads as a
+     continuation of weather already standing, not a new
+     effect arriving from nowhere. Updates are opacity and
+     transform only — the canvas is never repainted per
+     frame (the primal tree fog's lesson); a slow CSS drift
+     (transform, gated by the .ceil-fog-on class) gives the
+     standing mist its breath.
+     Band (PROVISIONAL): the fog's progress u starts at
+     t = 0.5 (L ≈ 279.1) and rises as CEIL_FOG_MAX × u^1.6
+     to the ceiling, quantized to the same 0.02 steps as
+     the darkening and driven from the same tick seat. The
+     gates are the darkening's own (ceilingBandT), so the
+     fog yields the moment the cap presentation takes the
+     screen — its grain fog fades in over this one's
+     fade-out, one weather handing over to itself. */
+  var CEIL_FOG_START_T = 0.5;
+  var CEIL_FOG_MAX = 0.62;
+  var ceilFogShown = -1;
+  var ceilFogPainted = false;
+  function ceilingFogOpacity(){
+    var t = ceilingBandT();
+    if(t <= CEIL_FOG_START_T) return 0;
+    var u = (t - CEIL_FOG_START_T) / (1 - CEIL_FOG_START_T);
+    return Math.round(CEIL_FOG_MAX * Math.pow(u, 1.6) * 50) / 50;
+  }
+  function paintCeilFog(){
+    var cv = $('ceilFog');
+    if(!cv) return;
+    var W = window.innerWidth, H = window.innerHeight;
+    if(W <= 0 || H <= 0) return;
+    /* the element box is oversized by the CSS (108%) so
+       the drift never uncovers an edge; the bitmap is
+       painted at half scale — the grain's soft blotches
+       lose nothing the eye can catch, and the standing
+       canvas stays cheap to composite. No clearing is
+       punched: she is not swallowed yet; the whole world
+       simply gets misty. */
+    var S = 0.5, BW = Math.round(W * 1.08), BH = Math.round(H * 1.08);
+    cv.width = Math.round(BW * S);
+    cv.height = Math.round(BH * S);
+    var ctx = cv.getContext('2d');
+    ctx.setTransform(S, 0, 0, S, 0, 0);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = 'rgba(4,6,5,0.99)';
+    ctx.fillRect(0, 0, BW, BH);
+    ctx.fillStyle = primalFogGrainPattern(ctx);
+    ctx.fillRect(0, 0, BW, BH);
+    ceilFogPainted = true;
+  }
+  window.addEventListener('resize', function(){ if(ceilFogShown > 0){ ceilFogPainted = false; paintCeilFog(); } });
   function updateCeilingDark(){
     var o = ceilingDarkOpacity();
-    if(o === ceilDarkShown) return;
-    ceilDarkShown = o;
-    var el = $('ceilDark');
-    if(el) el.style.opacity = o > 0 ? String(o) : '';
+    if(o !== ceilDarkShown){
+      ceilDarkShown = o;
+      var el = $('ceilDark');
+      if(el) el.style.opacity = o > 0 ? String(o) : '';
+    }
+    var f = ceilingFogOpacity();
+    if(f !== ceilFogShown){
+      ceilFogShown = f;
+      var fel = $('ceilFog');
+      if(fel){
+        if(f > 0 && !ceilFogPainted) paintCeilFog();
+        fel.style.opacity = f > 0 ? String(f) : '';
+        fel.classList.toggle('ceil-fog-on', f > 0);
+      }
+    }
   }
   var capEyesTimers = [];
   function clearCapEyes(){

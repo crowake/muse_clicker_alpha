@@ -260,6 +260,22 @@
      0.02 steps into a continuous creep. Pointer events never
      land here: the dimming is weather, not a wall. */
   #ceilDark{position:fixed;inset:0;background:#010403;opacity:0;pointer-events:none;transition:opacity .8s linear;z-index:114;}
+  /* alpha.248: the approach's second stage — grain fog over
+     the darkening (updateCeilingDark in 17-ceiling.js). The
+     canvas is painted ONCE with the primal grain
+     (primalFogGrainPattern, the cap fog's own language) and
+     only its opacity (driven, quantized, the same .8s linear
+     transition as the dark) and a slow transform drift ever
+     move; nothing repaints per frame. It shares the dark's
+     z (114) and stands above it by document order. The box
+     is oversized (inset -4% / 108%) so the drift's travel
+     never uncovers an edge, and the drift runs only while
+     .ceil-fog-on stands (the driver toggles it with the
+     fog's first step), so an invisible canvas costs no
+     frames. Pointer events never land here either. */
+  #ceilFog{position:fixed;top:-4%;left:-4%;width:108%;height:108%;opacity:0;pointer-events:none;transition:opacity .8s linear;z-index:114;}
+  #ceilFog.ceil-fog-on{animation:ceilFogDrift 90s ease-in-out infinite alternate;}
+  @keyframes ceilFogDrift{from{transform:translate3d(-1.1%,-.7%,0);}to{transform:translate3d(1.1%,.7%,0);}}
   /* alpha.246: the beast's eyes — the cap presentation's climax
      beat (beginCapPresentation in 17-ceiling.js). A pair of
      ordinary beast eyes, no body, opening in the full dark

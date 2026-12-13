@@ -936,6 +936,39 @@
          '何なのかは、最後まで分からないままだったけど。',
          'この手の中にある。それで十分。……一緒に、奥へ行きましょう。']
   };
+  /* ---- alpha.248: the discovered stage's pool ----
+     Ake (2026-12-13): after the primal gift is bought and
+     the ??? stands, but BEFORE the first forced ascension
+     (caps still 0, the limit unbroken), Muse's everyday
+     voice already carries a faint wrongness — the pools
+     above all start at caps 1, so this long first stretch
+     (at natural production it can last days) spoke in the
+     completely ordinary voice while the world darkened
+     around her, which read as a plain mismatch. This pool
+     fills that stage with the same replacement treatment
+     as the era pools. The knowledge premise holds at its
+     strictest here: she does not know what the primal is,
+     the unease stays at the weakest register （気がする /
+     …？), deniable at the edge of everyday words, and she
+     never speaks of numbers — numbers are the player's
+     sight, not hers. Line texts are Ake-approved drafts
+     (2026-12-13) verbatim, the last one Ake's own. */
+  var CAP_POOL_0 = [
+    '最近、森が少し暗くなった気がするの。木漏れ日が、届きにくくなったみたい。',
+    '靄の日が増えたわね。この森で、こんなに続くのは珍しい。',
+    'なんだか、胸の奥がざわつくの。理由は分からないんだけど。',
+    '蜂たちが、ときどき一斉に止まるの。何かを聞いてるみたいに。',
+    '暗い所を見てると、目が離せなくなることがあるの。困ったわね。',
+    '今日の森は静かすぎる気がする。静かなのは好きなはずなのに。',
+    '靄の向こうに、何かいる気がすることがあるの。気のせいだとは思うけど。',
+    '実りの色が、少しだけ深くなった気がする。悪いことじゃないはずなのに。',
+    '眠りが浅いの。森の夢ばかり見る……内容は、起きると忘れちゃう。',
+    '土の匂いが変わった気がするの。濃くなった、というか。',
+    'ねえ、あけ。最近、見られてる感じがすることはない？ ……ううん、なんでもない。',
+    '鳥の声が遠いの。いつもの枝にいるはずなのにね。',
+    '大丈夫、私はここにいるわ。……私が言い聞かせてるのは、どっちにかしらね。',
+    '得体のしれない力が…蠢いている気がするの。'
+  ];
   /* era pool 1 (caps 1-5): 困惑 — the collapse is still fresh */
   var CAP_POOL_1 = [
     'おはよう。……今日は、森がある。当たり前のことが、嬉しいの。',
@@ -1060,12 +1093,23 @@
     if(c >= 1) return 1;
     return 0;
   }
+  /* alpha.248: the discovered stage — the gift bought (the
+     ??? standing), no forced ascension yet, the limit
+     unbroken. capEra() is 0 here by construction; this stage
+     is the one stretch of era 0 whose voice is not the
+     ordinary one. A pure function of state, like the era. */
+  function capDiscoveredStage(){
+    if(state.limitBroken) return false;
+    if(!state.stats || !state.stats.primalBought) return false;
+    return (state.stats.caps || 0) === 0;
+  }
   function capEraPool(){
     var era = capEra();
     if(era === 1) return CAP_POOL_1;
     if(era === 2) return CAP_POOL_2;
     if(era === 3) return CAP_POOL_3;
     if(era === 4) return CAP_POOL_MASTER;
+    if(era === 0 && capDiscoveredStage()) return CAP_POOL_0;
     return null;
   }
   function capDlgActive(){ return !!state.capDlg; }
@@ -1137,6 +1181,7 @@
     tap: capDlgTap,
     tapPool: function(){ return capEraPool() || randomLines; },
     opening: function(n){ return capOpeningLines(n).slice(); },
-    pools: function(){ return { p1: CAP_POOL_1, p2: CAP_POOL_2, p3: CAP_POOL_3, master: CAP_POOL_MASTER }; }
+    discovered: capDiscoveredStage,
+    pools: function(){ return { p0: CAP_POOL_0, p1: CAP_POOL_1, p2: CAP_POOL_2, p3: CAP_POOL_3, master: CAP_POOL_MASTER }; }
   };
 

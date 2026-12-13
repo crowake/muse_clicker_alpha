@@ -80,7 +80,9 @@
            pool has the old controlLines folded into it, so
            the limitBroken mix that stood here is carried by
            the pool itself. Before the first cap the pool is
-           null and the draw below is the old one, unchanged. */
+           null and the draw below is the old one, unchanged
+           — except the alpha.248 discovered stage (gift
+           bought, caps still 0), which has its own pool. */
         var eraPool = capEraPool();
         if(eraPool) sayTap(pickLine(eraPool));
         else sayTap(randomLines[Math.floor(Math.random()*randomLines.length)]);
