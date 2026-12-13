@@ -248,6 +248,41 @@
      behind it goes dark. Pointer events stay with the modal. */
   #capDark{position:fixed;inset:0;background:#010403;opacity:0;pointer-events:none;transition:opacity 1.4s ease;z-index:115;}
   body.cap-dark #capDark{opacity:.96;}
+  /* alpha.246: the ceiling's approach (Ake 2026-12-13). Long
+     before the cap presentation's own dark, the world itself
+     dims as the run climbs the band past e250 toward the old
+     ceiling: #ceilDark sits one step under #capDark (114 under
+     115), and its opacity is driven from the main loop
+     (updateCeilingDark in 17-ceiling.js) as a quantized pure
+     function of the run's log — convex, so most of the band is
+     a faint dusk and only the last stretch goes deep enough to
+     cost readability. The .8s linear transition irons the
+     0.02 steps into a continuous creep. Pointer events never
+     land here: the dimming is weather, not a wall. */
+  #ceilDark{position:fixed;inset:0;background:#010403;opacity:0;pointer-events:none;transition:opacity .8s linear;z-index:114;}
+  /* alpha.246: the beast's eyes — the cap presentation's climax
+     beat (beginCapPresentation in 17-ceiling.js). A pair of
+     ordinary beast eyes, no body, opening in the full dark
+     above the fog's clearing and holding the player's gaze
+     before the story opens. Deliberately NOT the magic eye:
+     a horizontal pair, round red irises, the design its own.
+     The pair hangs in the dark strip above Muse's frame; the
+     opening is a lid motion (scaleY from a slit, with a small
+     overshoot as the eyes snap wide), the hold is a slow glow
+     pulse, and the close is the container's plain fade. The
+     slant is slight — inner ends tipped down, a beast's glare
+     rather than a stare. */
+  #capEyes{position:fixed;left:0;right:0;top:9%;display:flex;justify-content:center;align-items:center;gap:11vmin;opacity:0;pointer-events:none;transition:opacity .45s ease;z-index:118;}
+  body.cap-eyes #capEyes{opacity:1;}
+  .cap-eye{position:relative;width:19vmin;max-width:128px;height:10vmin;max-height:68px;border-radius:50%;background:radial-gradient(ellipse 50% 50% at 50% 50%, rgba(22,4,3,.98) 56%, rgba(58,11,5,.88) 84%, rgba(58,11,5,0) 100%);display:flex;align-items:center;justify-content:center;transform:scaleY(.06);}
+  .cap-eye-l{--cap-eye-rot:5deg;}
+  .cap-eye-r{--cap-eye-rot:-5deg;}
+  body.cap-eyes .cap-eye{animation:capEyeOpen .55s cubic-bezier(.25,.8,.3,1) .05s both;}
+  @keyframes capEyeOpen{0%{transform:scaleY(.06) rotate(var(--cap-eye-rot));}62%{transform:scaleY(1.1) rotate(var(--cap-eye-rot));}100%{transform:scaleY(1) rotate(var(--cap-eye-rot));}}
+  .cap-iris{position:relative;width:36%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 50% 50%, #0a0101 0 30%, #7d0d02 35%, #d92c08 56%, #ff6a30 73%, rgba(255,90,40,0) 78%);box-shadow:0 0 18px 5px rgba(255,46,10,.5), 0 0 46px 14px rgba(255,46,10,.22);}
+  .cap-iris::after{content:"";position:absolute;left:24%;top:18%;width:17%;aspect-ratio:1;border-radius:50%;background:rgba(255,224,204,.8);}
+  body.cap-eyes .cap-iris{animation:capEyeGlow 1.7s ease-in-out .6s infinite alternate;}
+  @keyframes capEyeGlow{from{box-shadow:0 0 18px 5px rgba(255,46,10,.5), 0 0 46px 14px rgba(255,46,10,.22);}to{box-shadow:0 0 24px 8px rgba(255,46,10,.68), 0 0 58px 20px rgba(255,46,10,.3);}}
   /* alpha.99: the ceiling scene's fog (the pre-break forced
      ascension only — beginCapPresentation in 17-ceiling.js).
      A full-screen canvas painted ONCE per presentation with the

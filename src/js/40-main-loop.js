@@ -132,6 +132,16 @@
       if(state.run) state.run.capArmT = Math.min(CAP_REARM_S, (Number(state.run.capArmT) || 0) + dtReal);
       if(state.stats && state.stats.primalBought && bnCmp(state.run.dew, CAP_BN) >= 0 && (state.run.capArmT || 0) >= capRearmNeed()) doCap();
     }
+    /* alpha.246: the ceiling-approach darkening (17-ceiling.js)
+       rides the seat the old critical frame staging used before
+       alpha.234 — a per-tick presentation update just after the
+       ceiling block. It runs unconditionally (not only inside
+       the block above) so it also clears itself the moment the
+       limit breaks or a cap presentation takes the screen; the
+       function is a pure read of state and touches the DOM only
+       when its quantized step changes. Frozen ticks returned at
+       the top, so the cap scene's own dark is never disturbed. */
+    updateCeilingDark();
     /* ---- ambient lines when the forest has been quiet ---- */
     if(now - lastSayAt > 22000 && Math.random() < 0.3){
       /* alpha.245: a standing post-cap dialogue scene holds

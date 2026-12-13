@@ -465,6 +465,57 @@
     ctx.globalCompositeOperation = 'source-over';
   }
   window.addEventListener('resize', function(){ if(capFrozen && document.body.classList.contains('cap-fog')) paintCapFog(); });
+  /* ---- alpha.246: the ceiling's approach, staged ----
+     Ake (2026-12-13): as the ceiling nears, the world darkens;
+     at the cap itself, in the full dark, a pair of red beast
+     eyes opens and looks at the player. Two seats, both pure
+     presentation — nothing here reads back into production,
+     state or saves.
+     (1) The approach darkening (#ceilDark, 07-primal.css) rides
+     the per-tick seat the old critical frame staging used
+     (40-main-loop.js): a pure function of the run's log distance
+     through the band just past e250 up to CAP_LOG, convex so
+     most of the band stays a faint dusk the player can still
+     work in and only the last stretch goes deep. It stands only
+     while the ceiling hold is alive — the primal gift bought,
+     the limit not yet broken, no cap presentation standing —
+     and it is quantized to 0.02 steps behind a CSS transition,
+     so the standing scene costs a style write only when the
+     step actually changes.
+     (2) The eyes (#capEyes) are the cap presentation's climax
+     beat, sequenced inside beginCapPresentation below: the fog
+     settles, the eyes open in the darkness above the stage and
+     hold the player's gaze, then close as the story opens.
+     No words, no explanation, every cap (PROVISIONAL: whether
+     the beat changes with the cap count is undecided). The
+     design is its own — a pair of ordinary beast eyes, NOT the
+     magic eye's vertical single eye. */
+  var CEIL_DARK_FLOOR_LOG = 250;
+  var CEIL_DARK_MAX = 0.82;
+  var ceilDarkShown = -1;
+  function ceilingDarkOpacity(){
+    if(capInProgress || state.limitBroken) return 0;
+    if(!(state.stats && state.stats.primalBought)) return 0;
+    if(!state.run || !state.run.dew) return 0;
+    var L = bnLog10(state.run.dew);
+    if(L === -Infinity || L <= CEIL_DARK_FLOOR_LOG) return 0;
+    var t = (L - CEIL_DARK_FLOOR_LOG) / (CAP_LOG - CEIL_DARK_FLOOR_LOG);
+    if(t > 1) t = 1;
+    return Math.round(CEIL_DARK_MAX * Math.pow(t, 2.2) * 50) / 50;
+  }
+  function updateCeilingDark(){
+    var o = ceilingDarkOpacity();
+    if(o === ceilDarkShown) return;
+    ceilDarkShown = o;
+    var el = $('ceilDark');
+    if(el) el.style.opacity = o > 0 ? String(o) : '';
+  }
+  var capEyesTimers = [];
+  function clearCapEyes(){
+    for(var i = 0; i < capEyesTimers.length; i++) clearTimeout(capEyesTimers[i]);
+    capEyesTimers = [];
+    document.body.classList.remove('cap-eyes');
+  }
   function beginCapPresentation(){
     var cs = state.capStory;
     if(!cs) return;
@@ -480,13 +531,30 @@
     paintCapFog();
     document.body.classList.add('cap-dark');
     document.body.classList.add('cap-fog');
-    showStory('無秩序の自然', capStoryHTML(cs.pend, cs.gain), function(){ endCapPresentation(); });
+    /* alpha.246: the climax beat. The story no longer opens at
+       once: the darkness settles first (the fog's own 2.6s
+       spread), then the beast's eyes open in it and hold for a
+       breath, then close as the story opens. The whole beat
+       lives inside the frozen span — capFreezeStart was taken
+       above, so capShiftAnchors hands these seconds back to
+       the anchors on close like the rest of the presentation,
+       and game time never notices. A boot resume re-stages the
+       same beat through this same function. */
+    clearCapEyes();
+    capEyesTimers.push(setTimeout(function(){
+      document.body.classList.add('cap-eyes');
+    }, 1500));
+    capEyesTimers.push(setTimeout(function(){
+      document.body.classList.remove('cap-eyes');
+      showStory('無秩序の自然', capStoryHTML(cs.pend, cs.gain), function(){ endCapPresentation(); });
+    }, 3600));
   }
   function endCapPresentation(){
     var span = capFreezeStart > 0 ? Date.now() - capFreezeStart : 0;
     if(span > 0) capShiftAnchors(span);
     capFrozen = false;
     capFreezeStart = 0;
+    clearCapEyes(); /* alpha.246: the eyes beat leaves no timers or classes behind */
     document.body.classList.remove('cap-dark');
     document.body.classList.remove('cap-fog');
     delete state.capStory;
