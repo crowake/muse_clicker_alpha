@@ -678,6 +678,11 @@
       if(bel) bel.classList.toggle('ceil-breath-on', bOn);
     }
   }
+  /* alpha.255: in the short cap presentation (caps >= 3), the
+     story opens this long after the darkness stands — long
+     enough for 暗くなる to register, short enough to read as
+     a fast-forward beside the full form's 6.6s. Provisional. */
+  var CAP_SHORT_STORY_MS = 1600;
   var capEyesTimers = [];
   function clearCapEyes(){
     for(var i = 0; i < capEyesTimers.length; i++) clearTimeout(capEyesTimers[i]);
@@ -749,8 +754,29 @@
        on close like the rest of the presentation, and game
        time never notices. A boot resume re-stages the same
        beat through this same function. */
+    /* alpha.255: from the THIRD forced ascension on, the full
+       beat is くどい — the caps now arrive minutes apart, and
+       Ake asked for a fast-forward shape (2026-12-14). The
+       form is decided by the cap count THIS ascension became:
+       state.stats.caps was already incremented in doCap (and
+       persisted before any save that can resume here), so
+       caps 1–2 play the full form above and caps >= 3 play
+       the short form: 暗くなる → ウィンドウ → 明るくなる —
+       no eyes, no local light before the story; the darkness
+       stands, the story opens at CAP_SHORT_STORY_MS, and the
+       dawn on close is endCapPresentation's own 2.8s lift of
+       the fog and dark, unchanged. The input lock and the
+       silence span cover the short form exactly as they cover
+       the full one — only the middle beats are skipped. */
+    var capShortForm = ((state.stats && state.stats.caps) || 0) >= 3;
     clearCapEyes();
     clearCapDawn();
+    if(capShortForm){
+      capEyesTimers.push(setTimeout(function(){
+        showStory('無秩序の自然', capStoryHTML(cs.pend, cs.gain), function(){ endCapPresentation(); });
+      }, CAP_SHORT_STORY_MS));
+      return;
+    }
     capEyesTimers.push(setTimeout(function(){
       document.body.classList.add('cap-eyes');
     }, 1500));
