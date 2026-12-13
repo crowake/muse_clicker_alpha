@@ -23,25 +23,28 @@
   /* 靄（alpha.233）：本来の UI（#ppMain）をそのまま描き、
      その全体に霞を重ねる。霞の下の要素は形は在るが判読
      できず、操作も受け付けない。鮮明に見えるのは、霞の
-     上に浮く魔力の数字だけ（あけのイメージ 2026-12-13）。 */
+     上に浮く魔力の数字だけ（あけのイメージ 2026-12-13）。
+     alpha.238（あけ 2026-12-13）：霞は淡い色味ではなく
+     黒い靄へ。本来の UI を暗く沈め、黒のグラデーションを
+     重ねる。数字は黒の上でも読めるよう淡色＋淡いグロー。 */
   .proto-stage{ position:relative; }
   .proto-stage.proto-fogged #ppMain{
-    filter:blur(6px) brightness(1.05) saturate(.75);
+    filter:blur(6px) brightness(.48) saturate(.55);
     pointer-events:none; user-select:none;
   }
   .proto-foglayer{
     position:absolute; inset:-2px 0; z-index:2;
     background:
-      radial-gradient(130% 80% at 28% 12%, rgba(240,244,238,.52), rgba(240,244,238,.26) 55%, rgba(240,244,238,.40)),
-      linear-gradient(180deg, rgba(240,244,238,.34), rgba(228,234,226,.46));
+      radial-gradient(130% 80% at 28% 12%, rgba(6,8,10,.58), rgba(6,8,10,.34) 55%, rgba(4,5,7,.52)),
+      linear-gradient(180deg, rgba(5,6,9,.52), rgba(9,11,14,.64));
     backdrop-filter:blur(2px);
     -webkit-backdrop-filter:blur(2px);
   }
   .proto-fognum{
     position:absolute; z-index:3; left:auto;
     font-size:20px; font-weight:700; letter-spacing:.03em;
-    color:var(--ink);
-    text-shadow:0 0 14px rgba(255,255,255,.95), 0 0 5px rgba(255,255,255,.9), 0 1px 2px rgba(255,255,255,.85);
+    color:#eef3ec;
+    text-shadow:0 0 14px rgba(210,225,205,.55), 0 0 5px rgba(210,225,205,.5), 0 1px 3px rgba(0,0,0,.9);
     pointer-events:none;
   }
   .proto-debug{

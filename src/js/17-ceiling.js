@@ -331,6 +331,15 @@
       state.run.capGranted = true;
       saveGame(true);
     }
+    /* alpha.238 (extras seat): the primal prototype resets its
+       magic stock and route fills on every forced ascension —
+       each run starts the contamination from zero (Ake
+       2026-12-13). Placed outside the grant-once block so the
+       death-gap re-entry above also lands on a reset state;
+       the reset itself is idempotent. typeof-guarded like the
+       other primalProto* seats: a no-op where the extras are
+       absent (beta / production bakes). */
+    if(typeof primalProtoOnCap === 'function') primalProtoOnCap();
     if(state.primal && state.primal.m_seed){
       checkAchievements();
       /* limit break — the second ascension */
