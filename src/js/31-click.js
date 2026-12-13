@@ -1,6 +1,12 @@
 "use strict";
   /* ================= click action ================= */
   function doClick(clientX, clientY){
+    /* alpha.253: the cap presentation locks input — a tap
+       arriving while it stands does nothing at all (the
+       pointer shield and the keyboard guard in 17-ceiling.js
+       are the outer walls; this gate is the tap entry's own,
+       so no path in can produce, speak or move the scene) */
+    if(capInProgress) return;
     /* alpha.83: the click counters are BNs now (numeric-core
        Phase 2) — a manual tap is a BN +1. */
     state.clicks = bnAdd(state.clicks || BN_ZERO, bnFromNumber(1));

@@ -464,7 +464,22 @@
     ctx.beginPath(); ctx.arc(cx, cy, R, 0, 6.2832); ctx.fill();
     ctx.globalCompositeOperation = 'source-over';
   }
-  window.addEventListener('resize', function(){ if(capFrozen && document.body.classList.contains('cap-fog')) paintCapFog(); });
+  window.addEventListener('resize', function(){ if(capFrozen && document.body.classList.contains('cap-fog')){ paintCapFog(); stageCapGlow(); } });
+  /* alpha.253: the presentation's keyboard lock. While
+     body.cap-lock stands (beginCapPresentation to the story's
+     close), a capture-phase guard swallows keydown before it
+     can reach the game's handlers — the frame's Enter / Space
+     tap above all — with one exemption: keys aimed inside the
+     story modal, the presentation's one live surface. The
+     pointer side is the #capShield (07-primal.css), and
+     doClick gates itself on capInProgress as the last wall. */
+  window.addEventListener('keydown', function(e){
+    if(!document.body.classList.contains('cap-lock')) return;
+    var sm = $('storyModal');
+    if(sm && e.target && sm.contains(e.target)) return;
+    e.preventDefault();
+    e.stopPropagation();
+  }, true);
   /* ---- alpha.246: the ceiling's approach, staged ----
      Ake (2026-12-13): as the ceiling nears, the world darkens;
      at the cap itself, in the full dark, a pair of red beast
@@ -484,12 +499,19 @@
      step actually changes.
      (2) The eyes (#capEyes) are the cap presentation's climax
      beat, sequenced inside beginCapPresentation below: the fog
-     settles, the eyes open in the darkness above the stage and
-     hold the player's gaze, then close as the story opens.
-     No words, no explanation, every cap (PROVISIONAL: whether
-     the beat changes with the cap count is undecided). The
-     design is its own — a pair of ordinary beast eyes, NOT the
-     magic eye's vertical single eye. */
+     settles, then — in full dark, nothing brightening — the
+     eyes play Ake's choreography (alpha.253): open from a
+     slit, settle, blink once, narrow to a glare and hold
+     still, close. Only then does light come, and only around
+     Muse (#capGlow): the story opens onto her lit figure,
+     and when the story closes the light spreads outward into
+     the new run's dawn (endCapPresentation). No words, no
+     explanation, every cap (PROVISIONAL: whether the beat
+     changes with the cap count is undecided). Since alpha.253
+     the eyes are silhouettes — a glowing red eye-shape only,
+     no iris, pupil or highlight (Ake: the drawn eye was
+     「まんま」) — and the design is its own, NOT the magic
+     eye's vertical single eye. */
   var CEIL_DARK_FLOOR_LOG = 250;
   var CEIL_DARK_MAX = 0.82;
   var ceilDarkShown = -1;
@@ -643,6 +665,37 @@
     capEyesTimers = [];
     document.body.classList.remove('cap-eyes');
   }
+  /* alpha.253: the light around Muse (#capGlow) shares the
+     fog clearing's geometry — the same centre and radius
+     paintCapFog punches over her frame — so the light stands
+     exactly where the fog already leaves her visible. Sized
+     here, at staging time and on resize; the CSS owns the
+     fades and the dawn's spread. */
+  function stageCapGlow(){
+    var el = $('capGlow');
+    if(!el) return;
+    var W = window.innerWidth, H = window.innerHeight;
+    if(W <= 0 || H <= 0) return;
+    var cx = W / 2, cy = H / 2, R = Math.max(170, Math.min(560, Math.min(W, H) * 0.44));
+    if(frame){
+      var fr = frame.getBoundingClientRect();
+      if(fr.width > 0 && fr.height > 0){
+        cx = fr.left + fr.width / 2;
+        cy = fr.top + fr.height / 2;
+        R = Math.max(170, Math.min(560, Math.max(fr.width, fr.height) * 0.68));
+      }
+    }
+    el.style.left = Math.round(cx - R) + 'px';
+    el.style.top = Math.round(cy - R) + 'px';
+    el.style.width = Math.round(R * 2) + 'px';
+    el.style.height = Math.round(R * 2) + 'px';
+  }
+  var capDawnTimer = 0;
+  function clearCapDawn(){
+    if(capDawnTimer){ clearTimeout(capDawnTimer); capDawnTimer = 0; }
+    document.body.classList.remove('cap-dawn');
+    document.body.classList.remove('cap-glow');
+  }
   function beginCapPresentation(){
     var cs = state.capStory;
     if(!cs) return;
@@ -656,25 +709,39 @@
     if($('treeScreen') && $('treeScreen').classList.contains('open')) closeTree();
     if($('ptreeScreen') && $('ptreeScreen').classList.contains('open')) closePtree();
     paintCapFog();
+    stageCapGlow();
     document.body.classList.add('cap-dark');
     document.body.classList.add('cap-fog');
-    /* alpha.246: the climax beat. The story no longer opens at
-       once: the darkness settles first (the fog's own 2.6s
-       spread), then the beast's eyes open in it and hold for a
-       breath, then close as the story opens. The whole beat
-       lives inside the frozen span — capFreezeStart was taken
-       above, so capShiftAnchors hands these seconds back to
-       the anchors on close like the rest of the presentation,
-       and game time never notices. A boot resume re-stages the
-       same beat through this same function. */
+    /* alpha.253: input locks from this moment until the story
+       closes (endCapPresentation lifts it) — Ake found the
+       forest answerable to taps mid-presentation */
+    document.body.classList.add('cap-lock');
+    /* alpha.246, choreography alpha.253: the climax beat. The
+       story no longer opens at once. The darkness settles
+       first (the fog's own 2.6s spread); at 1.5s the beast's
+       eyes play their one keyframed pass in the CSS (open —
+       blink — narrow and hold — close, 3.7s), the whole
+       segment in full dark. Only once the eyes have closed
+       (5.3s) does light come, and only around Muse
+       (cap-glow, a 1.2s gather); at 6.6s the story opens onto
+       her lit figure. The whole beat lives inside the frozen
+       span — capFreezeStart was taken above, so
+       capShiftAnchors hands these seconds back to the anchors
+       on close like the rest of the presentation, and game
+       time never notices. A boot resume re-stages the same
+       beat through this same function. */
     clearCapEyes();
+    clearCapDawn();
     capEyesTimers.push(setTimeout(function(){
       document.body.classList.add('cap-eyes');
     }, 1500));
     capEyesTimers.push(setTimeout(function(){
       document.body.classList.remove('cap-eyes');
+      document.body.classList.add('cap-glow');
+    }, 5300));
+    capEyesTimers.push(setTimeout(function(){
       showStory('無秩序の自然', capStoryHTML(cs.pend, cs.gain), function(){ endCapPresentation(); });
-    }, 3600));
+    }, 6600));
   }
   function endCapPresentation(){
     var span = capFreezeStart > 0 ? Date.now() - capFreezeStart : 0;
@@ -682,8 +749,31 @@
     capFrozen = false;
     capFreezeStart = 0;
     clearCapEyes(); /* alpha.246: the eyes beat leaves no timers or classes behind */
-    document.body.classList.remove('cap-dark');
-    document.body.classList.remove('cap-fog');
+    /* alpha.253: the input lock lifts HERE, in the same pass
+       that ends the silence's guard below — the story has
+       closed, so the very next tap is a real tap again and
+       breaks the alpha.245 silence exactly as designed. The
+       dawn spread that follows is presentation over live
+       input, not part of the lock. */
+    document.body.classList.remove('cap-lock');
+    /* alpha.253: the dawn. The dark does not snap away when
+       the story closes: the light standing around Muse
+       spreads outward (cap-dawn — the glow swells while the
+       fog and the flat dark lift under it over 2.8s), the
+       first light of the new run. Pure presentation: every
+       state step below — the silence's end, the dialogue
+       scene, the save — runs at this same moment exactly as
+       before, ungated by the spread; the class cleanup rides
+       a timer and leaves nothing behind. */
+    document.body.classList.add('cap-dawn');
+    if(capDawnTimer) clearTimeout(capDawnTimer);
+    capDawnTimer = setTimeout(function(){
+      capDawnTimer = 0;
+      document.body.classList.remove('cap-dark');
+      document.body.classList.remove('cap-fog');
+      document.body.classList.remove('cap-glow');
+      document.body.classList.remove('cap-dawn');
+    }, 2900);
     delete state.capStory;
     capInProgress = false;
     capSilenceEnd();

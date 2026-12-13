@@ -298,29 +298,70 @@
   #ceilBreath{position:fixed;inset:0;background:#010403;opacity:0;pointer-events:none;transition:opacity .8s linear;z-index:114;}
   #ceilBreath.ceil-breath-on{animation:ceilBreathSwell 11s ease-in-out infinite alternate;}
   @keyframes ceilBreathSwell{from{opacity:0;}to{opacity:.05;}}
-  /* alpha.246: the beast's eyes — the cap presentation's climax
-     beat (beginCapPresentation in 17-ceiling.js). A pair of
-     ordinary beast eyes, no body, opening in the full dark
-     above the fog's clearing and holding the player's gaze
-     before the story opens. Deliberately NOT the magic eye:
-     a horizontal pair, round red irises, the design its own.
-     The pair hangs in the dark strip above Muse's frame; the
-     opening is a lid motion (scaleY from a slit, with a small
-     overshoot as the eyes snap wide), the hold is a slow glow
-     pulse, and the close is the container's plain fade. The
-     slant is slight — inner ends tipped down, a beast's glare
-     rather than a stare. */
+  /* alpha.246, remade alpha.253: the beast's eyes — the cap
+     presentation's climax beat (beginCapPresentation in
+     17-ceiling.js). Ake's verdict on the first cut (drawn
+     irises, pupils, a highlight) was 「まんま赤い目が出てる」:
+     what he pictured was a SILHOUETTE — nothing in the dark
+     but the glowing red shape of an eye. So the anatomy is
+     gone entirely: each eye is one SVG lens whose fill is a
+     red glow that dissolves at its own rim, plus a soft
+     drop-shadow halo. No iris, no pupil, no highlight, no
+     lid skin; the beast is in the shape alone — a narrow
+     lens, tips pointed, inner ends tipped down (the ±5°
+     slant kept from the first cut). Deliberately NOT the
+     magic eye: a horizontal pair, and no body.
+     The beat is one keyframed play (capEyePlay, 3.7s), Ake's
+     choreography (2026-12-14): the eyes OPEN from a slit
+     (with the first cut's small overshoot), settle, BLINK
+     once, then NARROW to a glare and hold perfectly still —
+     the old glow pulse is gone, stillness is the menace —
+     and CLOSE. The whole segment stays in full dark; only
+     after the eyes close does any light come, and it comes
+     around Muse alone (#capGlow below). */
   #capEyes{position:fixed;left:0;right:0;top:9%;display:flex;justify-content:center;align-items:center;gap:11vmin;opacity:0;pointer-events:none;transition:opacity .45s ease;z-index:118;}
   body.cap-eyes #capEyes{opacity:1;}
-  .cap-eye{position:relative;width:19vmin;max-width:128px;height:10vmin;max-height:68px;border-radius:50%;background:radial-gradient(ellipse 50% 50% at 50% 50%, rgba(22,4,3,.98) 56%, rgba(58,11,5,.88) 84%, rgba(58,11,5,0) 100%);display:flex;align-items:center;justify-content:center;transform:scaleY(.06);}
+  .cap-eye{width:21vmin;max-width:144px;height:auto;overflow:visible;transform:scaleY(.06) rotate(var(--cap-eye-rot));transform-origin:50% 50%;filter:drop-shadow(0 0 10px rgba(255,42,8,.5)) drop-shadow(0 0 30px rgba(255,42,8,.26));}
   .cap-eye-l{--cap-eye-rot:5deg;}
   .cap-eye-r{--cap-eye-rot:-5deg;}
-  body.cap-eyes .cap-eye{animation:capEyeOpen .55s cubic-bezier(.25,.8,.3,1) .05s both;}
-  @keyframes capEyeOpen{0%{transform:scaleY(.06) rotate(var(--cap-eye-rot));}62%{transform:scaleY(1.1) rotate(var(--cap-eye-rot));}100%{transform:scaleY(1) rotate(var(--cap-eye-rot));}}
-  .cap-iris{position:relative;width:36%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 50% 50%, #0a0101 0 30%, #7d0d02 35%, #d92c08 56%, #ff6a30 73%, rgba(255,90,40,0) 78%);box-shadow:0 0 18px 5px rgba(255,46,10,.5), 0 0 46px 14px rgba(255,46,10,.22);}
-  .cap-iris::after{content:"";position:absolute;left:24%;top:18%;width:17%;aspect-ratio:1;border-radius:50%;background:rgba(255,224,204,.8);}
-  body.cap-eyes .cap-iris{animation:capEyeGlow 1.7s ease-in-out .6s infinite alternate;}
-  @keyframes capEyeGlow{from{box-shadow:0 0 18px 5px rgba(255,46,10,.5), 0 0 46px 14px rgba(255,46,10,.22);}to{box-shadow:0 0 24px 8px rgba(255,46,10,.68), 0 0 58px 20px rgba(255,46,10,.3);}}
+  body.cap-eyes .cap-eye{animation:capEyePlay 3.7s linear .05s both;}
+  @keyframes capEyePlay{
+    0%{transform:scaleY(.06) rotate(var(--cap-eye-rot));animation-timing-function:cubic-bezier(.25,.8,.3,1);}
+    13%{transform:scaleY(1.08) rotate(var(--cap-eye-rot));animation-timing-function:ease-out;}
+    16%{transform:scaleY(1) rotate(var(--cap-eye-rot));animation-timing-function:ease-in-out;}
+    26%{transform:scaleY(1) rotate(var(--cap-eye-rot));animation-timing-function:ease-in-out;}
+    30%{transform:scaleY(.07) rotate(var(--cap-eye-rot));animation-timing-function:ease-in-out;}
+    34%{transform:scaleY(1) rotate(var(--cap-eye-rot));animation-timing-function:ease-in-out;}
+    49%{transform:scaleY(.42) rotate(var(--cap-eye-rot));animation-timing-function:linear;}
+    89%{transform:scaleY(.42) rotate(var(--cap-eye-rot));animation-timing-function:ease-in;}
+    100%{transform:scaleY(.05) rotate(var(--cap-eye-rot));}
+  }
+  /* alpha.253: the light around Muse. Once the eyes close,
+     a soft warm light gathers around her frame alone (the
+     element is sized and centred by stageCapGlow() onto the
+     same centre and radius as the fog's clearing) while the
+     rest of the world stays swallowed; the story then opens
+     onto that lit stage. When the story closes, the light
+     SPREADS: the disc swells outward as the fog and the flat
+     dark lift under it and the glow itself dissolves into
+     the returning brightness — the new run's first light
+     (body.cap-dawn, driven from endCapPresentation). The
+     dawn rules outrank the standing cap rules by the extra
+     class, wherever they sit in the file. */
+  /* alpha.253: the presentation's input lock. An invisible
+     full-screen shield one step under the story modal (120):
+     while body.cap-lock stands it swallows every pointer
+     event bound for the game — taps, tabs, buttons — and
+     passes nothing through; the modal above it stays live.
+     The keyboard paths are guarded in 17-ceiling.js and at
+     doClick's gate. */
+  #capShield{position:fixed;inset:0;pointer-events:none;z-index:119;}
+  body.cap-lock #capShield{pointer-events:auto;}
+  #capGlow{position:fixed;border-radius:50%;background:radial-gradient(circle at 50% 50%, rgba(255,236,190,.5) 0%, rgba(255,214,150,.22) 42%, rgba(255,200,130,0) 70%);opacity:0;pointer-events:none;z-index:118;}
+  body.cap-glow #capGlow{opacity:1;transition:opacity 1.2s ease;}
+  body.cap-dawn #capGlow{opacity:0;transform:scale(3.4);transition:transform 2.8s ease-in-out, opacity 2.8s ease-in-out;}
+  body.cap-fog.cap-dawn #capFog{opacity:0;transition:opacity 2.8s ease-in-out;}
+  body.cap-dark.cap-fog.cap-dawn #capDark{opacity:0;transition:opacity 2.8s ease-in-out;}
   /* alpha.99: the ceiling scene's fog (the pre-break forced
      ascension only — beginCapPresentation in 17-ceiling.js).
      A full-screen canvas painted ONCE per presentation with the
