@@ -140,43 +140,99 @@
      梯子は単調のまま）。中盤以降の Φ の伸びが緩やかに
      なる（影響が重い後段の経路へ寄った帰結）ことは開示の
      うえ受け入れた（報告書参照）。
+
+     alpha.263（あけ決定 2026-12-14）：決定済み部品3件の実装。
+       (1) 精霊経路の追加（兆し型）。経路は7つになり、カスケード
+         の先頭に精霊が立つ（規模50、抵抗は蔦の半分＝最低）。
+         精霊は「一番影響を受けやすく生産も弱い」存在で、役割は
+         力ではなく兆し——真っ先に染まって見えるが、梯子全体は
+         前倒ししない。そのために魔力発生（E）への寄与は全
+         チャネルで PP_SPIRIT_EW = 0.15 に絞る：干渉行列の
+         精霊の行、生成フィードバック（phiGen）、飽和超過の
+         spill の3箇所に同じ係数がかかる。加えて精霊の行には
+         土壌への直接の辺を置かない（土壌へは結線経由でのみ
+         届く。直接の辺＋spill の取り分があると、靄段階
+         caps=0 で最後の砦の土壌が 118h→28h に落ちる
+         「点火装置」化したため。sim 実測：辺なし＋spill 絞りで
+         土壌の跳ねは 116.7h と旧形とほぼ一致に戻る）。
+         さらに精霊の分の生成寄与には最低保証の床
+         PP_SPIRIT_FLOOR = 0.25 を置く（ベーシックインカム枠：
+         基礎生成に加えて精霊の分は最低保証される、という
+         あけのバランス。E の種の受け皿でもある）。
+         影響上限は A = k·S を7経路で組み直し（k = 245/1170、
+         ΣS = 1170、Φmax = 245 は維持。精霊 A ≈ 10.47 で最小、
+         土壌は 87.5→83.76）。
+       (2) 抵抗の caps 曲線を C 型へ：毎段半減（2^−caps）を
+         「半減1回 → 以後 ×0.80/段」に替え、低下は caps=10 で
+         止まって床（0.5×0.8^9 ≈ 0.0671 ≈ 1/14.9）になる。
+         根拠は抵抗曲線の追試（C 型推奨：全段で内側均衡が立ち、
+         caps=9 まで内側、caps=10 で先行群がほぼ満ち土壌が
+         半分残る形）。caps=0 は倍率1で共通のため、靄段階の
+         物差しには構造的に触らない。
+       (3) 経路「発掘」の表示名を「地底」へ改名。発掘は行為の
+         名前で、汚染先（生き物と場）の名前としては地底が
+         正しい、というあけの指摘。本体の発掘システム側の
+         呼称は変更しない。
+     セーブの x は経路の同一性で対応付け（ppState）：旧々形
+     （長さ7・パッシブ込み）は [2] を落として6経路形にし、
+     6経路形は先頭に精霊（0）を足して7経路形にする。新形には
+     rv=2 の印を付け、移行ラッチは持たず読み直しのたびに
+     冪等に効く。物差しの再確認（sim＋実機）：caps=0・無操作で
+     最初の跳ねは精霊 0.95h ≈ 1時間、蔦 1.10h は不変、魔力は
+     1h 0.652／2h 2.879／6h 22.91（基準 0.606／2.738／22.25
+     に対して +3〜8%、床と精霊の生成寄与による増分として
+     開示）、caps 梯子は単調のまま。
      ================================================================ */
-  var PP_NAMES = ['蔦', '蜂', '果樹園株', '鳥', '発掘', '土壌'];
-  var PP_COLORS = ['#4caf7d', '#e0a92e', '#a3b18a', '#5aa9e6', '#b08968', '#8a6d4f'];
-  var PP_S = [100, 120, 150, 200, 150, 400];       /* 規模：経路ごとの飽和量 */
-  var PP_A = [21.875, 26.25, 32.8125, 43.75, 32.8125, 87.5]; /* 影響の天井（倍率軸）。alpha.262：A = k·S（k = 245/1120 = 0.21875）で規模に比例させた。ΣA = 245 は維持 */
-  var PP_R0 = [0.0125, 25.6, 22.4, 48.0, 32.0, 80.0]; /* 耐性の初期値（alpha.247 再較正。順序は不変） */
-  var PP_SEEPW = [1.0, 0.8, 0.85, 0.5, 0.6, 0.3];  /* 自律の染み出しの経路重み */
+  var PP_NAMES = ['精霊', '蔦', '蜂', '果樹園株', '鳥', '地底', '土壌'];
+  var PP_COLORS = ['#9d8bd0', '#4caf7d', '#e0a92e', '#a3b18a', '#5aa9e6', '#b08968', '#8a6d4f'];
+  var PP_S = [50, 100, 120, 150, 200, 150, 400];       /* 規模：経路ごとの飽和量（alpha.263：精霊50を先頭に追加、ΣS = 1170） */
+  var PP_A = [10.4701, 20.9402, 25.1282, 31.4103, 41.8803, 31.4103, 83.7607]; /* 影響の天井（倍率軸）。alpha.263：A = k·S（k = 245/1170）で7経路に組み直し、ΣA = 245（Φmax）は維持。精霊が最小、土壌が最大 */
+  var PP_R0 = [0.00625, 0.0125, 25.6, 22.4, 48.0, 32.0, 80.0]; /* 耐性の初期値（alpha.247 再較正の順序を継承。精霊は蔦の半分＝最低抵抗でカスケードの先頭） */
+  var PP_SEEPW = [0.28, 1.0, 0.8, 0.85, 0.5, 0.6, 0.3];  /* 自律の染み出しの経路重み（精霊 0.28：跳ねが蔦より僅かに先・約0.95h になる置き方） */
   var PP_GAMMA = 3, PP_PHI_FB = 0.4, PP_MU = 0.025, PP_SPEED = 2.0; /* PHI_FB は alpha.262 で 0.3→0.4（A 比例化で序盤の Φ が痩せた分、魔力生成のフィードバックで数値曲線の物差しを復旧） */
   var PP_SEEP = 0.3, PP_G0 = 0.5, PP_ETA = 0.005;      /* SEEP は alpha.238 で 3e-4→0.3（靄中・自動相の較正） */
-  var PP_PHI_MAX = 245; /* = Σ PP_A（6経路でも維持。alpha.261 注記参照） */
+  var PP_PHI_MAX = 245; /* = Σ PP_A（7経路でも維持。alpha.263 注記参照） */
+  var PP_SPIRIT_EW = 0.15;    /* 精霊の E 寄与の絞り（alpha.263・兆し型）：W の行・生成フィードバック・spill の全チャネルに同じ係数 */
+  var PP_SPIRIT_FLOOR = 0.25; /* 精霊の分の生成寄与の最低保証（alpha.263・ベーシックインカム枠、Φ 単位の仮置き） */
   /* 伝播の辺 w_{j→i}（sim2 の W_BASE × speed）。行 j が源、列 i が受け手。
-     alpha.261：パッシブ経由だった辺は株（添字2）へ付け替え済み。 */
+     alpha.261：パッシブ経由だった辺は株（添字3）へ付け替え済み。
+     alpha.263：精霊（添字0）の行は PP_SPIRIT_EW で絞り、土壌への
+     直接の辺だけは精霊に置かない（全経路→土壌 ≥0.35e-3 の規則から
+     精霊を外す。理由はヘッダの (1) 参照）。 */
   var PP_W = (function(){
     var w = [], i, j;
-    for(j = 0; j < 6; j++){ w.push([0, 0, 0, 0, 0, 0]); }
+    for(j = 0; j < 7; j++){ w.push([0, 0, 0, 0, 0, 0, 0]); }
     function edge(a, b, v){ w[a][b] = v; }
-    edge(0, 1, 0.5e-3); edge(1, 2, 0.4e-3); edge(2, 3, 0.3e-3);
-    edge(3, 4, 0.4e-3); edge(4, 5, 0.5e-3);
-    edge(0, 4, 0.4e-3); edge(0, 2, 0.3e-3); edge(3, 2, 0.3e-3);
-    for(j = 0; j < 5; j++) w[j][5] = Math.max(w[j][5], 0.35e-3);
-    for(j = 0; j < 6; j++){ if(j !== 2) w[2][j] = Math.max(w[2][j], 0.30e-3); }
-    for(j = 0; j < 6; j++) for(i = 0; i < 6; i++) w[j][i] *= PP_SPEED;
+    edge(0, 1, 0.5e-3); /* 精霊→蔦（行ごと EW で絞られる） */
+    edge(1, 2, 0.5e-3); edge(2, 3, 0.4e-3); edge(3, 4, 0.3e-3);
+    edge(4, 5, 0.4e-3); edge(5, 6, 0.5e-3);
+    edge(1, 5, 0.4e-3); edge(1, 3, 0.3e-3); edge(4, 3, 0.3e-3);
+    for(j = 0; j < 6; j++){ if(j !== 0) w[j][6] = Math.max(w[j][6], 0.35e-3); }
+    for(j = 0; j < 7; j++){ if(j !== 3) w[3][j] = Math.max(w[3][j], 0.30e-3); }
+    for(i = 0; i < 7; i++) w[0][i] *= PP_SPIRIT_EW;
+    for(j = 0; j < 7; j++) for(i = 0; i < 7; i++) w[j][i] *= PP_SPEED;
     return w;
   })();
 
   /* ---------- 状態（防御的に読み直す：保存形が崩れても 0 に戻す） ---------- */
   function ppState(){
     var p = state.proto;
-    if(!p || typeof p !== 'object') p = state.proto = { x: [0, 0, 0, 0, 0, 0], magic: 0, lastT: 0, dbgStage: 0 };
-    /* alpha.261：経路が 7→6 になった。旧形（長さ7）の x は
-       インデックスではなく経路の同一性で対応付ける——旧 [2]
-       （果樹園パッシブ）の充填を取り除き、[0]蔦・[1]蜂・
-       [3]株・[4]鳥・[5]発掘・[6]土壌 をそのまま引き継ぐ。
-       移行ラッチは持たず、読み直しのたびに冪等に効く。 */
-    if(Array.isArray(p.x) && p.x.length === 7) p.x = [p.x[0], p.x[1], p.x[3], p.x[4], p.x[5], p.x[6]];
-    if(!Array.isArray(p.x) || p.x.length !== 6) p.x = [0, 0, 0, 0, 0, 0];
-    for(var i = 0; i < 6; i++){
+    if(!p || typeof p !== 'object') p = state.proto = { x: [0, 0, 0, 0, 0, 0, 0], magic: 0, lastT: 0, dbgStage: 0, rv: 2 };
+    /* 経路の同一性での対応付け（alpha.261 で導入、alpha.263 で
+       7経路形へ拡張）。インデックスではなく経路の同一性で引き
+       継ぐ。印 rv=2 が新形（7経路：精霊・蔦・蜂・株・鳥・地底・
+       土壌）。印が無い形は2段で組み替える：旧々形（長さ7・
+       パッシブ込み）は [2]（果樹園パッシブ）の充填を取り除いて
+       6経路形にし、6経路形は先頭に精霊（新規＝0）を足して
+       7経路形にする。移行ラッチは持たず、読み直しのたびに
+       冪等に効く（組み替え後は rv=2 が立つので再適用されない）。 */
+    if(p.rv !== 2){
+      if(Array.isArray(p.x) && p.x.length === 7) p.x = [p.x[0], p.x[1], p.x[3], p.x[4], p.x[5], p.x[6]];
+      if(Array.isArray(p.x) && p.x.length === 6) p.x = [0, p.x[0], p.x[1], p.x[2], p.x[3], p.x[4], p.x[5]];
+      p.rv = 2;
+    }
+    if(!Array.isArray(p.x) || p.x.length !== 7) p.x = [0, 0, 0, 0, 0, 0, 0];
+    for(var i = 0; i < 7; i++){
       var v = Number(p.x[i]);
       p.x[i] = isFinite(v) ? Math.min(Math.max(v, 0), PP_S[i]) : 0;
     }
@@ -216,12 +272,17 @@
   /* ---------- 派生値 ---------- */
   function ppInfluence(p){
     var I = [], phi = 0;
-    for(var i = 0; i < 6; i++){
+    for(var i = 0; i < 7; i++){
       var r = p.x[i] / PP_S[i];
       var v = PP_A[i] * Math.pow(r, PP_GAMMA);
       I.push(v); phi += v;
     }
-    return { I: I, phi: phi };
+    /* phiGen は魔力生成フィードバック専用の Φ（alpha.263）：
+       精霊の分だけは寄与を PP_SPIRIT_EW に絞り、最低保証の床
+       PP_SPIRIT_FLOOR を下回らない。表示・生産配線の Φ（phi）
+       は全経路の素の合計のまま。 */
+    var phiGen = phi - I[0] + Math.max(PP_SPIRIT_FLOOR, PP_SPIRIT_EW * I[0]);
+    return { I: I, phi: phi, phiGen: phiGen };
   }
   function primalProtoPhi(){
     if(ppStage() < 2) return 0;
@@ -237,17 +298,27 @@
     if(ppStage() < 2) return '';
     return 'pp' + (Math.round(primalProtoPhi() * 1000) / 1000);
   }
+  /* 抵抗の caps 倍率（alpha.263 で C 型曲線へ）：半減1回 →
+     以後 ×0.80/段、低下は caps=10 で止まって床
+     0.5×0.8^9 ≈ 0.0671（≈1/14.9）。旧形は毎段半減（2^−caps）。
+     caps=0 では 1（靄段階の物差しには触らない）。 */
   function ppCapsPow(){
     var caps = (state.stats && state.stats.caps) || 0;
-    return Math.pow(2, -caps);
+    if(caps <= 0) return 1;
+    var c = Math.min(caps, 10);
+    return 0.5 * Math.pow(0.8, c - 1);
   }
 
   /* ---------- 積分（sim2 の1ステップと spill） ---------- */
   function ppSpill(p, j, excess){
+    /* 精霊の溢れも E 寄与として絞る（alpha.263・兆し型）。
+       絞らないと、抵抗最低・規模最小の精霊が飽和後に毎ステップ
+       大きな超過を吐き続け、spill 経由の点火装置になる。 */
+    if(j === 0) excess *= PP_SPIRIT_EW;
     var tot = 0, i;
-    for(i = 0; i < 6; i++) if(PP_W[j][i] > 0) tot += PP_W[j][i];
+    for(i = 0; i < 7; i++) if(PP_W[j][i] > 0) tot += PP_W[j][i];
     if(tot <= 0 || excess <= 0) return;
-    for(i = 0; i < 6; i++){
+    for(i = 0; i < 7; i++){
       if(PP_W[j][i] > 0){
         p.x[i] += excess * (PP_W[j][i] / tot) * 0.5;
         if(p.x[i] > PP_S[i]) p.x[i] = PP_S[i];
@@ -256,18 +327,18 @@
   }
   function ppStep(p, dtH, capsPow){
     var inf = ppInfluence(p), I = inf.I;
-    p.magic += PP_G0 * (1 + PP_PHI_FB * inf.phi) * dtH;
-    var excess = [0, 0, 0, 0, 0, 0], i, j;
-    for(i = 0; i < 6; i++){
+    p.magic += PP_G0 * (1 + PP_PHI_FB * inf.phiGen) * dtH;
+    var excess = [0, 0, 0, 0, 0, 0, 0], i, j;
+    for(i = 0; i < 7; i++){
       var s = PP_SEEP * PP_SPEED * PP_SEEPW[i];
-      for(j = 0; j < 6; j++) s += PP_W[j][i] * I[j];
+      for(j = 0; j < 7; j++) s += PP_W[j][i] * I[j];
       var dx = (s / (PP_R0[i] * capsPow) - PP_MU * p.x[i]) * dtH;
       var nx = p.x[i] + dx;
       if(nx < 0) nx = 0;
       if(nx > PP_S[i]){ excess[i] = nx - PP_S[i]; nx = PP_S[i]; }
       p.x[i] = nx;
     }
-    for(j = 0; j < 6; j++) if(excess[j] > 0) ppSpill(p, j, excess[j]);
+    for(j = 0; j < 7; j++) if(excess[j] > 0) ppSpill(p, j, excess[j]);
   }
   function ppIntegrate(p, hours){
     if(!(hours > 0)) return;
@@ -316,7 +387,7 @@
      リセットするかは未定のため、doAscend には結線しない。 */
   function primalProtoOnCap(){
     var p = ppState();
-    p.x = [0, 0, 0, 0, 0, 0];
+    p.x = [0, 0, 0, 0, 0, 0, 0];
     p.magic = 0;
     p.lastT = Date.now();
     ppRender();
@@ -442,7 +513,7 @@
     });
     document.getElementById('ppDbgReset').addEventListener('click', function(){
       var p = ppState();
-      p.x = [0, 0, 0, 0, 0, 0]; p.magic = 0; p.lastT = Date.now();
+      p.x = [0, 0, 0, 0, 0, 0, 0]; p.magic = 0; p.lastT = Date.now();
       ppRender();
       if(typeof saveGame === 'function') saveGame(true);
       toast('🧪 原初プロトタイプ：充填と魔力をリセットしたわ');
@@ -475,7 +546,7 @@
     if(st < 1) return;
     var inf = ppInfluence(p);
     document.getElementById('ppMagic').textContent = ppFmt(p.magic, 2);
-    document.getElementById('ppGen').textContent = '生成 ' + ppFmt(PP_G0 * (1 + PP_PHI_FB * inf.phi), 2) + ' /時（総影響が生成を加速している）';
+    document.getElementById('ppGen').textContent = '生成 ' + ppFmt(PP_G0 * (1 + PP_PHI_FB * inf.phiGen), 2) + ' /時（総影響が生成を加速している）';
     document.getElementById('ppPhi').textContent = ppFmt(inf.phi, 2) + ' / ' + PP_PHI_MAX;
     document.getElementById('ppMult').textContent = '仮配線：全生産 ×' + ppFmt(1 + inf.phi, 2);
     ppEls.rows.forEach(function(row, i){
