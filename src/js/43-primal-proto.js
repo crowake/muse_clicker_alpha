@@ -445,7 +445,7 @@
            （#ppFogNum）だけを霞の上に浮かせる（alpha.233）。 */
         '<div class="proto-stage" id="ppStage">' +
           '<div id="ppMain" style="display:none;">' +
-            '<p class="note">狂気は、森の結線を伝って広がっていく。魔力は使わなくても少しずつ染み出し、注げば急に進む。（仮配線：総影響 Φ が生産 ×(1+Φ) に乗っている）</p>' +
+            '<p class="note">得体のしれない何かが、森の結線を伝って広がっていく気がする。魔力は使わなくても少しずつ染み出し、注げば急に進む。（仮配線：総影響 Φ が生産 ×(1+Φ) に乗っている）</p>' +
             '<div class="proto-magicrow"><span>原初の魔力</span><b id="ppMagic">0</b></div>' +
             '<p class="note" id="ppGen"></p>' +
             '<div class="proto-magicrow"><span>総影響 Φ</span><b id="ppPhi">0</b></div>' +
