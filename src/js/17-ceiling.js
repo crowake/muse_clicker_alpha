@@ -269,9 +269,20 @@
      plus the flat per-cap bonuses above. Under the ceiling (or
      before the break) it pays nothing. */
   function pendingMystery(){
-    if(!state.limitBroken) return 0;
+    return pendingMysteryBreakdown().total;
+  }
+  /* The same grant, split into the terms the ascension pane's
+     forecast displays (alpha.260): the base 1 for reaching the
+     ceiling, the over-ceiling term, and the flat bonus. The
+     pane's headline and rows read THIS object, and
+     pendingMystery() returns its total, so what the pane
+     promises and what an ascension pays can never drift apart.
+     Display only — the arithmetic is the grant's own. */
+  function pendingMysteryBreakdown(){
     var L = bnLog10(state.run.dew);
-    if(L === -Infinity || L < CAP_LOG) return 0;
+    var none = { total: 0, base: 0, over: 0, flat: 0, L: L };
+    if(!state.limitBroken) return none;
+    if(L === -Infinity || L < CAP_LOG) return none;
     /* alpha.156: the income side of the primal repricing pair.
        The old form paid 1 core per full 10 orders past the
        ceiling — linear in the over-ceiling distance. Against
@@ -288,7 +299,9 @@
        cap grant and the first over-ceiling ascension agree.
        Placeholder curve, tuned with the prices as a pair. */
     var x = (L - CAP_LOG) / 10;
-    return 1 + Math.floor(x + x * x / 4) + mysteryBonusFlat();
+    var over = Math.floor(x + x * x / 4);
+    var flat = mysteryBonusFlat();
+    return { total: 1 + over + flat, base: 1, over: over, flat: flat, L: L };
   }
   function doCap(){
     if(capInProgress || state.limitBroken) return;

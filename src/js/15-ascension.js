@@ -7,6 +7,16 @@
   }
   function renderAscInfo(){
     $('ascCores').textContent = fmt(state.cores);
+    /* alpha.260: the primal-core holding rides beside the forest
+       core's, in the same big type — but only once the break has
+       made the currency real. Before that the pane says nothing
+       about it (the ？？？ card carries that side). */
+    var mysEl = $('ascMystery');
+    if(mysEl){
+      var showMys = !!state.limitBroken;
+      mysEl.style.display = showMys ? '' : 'none';
+      if(showMys) $('ascMysteryN').textContent = fmt(state.mystery || 0);
+    }
     var tsEl = $('treeSummary');
     if(tsEl){
       var ownedN = 0, totalN = 0;
@@ -41,9 +51,13 @@
     }
     if(state.limitBroken){
       info += '<br>' + t('asc.limitBroken');
-      var mysPend = pendingMystery();
-      if(mysPend > 0){
-        info += '<br>' + t('asc.primalPending', { amount: fmt(mysPend) });
+      /* alpha.260: the pending grant gets the forest core's
+         structured forecast (headline + breakdown) instead of a
+         number buried in prose — the prose sentence is retired
+         with it. Under the ceiling the supply note stays. */
+      var mb = pendingMysteryBreakdown();
+      if(mb.total > 0){
+        info += primalForecastHTML(mb);
       }else{
         info += '<br>' + t('asc.primalSupply');
       }

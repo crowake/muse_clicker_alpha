@@ -438,6 +438,27 @@
     h += '</span></span>';
     return h;
   }
+  /* The primal-core forecast, in the same shape as the forest
+     core's above (alpha.260): until now the post-break supply
+     lived only inside a prose sentence, so the ascension pane
+     showed a structured forecast for one currency and a buried
+     number for the other. The numbers come from
+     pendingMysteryBreakdown() — the grant's own terms — so the
+     rows add up to the headline, and the headline is what an
+     ascension actually pays. Display only. */
+  function primalForecastHTML(mb){
+    var reach = fmt(bnFromLog10(Math.floor(mb.L)));
+    var h = '<span class="core-breakdown">';
+    h += '<span class="cb-total">獲得予定の原初の核：<b>+' + fmt(mb.total) + '</b></span>';
+    h += '<span class="cb-label">内訳</span>';
+    h += '<span class="cb-row">天井到達分：+' + fmt(mb.base) + '</span>';
+    h += '<span class="cb-row">天井超過分：+' + fmt(mb.over) + '</span>';
+    if(mb.flat > 0) h += '<span class="cb-row">混沌の実り（固定ボーナス）：+' + fmt(mb.flat) + '</span>';
+    h += '<span class="cb-detail"><span class="cb-detail-label">さらなる詳細：</span>';
+    h += '到達 ' + reach + '。旧き天井（約1.8e308）を超えた分が実りになるわ。超えた桁数が増えるほど、実りは膨らんで増えていくわ。';
+    h += '</span></span>';
+    return h;
+  }
   /* Ascension interval (cooldown): after any ascension, the next
      one cannot be performed until the interval has passed. Under
      the best-record system a fresh run starts shallow, so record
