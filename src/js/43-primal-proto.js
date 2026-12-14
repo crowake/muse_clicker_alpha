@@ -294,7 +294,14 @@
     btn.style.display = 'none';
     btn.textContent = '？？？';
     btn.addEventListener('click', function(){ openPanel('primalproto'); ppRender(); });
-    if(inner) inner.appendChild(btn);
+    /* alpha.257 （あけ決定 2026-12-14): 原初のタブは最右ではなく
+       蔦と自然転輪の間。自然転輪ボタン（#taskAsc）の直前に挿す。
+       実名（原初）になった後も同じ位置。 */
+    var ascBtn = document.getElementById('taskAsc');
+    if(inner){
+      if(ascBtn && ascBtn.parentNode === inner) inner.insertBefore(btn, ascBtn);
+      else inner.appendChild(btn);
+    }
     var body = document.getElementById('panelDrawerBody');
     var pane = document.createElement('div');
     pane.className = 'drawer-pane';
