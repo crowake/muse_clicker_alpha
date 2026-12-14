@@ -99,36 +99,66 @@
      （接続は entry → ptree_gate → r_soft）、晴れる条件を
      その所持に差し替えた。価格は力のノードではなく門の
      ノードとして小さく置く。旧暫定規則は廃止（上記参照）。
+
+     alpha.261（あけ決定 2026-12-14）：果樹園パッシブを汚染
+     経路から外し、経路は6つ（蔦／蜂／果樹園株／鳥／発掘／
+     土壌）になった。あけの言葉では「パッシブは汚染先じゃ
+     ない」——パッシブは生き物ではなく収穫の蓄積（記録と
+     貯蔵）で、魔力を注いで満ちる対象ではない。汚染先は
+     生き物と場だけにし、パッシブは「汚染が効いてくる
+     通り道」として位置づけ直す：果樹園の汚染は株に入り、
+     その影響はパッシブ側の通り道を通って外へ効く（第1段の
+     仮配線では、株経路の影響が果樹園のチャネルを代表する）。
+     付け替えの要点：
+       - パッシブの影響の天井 40 は株へ統合（35→75）。
+         Φmax = Σ PP_A = 245 は6経路でも維持し、上限を
+         機械的に下げない（上限そのものの最終判断は強さの
+         相対形と一体のため別途）。
+       - 干渉行列は、パッシブ経由だった辺を株へ付け替えた
+         （果樹園がハブである構造は株が引き継ぐ）。
+       - セーブの x は経路の同一性で対応付ける（ppState）。
+         旧形（長さ7）の [2] パッシブの充填は捨てられ、
+         他の経路はそのまま引き継がれる。
+     較正の物差し（靄段階 caps=0・無操作で蔦の跳ね ≈1時間、
+     魔力の数値曲線、caps 梯子の単調性）は不変であることを
+     シミュレーションと実機で再確認済み（報告書参照）。
      ================================================================ */
-  var PP_NAMES = ['蔦', '蜂', '果樹園パッシブ', '果樹園株', '鳥', '発掘', '土壌'];
-  var PP_COLORS = ['#4caf7d', '#e0a92e', '#7fb069', '#a3b18a', '#5aa9e6', '#b08968', '#8a6d4f'];
-  var PP_S = [100, 120, 150, 150, 200, 150, 400];       /* 規模：経路ごとの飽和量 */
-  var PP_A = [30, 25, 40, 35, 30, 25, 60];              /* 影響の天井（倍率軸） */
-  var PP_R0 = [0.0125, 25.6, 19.2, 22.4, 48.0, 32.0, 80.0]; /* 耐性の初期値（alpha.247 再較正：蔦のみ ÷40、他は ×32。順序は不変） */
-  var PP_SEEPW = [1.0, 0.8, 0.9, 0.85, 0.5, 0.6, 0.3];  /* 自律の染み出しの経路重み */
+  var PP_NAMES = ['蔦', '蜂', '果樹園株', '鳥', '発掘', '土壌'];
+  var PP_COLORS = ['#4caf7d', '#e0a92e', '#a3b18a', '#5aa9e6', '#b08968', '#8a6d4f'];
+  var PP_S = [100, 120, 150, 200, 150, 400];       /* 規模：経路ごとの飽和量 */
+  var PP_A = [30, 25, 75, 30, 25, 60];              /* 影響の天井（倍率軸）。株は旧パッシブ分 40 を統合（35+40） */
+  var PP_R0 = [0.0125, 25.6, 22.4, 48.0, 32.0, 80.0]; /* 耐性の初期値（alpha.247 再較正。順序は不変） */
+  var PP_SEEPW = [1.0, 0.8, 0.85, 0.5, 0.6, 0.3];  /* 自律の染み出しの経路重み */
   var PP_GAMMA = 3, PP_PHI_FB = 0.3, PP_MU = 0.025, PP_SPEED = 2.0;
   var PP_SEEP = 0.3, PP_G0 = 0.5, PP_ETA = 0.005;      /* SEEP は alpha.238 で 3e-4→0.3（靄中・自動相の較正） */
-  var PP_PHI_MAX = 245; /* = Σ PP_A */
-  /* 伝播の辺 w_{j→i}（sim2 の W_BASE × speed）。行 j が源、列 i が受け手。 */
+  var PP_PHI_MAX = 245; /* = Σ PP_A（6経路でも維持。alpha.261 注記参照） */
+  /* 伝播の辺 w_{j→i}（sim2 の W_BASE × speed）。行 j が源、列 i が受け手。
+     alpha.261：パッシブ経由だった辺は株（添字2）へ付け替え済み。 */
   var PP_W = (function(){
     var w = [], i, j;
-    for(j = 0; j < 7; j++){ w.push([0, 0, 0, 0, 0, 0, 0]); }
+    for(j = 0; j < 6; j++){ w.push([0, 0, 0, 0, 0, 0]); }
     function edge(a, b, v){ w[a][b] = v; }
-    edge(0, 1, 0.5e-3); edge(1, 2, 0.4e-3); edge(2, 3, 0.5e-3); edge(3, 4, 0.3e-3);
-    edge(4, 5, 0.4e-3); edge(5, 6, 0.5e-3);
-    edge(0, 5, 0.4e-3); edge(0, 2, 0.3e-3); edge(4, 3, 0.3e-3);
-    for(j = 0; j < 6; j++) w[j][6] = Math.max(w[j][6], 0.35e-3);
-    for(j = 0; j < 7; j++){ if(j !== 2) w[2][j] = Math.max(w[2][j], 0.30e-3); }
-    for(j = 0; j < 7; j++) for(i = 0; i < 7; i++) w[j][i] *= PP_SPEED;
+    edge(0, 1, 0.5e-3); edge(1, 2, 0.4e-3); edge(2, 3, 0.3e-3);
+    edge(3, 4, 0.4e-3); edge(4, 5, 0.5e-3);
+    edge(0, 4, 0.4e-3); edge(0, 2, 0.3e-3); edge(3, 2, 0.3e-3);
+    for(j = 0; j < 5; j++) w[j][5] = Math.max(w[j][5], 0.35e-3);
+    for(j = 0; j < 6; j++){ if(j !== 2) w[2][j] = Math.max(w[2][j], 0.30e-3); }
+    for(j = 0; j < 6; j++) for(i = 0; i < 6; i++) w[j][i] *= PP_SPEED;
     return w;
   })();
 
   /* ---------- 状態（防御的に読み直す：保存形が崩れても 0 に戻す） ---------- */
   function ppState(){
     var p = state.proto;
-    if(!p || typeof p !== 'object') p = state.proto = { x: [0, 0, 0, 0, 0, 0, 0], magic: 0, lastT: 0, dbgStage: 0 };
-    if(!Array.isArray(p.x) || p.x.length !== 7) p.x = [0, 0, 0, 0, 0, 0, 0];
-    for(var i = 0; i < 7; i++){
+    if(!p || typeof p !== 'object') p = state.proto = { x: [0, 0, 0, 0, 0, 0], magic: 0, lastT: 0, dbgStage: 0 };
+    /* alpha.261：経路が 7→6 になった。旧形（長さ7）の x は
+       インデックスではなく経路の同一性で対応付ける——旧 [2]
+       （果樹園パッシブ）の充填を取り除き、[0]蔦・[1]蜂・
+       [3]株・[4]鳥・[5]発掘・[6]土壌 をそのまま引き継ぐ。
+       移行ラッチは持たず、読み直しのたびに冪等に効く。 */
+    if(Array.isArray(p.x) && p.x.length === 7) p.x = [p.x[0], p.x[1], p.x[3], p.x[4], p.x[5], p.x[6]];
+    if(!Array.isArray(p.x) || p.x.length !== 6) p.x = [0, 0, 0, 0, 0, 0];
+    for(var i = 0; i < 6; i++){
       var v = Number(p.x[i]);
       p.x[i] = isFinite(v) ? Math.min(Math.max(v, 0), PP_S[i]) : 0;
     }
@@ -168,7 +198,7 @@
   /* ---------- 派生値 ---------- */
   function ppInfluence(p){
     var I = [], phi = 0;
-    for(var i = 0; i < 7; i++){
+    for(var i = 0; i < 6; i++){
       var r = p.x[i] / PP_S[i];
       var v = PP_A[i] * Math.pow(r, PP_GAMMA);
       I.push(v); phi += v;
@@ -197,9 +227,9 @@
   /* ---------- 積分（sim2 の1ステップと spill） ---------- */
   function ppSpill(p, j, excess){
     var tot = 0, i;
-    for(i = 0; i < 7; i++) if(PP_W[j][i] > 0) tot += PP_W[j][i];
+    for(i = 0; i < 6; i++) if(PP_W[j][i] > 0) tot += PP_W[j][i];
     if(tot <= 0 || excess <= 0) return;
-    for(i = 0; i < 7; i++){
+    for(i = 0; i < 6; i++){
       if(PP_W[j][i] > 0){
         p.x[i] += excess * (PP_W[j][i] / tot) * 0.5;
         if(p.x[i] > PP_S[i]) p.x[i] = PP_S[i];
@@ -209,17 +239,17 @@
   function ppStep(p, dtH, capsPow){
     var inf = ppInfluence(p), I = inf.I;
     p.magic += PP_G0 * (1 + PP_PHI_FB * inf.phi) * dtH;
-    var excess = [0, 0, 0, 0, 0, 0, 0], i, j;
-    for(i = 0; i < 7; i++){
+    var excess = [0, 0, 0, 0, 0, 0], i, j;
+    for(i = 0; i < 6; i++){
       var s = PP_SEEP * PP_SPEED * PP_SEEPW[i];
-      for(j = 0; j < 7; j++) s += PP_W[j][i] * I[j];
+      for(j = 0; j < 6; j++) s += PP_W[j][i] * I[j];
       var dx = (s / (PP_R0[i] * capsPow) - PP_MU * p.x[i]) * dtH;
       var nx = p.x[i] + dx;
       if(nx < 0) nx = 0;
       if(nx > PP_S[i]){ excess[i] = nx - PP_S[i]; nx = PP_S[i]; }
       p.x[i] = nx;
     }
-    for(j = 0; j < 7; j++) if(excess[j] > 0) ppSpill(p, j, excess[j]);
+    for(j = 0; j < 6; j++) if(excess[j] > 0) ppSpill(p, j, excess[j]);
   }
   function ppIntegrate(p, hours){
     if(!(hours > 0)) return;
@@ -268,7 +298,7 @@
      リセットするかは未定のため、doAscend には結線しない。 */
   function primalProtoOnCap(){
     var p = ppState();
-    p.x = [0, 0, 0, 0, 0, 0, 0];
+    p.x = [0, 0, 0, 0, 0, 0];
     p.magic = 0;
     p.lastT = Date.now();
     ppRender();
@@ -394,7 +424,7 @@
     });
     document.getElementById('ppDbgReset').addEventListener('click', function(){
       var p = ppState();
-      p.x = [0, 0, 0, 0, 0, 0, 0]; p.magic = 0; p.lastT = Date.now();
+      p.x = [0, 0, 0, 0, 0, 0]; p.magic = 0; p.lastT = Date.now();
       ppRender();
       if(typeof saveGame === 'function') saveGame(true);
       toast('🧪 原初プロトタイプ：充填と魔力をリセットしたわ');
