@@ -425,7 +425,17 @@
     { p: 'tree:', asc: true, clear: ['tree'], seed: function(){ var ks = []; ['fr_garden', 'so_home', 'bd_home', 'vn_home'].forEach(function(id){ if(TREE[id] && nodeRevealed(TREE[id])) ks.push('tree:' + id); }); return ks; } },
     { p: 'ceil:', asc: true, seed: function(){ var ks = []; if(capRevealed()) CEILTREE.forEach(function(n){ if(n.reveal(state)) ks.push('ceil:' + n.id); }); return ks; } },
     { p: 'mys:', asc: true, seed: function(){ return capRevealed() ? ['mys:card'] : []; } },
-    { p: 'ptree:', clear: ['ptree'], seed: function(){ return ptreeDiscovered() ? ['ptree:card'] : []; } }
+    { p: 'ptree:', clear: ['ptree'], seed: function(){ return ptreeDiscovered() ? ['ptree:card'] : []; } },
+    /* alpha.257: the entry-affordability marker. Its seed is
+       deliberately empty: every other row seeds what a veteran
+       save already has, so the boot seeding cannot flood the
+       player with stale badges — but this marker's whole
+       purpose is to light for a save that ALREADY holds the
+       cores, so seeding it would swallow exactly its case.
+       The key is lit from live state in refresh() (30-stats.js,
+       via ptreeEntryAffordable) and clears with its asc
+       siblings when the ascension drawer opens on the card. */
+    { p: 'entry:', asc: true, seed: function(){ return []; } }
   ];
   var SHOP_NEWS_PREFIXES = NEWS_REGISTRY.filter(function(r){ return r.shop; }).map(function(r){ return r.p; });
   var ASC_NEWS_PREFIXES = NEWS_REGISTRY.filter(function(r){ return r.asc; }).map(function(r){ return r.p; });

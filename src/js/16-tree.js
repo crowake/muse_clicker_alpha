@@ -185,6 +185,23 @@
     if(!reqsMet(n, PRIMAL_REQ_MODE, function(r){ return ptreeOwned(r); })) return 'fogged';
     return (state.mystery || 0) >= n.cost ? 'ready' : 'short';
   }
+  /* alpha.257: the entry-affordability gate behind the
+     ascension tab's new-element marker (the 'entry:' row in
+     11-notices.js, lit from refresh() in 30-stats.js). The door
+     is quiet — the cores gather inside forced ascensions and
+     nothing else in the game says the entry stands buyable
+     （あけ sat on the price unnoticed, 2026-12-14). The gate is
+     pure state, re-derived every refresh: the blessing bought
+     (so the ？？？ card is on the table), the break not yet
+     taken, and the hoard at the entry's price — read from the
+     def, so a repricing moves the marker with it. */
+  function ptreeEntryAffordable(){
+    if(!(state.stats && state.stats.primalBought)) return false;
+    if(state.limitBroken) return false;
+    var n = PRIMAL_BY_ID['ptree_entry'];
+    if(!n) return false;
+    return (state.mystery || 0) >= n.cost;
+  }
   /* ---- Black fog (alpha.93): one mask layer over the tree ----
      The fog is a single canvas the size of the world, laid OVER
      the map (nodes included): a near-opaque black grain field

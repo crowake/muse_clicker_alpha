@@ -766,6 +766,9 @@
     if(TREE.so_home && nodeRevealed(TREE.so_home)) notifyNew('tree:so_home', '土壌の枝（ツリー）');
     if(TREE.bd_home && nodeRevealed(TREE.bd_home)) notifyNew('tree:bd_home', '鳥たちの枝（ツリー）');
     if(TREE.vn_home && nodeRevealed(TREE.vn_home)) notifyNew('tree:vn_home', '巡る蔦の枝（ツリー）');
+    /* alpha.257: the primal entry stands buyable — say so on
+       the ascension tab (the 'entry:' row in 11-notices.js). */
+    if(ptreeEntryAffordable()) notifyNew('entry:ready', '限界突破');
     renderNewsBadges();
     syncTaskbar();
   }
