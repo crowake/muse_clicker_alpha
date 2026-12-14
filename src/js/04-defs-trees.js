@@ -296,6 +296,7 @@
      unseals the post-e250 blessings (beta.3 seal). ---- */
   var PTREE = [
     { id:'ptree_entry', name:'限界突破', cost:10, req:[], desc:'この先は、もう戻れない場所。' },
+    { id:'ptree_gate', name:'新たな魔力', cost:5, req:['ptree_entry'], desc:'靄の向こうで、何かが静かに育っている。手を伸ばせば、届く気がする。' },
     { id:'ptree_a1', name:'浅い夢', cost:5, req:['ptree_entry'], log:2, desc:'何かが、眠りながら育っている。' },
     { id:'ptree_b1', name:'脈の枝', cost:10, req:['ptree_entry'], mult:1.5, desc:'幹の奥で、遅い拍が枝へ伝わる。' },
     { id:'ptree_a2', name:'深い芽', cost:15, req:['ptree_a1'], log:4, desc:'光の届かない場所で、芽は下へ伸びる。' },
@@ -543,13 +544,21 @@
      everything they own; only prerequisites, prices and
      positions moved. `size` ('L' / 'M' / 'S') stays presentation
      only: render radius, hit area, label scale — and, from
-     alpha.98, membership of the aura landmark class. */
+     alpha.98, membership of the aura landmark class.
+     alpha.259 （あけ決定 2026-12-14): ONE special-case node is
+     inserted directly above the entry — ptree_gate （新たな魔力）,
+     a cheap gate (cost 5, placeholder) whose ownership is the
+     原初 tab's fog-clear condition (43-primal-proto.js). The
+     chain reads entry -> ptree_gate -> r_soft: r_soft's content
+     and price are untouched, only its single prerequisite now
+     routes through the gate; no other node's definition,
+     price or connection changes. */
   /* The primal tree's prerequisite mode (alpha.106): OR — see
      the declaration block at reqModeOf. A node departs from it
      only by carrying reqMode on its PRIMAL_LAYOUT entry. */
   var PRIMAL_REQ_MODE = 'or';
   var PRIMAL_ORDER = [
-    'ptree_entry', 'm_seed', 'ptree_mid', 'ptree_deep', 'pr_s1', 'r_lin',
+    'ptree_entry', 'ptree_gate', 'm_seed', 'ptree_mid', 'ptree_deep', 'pr_s1', 'r_lin',
     'r_geo', 'r_dim', 'r_cap', 'r_soft', 'r_free', 'vn_s1',
     'vn_m1', 'vn_s2', 'vn_hub', 'vn_f1', 'vn_f2', 'vn_r1',
     'so_s1', 'so_m1', 'so_s2', 'so_hub', 'm_core1', 'm_off1',
@@ -567,6 +576,7 @@
   ];
   var PRIMAL_LAYOUT = {
     ptree_entry:{ req:[], cost:10, x:1500, y:1500, size:'L', dir:'primal' },
+    ptree_gate:{ req:['ptree_entry'], cost:5, x:1485, y:1414, size:'M', dir:'primal' },
     m_seed:{ req:['ptree_entry'], cost:15, x:1500, y:1760, size:'M', dir:'primal' },
     ptree_mid:{ req:['m_seed'], cost:45, x:1500, y:2030, size:'M', dir:'primal' },
     ptree_deep:{ req:['ptree_mid','so_hub'], cost:270, x:1500, y:2310, size:'L', dir:'primal' },
@@ -575,7 +585,7 @@
     r_geo:{ req:['ptree_entry'], cost:3, x:1530, y:1672, size:'S', dir:'primal' },
     r_dim:{ req:['ptree_entry'], cost:4, x:1366, y:1612, size:'S', dir:'primal' },
     r_cap:{ req:['ptree_entry'], cost:2, x:1336, y:1440, size:'S', dir:'primal' },
-    r_soft:{ req:['ptree_entry'], cost:3, x:1470, y:1328, size:'S', dir:'primal' },
+    r_soft:{ req:['ptree_gate'], cost:3, x:1470, y:1328, size:'S', dir:'primal' },
     r_free:{ req:['ptree_entry'], cost:1, x:1634, y:1388, size:'S', dir:'primal' },
     vn_s1:{ req:['ptree_entry'], cost:15, x:1240, y:1650, size:'S', dir:'vine' },
     vn_m1:{ req:['vn_s1'], cost:45, x:1084, y:1740, size:'M', dir:'vine' },
@@ -694,7 +704,7 @@
   var PRIMAL_POS = {};
   PRIMAL.forEach(function(n){ PRIMAL_POS[n.id] = { x: PRIMAL_LAYOUT[n.id].x, y: PRIMAL_LAYOUT[n.id].y }; });
   var PRIMAL_GLYPH = {
-    ptree_entry:'破', ptree_a1:'夢', ptree_b1:'脈', ptree_a2:'芽', ptree_b2:'影', ptree_mid:'蕾', ptree_deep:'心',
+    ptree_entry:'破', ptree_gate:'新', ptree_a1:'夢', ptree_b1:'脈', ptree_a2:'芽', ptree_b2:'影', ptree_mid:'蕾', ptree_deep:'心',
     m_seed:'原', m_bee:'蜂', m_replant:'植', m_prod1:'核', m_core1:'環', m_cd1:'帰', m_cd2:'改', m_cd3:'極',
     m_exp1:'種', m_prod2:'乱', m_off1:'眠', m_exp2:'実', m_exp3:'芯', m_core2:'大', m_mys:'混', m_event1:'風', m_prod3:'冠',
     r_lin:'繰', r_geo:'拡', r_dim:'静', r_cap:'結', r_soft:'漂', r_free:'果',

@@ -16,9 +16,13 @@
      ならない（doAscend は名前付きフィールドしか戻さない）。
 
      ★暫定規則（プロトタイプ専用。本設計の決定ではない）：
-       - 靄が晴れる条件は、本設計の「限界突破の少し先」を暫定的に
-         「limitBroken かつ ptree_entry 以外の原初掌握ノードを
-         1つ以上所持」と読む。扉ノードの正式な置き場は未決。
+       - 靄が晴れる条件は、当初は本設計の「限界突破の少し先」を
+         暫定的に「limitBroken かつ ptree_entry 以外の原初掌握
+         ノードを1つ以上所持」と読んでいた。alpha.259 で
+         あけの決定により正式化され、条件は特例ノード「新たな魔力」
+         （ptree_gate、限界突破の真上）の所持に差し替わった
+         （末尾の alpha.259 注記参照）。旧規則で晴れていた
+         セーブが ptree_gate 未所持なら段階1（靄）に戻る。
        - 効果の配線は第1段の仮置き：総影響 Φ が (1+Φ) として
          全生産に乗るだけ（finishProd への log 加算）。経路別の
          本配線・特殊効果は次の段の話で、ここには無い。
@@ -88,6 +92,13 @@
      蜂 11.3h・発掘 17.5h と長い尾を引く。解放後
      （caps=10・注ぎあり）の弧は点火→80% が約 3〜4.2h
      （政策依存）で sim3 家系の数時間級に戻る。
+
+     alpha.259（あけ決定 2026-12-14）：靄の解放を「限界突破の
+     次」に正式化。原初掌握ツリーの限界突破の真上に特例ノード
+     「新たな魔力」（ptree_gate、価格5・仮置き）を新規挿入し
+     （接続は entry → ptree_gate → r_soft）、晴れる条件を
+     その所持に差し替えた。価格は力のノードではなく門の
+     ノードとして小さく置く。旧暫定規則は廃止（上記参照）。
      ================================================================ */
   var PP_NAMES = ['蔦', '蜂', '果樹園パッシブ', '果樹園株', '鳥', '発掘', '土壌'];
   var PP_COLORS = ['#4caf7d', '#e0a92e', '#7fb069', '#a3b18a', '#5aa9e6', '#b08968', '#8a6d4f'];
@@ -142,16 +153,16 @@
     else if(p.dbgStage === 2) st = 2;
     else if(p.dbgStage === 1) st = 1;
     else if(!(state.stats && (state.stats.primalDiscovered || state.stats.primalBought))) st = 0;
-    else if(state.limitBroken && ppOwnsBeyondEntry()) st = 2; /* ★暫定規則（ヘッダ参照） */
+    else if(ppOwnsGate()) st = 2; /* 解放条件：特例ノード「新たな魔力」の所持（あけ決定 2026-12-14、ヘッダ参照） */
     else st = 1;
     ppStageCache.sig = sig; ppStageCache.stage = st;
     return st;
   }
-  function ppOwnsBeyondEntry(){
-    var id;
-    if(state.primal) for(id in state.primal){ if(id !== 'ptree_entry' && state.primal[id]) return true; }
-    if(state.primalLv) for(id in state.primalLv){ if(id !== 'ptree_entry' && (state.primalLv[id] || 0) > 0) return true; }
-    return false;
+  /* 解放条件（あけ決定 2026-12-14）：特例ノード「新たな魔力」
+     （ptree_gate）の所持。ワンショットノードなので所有は
+     state.primal 側にだけ立つ。 */
+  function ppOwnsGate(){
+    return !!(state.primal && state.primal['ptree_gate']);
   }
 
   /* ---------- 派生値 ---------- */
