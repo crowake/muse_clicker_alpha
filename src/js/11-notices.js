@@ -93,6 +93,19 @@
        silence; untyped (warning) toasts are never held */
     if(capSilenceOn && type){ capSilenceQueue.push({ kind:'toast', html:html, type:type, fb:!!fb }); return; }
     if(type && !notifyOn(type)) return;
+    /* alpha.256: while a full-screen tree is open, typed
+       toasts are HELD — not shown over the tree, and not
+       dropped either (Ake, 2026-12-14: ambient notices like
+       dig auto-dismantles and quest completions raining over
+       the tree screen are noise, but losing them is worse).
+       They queue here and flush through this same function
+       when the tree closes (toastTreeFlush, called from
+       closeTree / closePtree in 16-tree.js). Untyped toasts
+       stay live: they are the warning channel, and no hold
+       in this file has ever swallowed them (the cap silence
+       above and the alpha.140 drawer mute both exempt them
+       for the same reason). */
+    if(type && toastTreeOpen()){ treeHoldQueue.push({ html:html, type:type, fb:!!fb }); return; }
     /* alpha.130: while the panel drawer is open, toasts take
        the drawer path below — the normal stack would lie over
        the drawer's own text and blend with it while fading */
@@ -175,6 +188,24 @@
      (2) The toastDrawerMute setting (06-state.js) can
      suppress drawer toasts entirely; see the gate in
      toast() above. */
+  /* ---------- alpha.256: full-screen tree toast hold ----------
+     Display state only, like the drawer queue below: nothing
+     here touches the save, and every held event has already
+     written its news-log entry and badges before the toast was
+     raised. The flush replays the queue in order through
+     toast() itself, so the normal stack's rules (the cap of
+     three, alpha.214's feedback eviction protection) govern
+     the landing exactly as if the toasts had arrived then. */
+  var treeHoldQueue = [];
+  function toastTreeOpen(){
+    var a = $('treeScreen'), b = $('ptreeScreen');
+    return !!((a && a.classList.contains('open')) || (b && b.classList.contains('open')));
+  }
+  function toastTreeFlush(){
+    if(!treeHoldQueue.length) return;
+    var q = treeHoldQueue; treeHoldQueue = [];
+    for(var i = 0; i < q.length; i++) toast(q[i].html, q[i].type, q[i].fb);
+  }
   var drawerToastQueue = [];
   var drawerToastEl = null;
   var drawerToastTimer = 0;

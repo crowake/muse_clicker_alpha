@@ -237,7 +237,8 @@
       btn.setAttribute('aria-expanded', 'false');
     });
     var treeSc = $('treeScreen');
-    if(!(treeSc && treeSc.classList.contains('open'))) document.body.style.overflow = '';
+    var ptreeSc = $('ptreeScreen');
+    if(!((treeSc && treeSc.classList.contains('open')) || (ptreeSc && ptreeSc.classList.contains('open')))) document.body.style.overflow = '';
     /* alpha.130: toasts queued behind the drawer flush back
        through the normal path now that the drawer is closed */
     if(typeof toastDrawerFlush === 'function') toastDrawerFlush();
@@ -251,10 +252,23 @@
   document.addEventListener('keydown', function(e){
     if(e.key === 'Escape' && panelDrawerEl && panelDrawerEl.classList.contains('open')) closePanelDrawer();
   });
-  /* the full-screen tree opens from inside the ascension pane:
-     hand the screen over to it instead of stacking the drawer */
-  var treeOpenEl = $('treeOpen');
-  if(treeOpenEl) treeOpenEl.addEventListener('click', function(){ closePanelDrawer(); });
+  /* the full-screen trees open from inside the ascension pane:
+     hand the screen over to them instead of stacking the drawer.
+     alpha.256: the handover is shared by BOTH tree buttons.
+     The primal tree's 開く never had it — a unification miss
+     that stayed invisible while the drawer stack (z 89/90) sat
+     below the tree screens (z 110), and became a wall when
+     alpha.254 lifted the drawer stack (z 115-118) above them
+     so the drawer and tab bar could stand outside the ceiling
+     approach's veil: the tree opened behind the still-open
+     drawer and no tap could reach it (Ake on device,
+     2026-12-14: 「ドロワーが閉じない。後ろでは開いてる」). */
+  function handOverToTree(btnId){
+    var el = $(btnId);
+    if(el) el.addEventListener('click', function(){ closePanelDrawer(); });
+  }
+  handOverToTree('treeOpen');
+  handOverToTree('ptreeOpen');
 
   /* ---- Explanation popup: the (?) buttons and the tappable items
      wired below open the matching help section as a modal, right

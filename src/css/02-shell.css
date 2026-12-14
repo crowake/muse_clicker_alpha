@@ -106,6 +106,19 @@
      exactly as before. The band's internal order is unchanged
      (backdrop < drawer < subtaskbar < taskbar). */
   .taskbar{position:fixed;left:0;right:0;bottom:0;z-index:118;background:var(--card);border-top:1px solid var(--card-line);box-shadow:0 -8px 24px rgba(29,92,56,.14);padding:8px 10px calc(8px + env(safe-area-inset-bottom));}
+  /* alpha.256: while a full-screen tree (.tree-screen, z 110)
+     is open, the tab bar steps aside entirely. alpha.254 had
+     lifted the bar to z 118 — above the tree screens — so the
+     home screen's bar stays outside the ceiling approach's
+     veil, but the same lift let the bar lie across the tree
+     screen's own bottom detail card and swallow its buy
+     button (Ake on device, 2026-12-14). The tree screens
+     carry their own close buttons, so nothing strands the
+     player; on the home screen (no tree open) the bar keeps
+     its alpha.254 seat unchanged. visibility, not display:
+     the layout (and the --taskbar-h insets that measure
+     against it) never moves. */
+  body.tree-open .taskbar, body.tree-open .subtaskbar{visibility:hidden;}
   .taskbar-inner{max-width:1060px;margin:0 auto;display:flex;gap:6px;}
   .task-btn{position:relative;font-family:inherit;flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:5px;padding:11px 4px;border-radius:10px;border:1px solid var(--card-line);background:var(--bg);color:var(--ink);font-size:13.5px;font-weight:700;cursor:pointer;white-space:nowrap;letter-spacing:.02em;overflow:hidden;}
   .task-btn:active{background:var(--bg-deep);}

@@ -768,6 +768,7 @@
     if(!sc) return;
     clearNewsAt('ptree');
     sc.classList.add('open');
+    document.body.classList.add('tree-open'); /* alpha.256: the tab bar steps aside (02-shell.css) */
     document.body.style.overflow = 'hidden';
     renderPtree();
     rebuildPrimalFog(); /* alpha.93: pane-open is one of the two fog rebuild timings */
@@ -779,7 +780,9 @@
     var sc = $('ptreeScreen');
     if(!sc || !sc.classList.contains('open')) return;
     sc.classList.remove('open');
+    document.body.classList.remove('tree-open');
     document.body.style.overflow = '';
+    if(typeof toastTreeFlush === 'function') toastTreeFlush(); /* alpha.256: held toasts flow again */
   }
   if(ptreeViewEl){
     var pdrag = null;
@@ -1265,6 +1268,7 @@
     if(!sc) return;
     clearNewsAt('tree');
     sc.classList.add('open');
+    document.body.classList.add('tree-open'); /* alpha.256: the tab bar steps aside (02-shell.css) */
     document.body.style.overflow = 'hidden';
     renderTree();
     /* start from the root at a scale that shows the first ring */
@@ -1274,8 +1278,11 @@
   function closeTree(){
     var sc = $('treeScreen');
     if(!sc) return;
+    var wasOpen = sc.classList.contains('open');
     sc.classList.remove('open');
+    document.body.classList.remove('tree-open');
     document.body.style.overflow = '';
+    if(wasOpen && typeof toastTreeFlush === 'function') toastTreeFlush(); /* alpha.256: held toasts flow again */
   }
   if(treeViewEl){
     var drag = null;
