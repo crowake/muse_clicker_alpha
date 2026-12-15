@@ -248,8 +248,18 @@
      PP_S との積で x に読み替える（汚染の実態は保存される。
      ppState、移行ラッチは持たず冪等。旧形の組み替えも同じ
      経路で通す）。
+
+     alpha.267（あけ指摘 2026-12-15）：個体数連動の表示。
+     「個体数が鍵」と決まったのに、連動が画面から読めな
+     かったため、表示のみを足す（計算・バランスは不変）。
+     各経路行の下段に「連動：〈連動元の実数量〉 → 規模
+     ×〈バンド〉」の行を出し、合計の所に汚染個体数の合計
+     ／規模の合計と全体充填を並べる。連動元の数量はゲーム
+     内の表記設定に従う fmt() で描く（ppLinkSource。読みは
+     ppLinkBand と同じ防御読み）。
      ================================================================ */
   var PP_NAMES = ['精霊', '蔦', '蜂', '果樹園株', '鳥', '地底', '土壌'];
+  var PP_LINK_LABEL = ['精霊のパッシブ', '巡り', '蜂の数', '株数', '鳥の数', '到達深度', '土の層数']; /* 連動元の表示名（alpha.267）。実数量の読みは ppLinkSource */
   var PP_COLORS = ['#9d8bd0', '#4caf7d', '#e0a92e', '#a3b18a', '#5aa9e6', '#b08968', '#8a6d4f'];
   var PP_S = [50, 100, 120, 150, 200, 150, 400];       /* 規模（設計値）：経路ごとの個体数の錨（alpha.263：精霊50を先頭に追加、ΣS = 1170）。実効規模は連動バンドで丸める（ppScaleEff） */
   var PP_KA = 245 / 1170; /* 影響の比例係数 kA：I_i ＝ (kA·S_eff,i)·r_i^γ。alpha.266 で絶対数化——天井は設計規模で固定せず実効規模に連動させる（満ちたときの影響は kA·S_eff で、森が育てば天井も上がる）。設計規模では Σ kA·S ＝ 245（旧 Φmax と同値だが、もはや固定分母ではない） */
@@ -421,6 +431,23 @@
     var b = ppLinkBand(), s = [];
     for(var i = 0; i < 7; i++) s.push(PP_S[i] * b[i]);
     return s;
+  }
+  /* 連動元の実数量の表示（alpha.267）：ppLinkBand と同じ
+     防御読みで実値を取り、ゲーム内の表記設定に従う fmt()
+     で描く。蔦だけは巡り（vine.web の BN）をそのまま渡す。 */
+  function ppLinkSource(i){
+    try {
+      switch(i){
+        case 0: return fmt(state.passive ? Number(state.passive.spirit) || 0 : 0);
+        case 1: return fmt((state.vine && state.vine.web) || 0);
+        case 2: return fmt(state.bee ? Number(state.bee.bees) || 0 : 0);
+        case 3: return fmt((state.fruit && Array.isArray(state.fruit.plants)) ? state.fruit.plants.filter(function(x){ return !!x; }).length : 0);
+        case 4: return fmt(state.bird ? Number(state.bird.birds) || 0 : 0);
+        case 5: return fmt(state.dig ? Number(state.dig.depth) || 0 : 0);
+        case 6: return fmt(state.soil ? Number(state.soil.level) || 0 : 0);
+      }
+    } catch(e){}
+    return '0';
   }
 
   /* ---------- ラフ式コア（alpha.265） ---------- */
@@ -595,6 +622,8 @@
             '<p class="note" id="ppGen"></p>' +
             '<div class="proto-magicrow"><span>総影響 Φ</span><b id="ppPhi">0</b></div>' +
             '<p class="note" id="ppMult"></p>' +
+            '<div class="proto-magicrow"><span>汚染個体数</span><b id="ppPop">0</b></div>' +
+            '<p class="note" id="ppPopNote"></p>' +
             '<div id="ppPaths"></div>' +
           '</div>' +
           '<div class="proto-foglayer" id="ppFogLayer" style="display:none;"></div>' +
@@ -613,10 +642,11 @@
         '<div class="proto-row-head"><span>' + name + '</span>' +
         '<span class="proto-row-nums"></span>' +
         '<button type="button" class="btn proto-pour">注ぐ</button></div>' +
+        '<div class="proto-row-link"></div>' +
         '<div class="pbar"><div style="width:0%;background:' + PP_COLORS[i] + ';"></div></div>';
       row.querySelector('.proto-pour').addEventListener('click', function(){ ppPour(i); });
       paths.appendChild(row);
-      rows.push({ nums: row.querySelector('.proto-row-nums'), fill: row.querySelector('.pbar > div'), bar: row.querySelector('.pbar'), btn: row.querySelector('.proto-pour') });
+      rows.push({ nums: row.querySelector('.proto-row-nums'), link: row.querySelector('.proto-row-link'), fill: row.querySelector('.pbar > div'), bar: row.querySelector('.pbar'), btn: row.querySelector('.proto-pour') });
     });
     /* デバッグ（α検証用：段階の強制と時間の早回し） */
     var dbg = document.getElementById('ppDebug');
@@ -694,15 +724,24 @@
     var dbgStage = document.getElementById('ppDbgStage');
     if(dbgStage) dbgStage.textContent = ['自動', '？？？に固定', '解放に固定', '隠す'][p.dbgStage || 0] + '（現在：' + ['未発見', '？？？', '解放'][st] + '）';
     if(st < 1) return;
-    var Se = ppScaleEff();
+    var band = ppLinkBand();
+    var Se = PP_S.map(function(s, i){ return s * band[i]; });
     var inf = ppInfluence(p, Se);
     document.getElementById('ppMagic').textContent = ppFmt(p.magic, 2);
     document.getElementById('ppGen').textContent = '生成 ' + ppFmt(PP_GEN_K * ppPressure(p, Se), 2) + ' /時（広がりとともに加速している）';
     document.getElementById('ppPhi').textContent = ppFmt(inf.phi, 2);
     document.getElementById('ppMult').textContent = '仮配線：全生産 ×' + ppFmt(1 + inf.phi, 2);
+    /* 個体数の全体像（alpha.267）：汚染個体数の合計と規模の
+       合計を Φ と並べて出す。規模は連動で動くため、合計も
+       森の成長に付いて伸びる。 */
+    var xSum = 0, sSum = 0;
+    for(var si = 0; si < 7; si++){ xSum += p.x[si]; sSum += Se[si]; }
+    document.getElementById('ppPop').textContent = ppNum(xSum) + ' ／ 規模 ' + ppNum(sSum);
+    document.getElementById('ppPopNote').textContent = '全体の充填 ' + ppFmt(sSum > 0 ? xSum / sSum * 100 : 0, 1) + '%（規模は森の個体数に連動している）';
     ppEls.rows.forEach(function(row, i){
       var r = ppRatio(p, Se, i);
       row.nums.textContent = '汚染 ' + ppNum(p.x[i]) + ' ／ 規模 ' + ppNum(Se[i]) + '（充填 ' + ppFmt(r * 100, 1) + '%）／ 影響 ' + ppFmt(inf.I[i], 1);
+      row.link.textContent = '連動：' + PP_LINK_LABEL[i] + ' ' + ppLinkSource(i) + ' → 規模 ×' + ppFmt(band[i], 2);
       row.fill.style.width = (r * 100) + '%';
       row.bar.classList.toggle('pbar-done', r >= 0.999);
       row.btn.disabled = fogged || !(p.magic > 0) || r >= 0.999;
