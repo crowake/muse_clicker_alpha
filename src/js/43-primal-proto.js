@@ -224,13 +224,36 @@
      同一性で r（充填率）へ読み替える（ppState、移行ラッチ
      は持たず冪等。旧々形・6経路形の組み替えも同じ経路で
      通す）。
+
+     alpha.266（あけ決定 2026-12-15）：状態を比率 r から
+     汚染個体数の絶対数 x へ戻す（絶対数化）。根拠は同日の
+     あけの決定3件——「絶対数で効果量は計算してほしい」
+     「そうしないと個体数増やすとデバフにしかならん」
+     「森の成長を、原初の成長に数えるべき。個体数が鍵」。
+     比率形では規模 S が侵食項の分母に入り、一律増は無意味・
+     単独増は実害・減らすと強くなる逆転まで起きた（構造確認
+     primal-core265-structure-check-2026-12-15 §5）。絶対数形
+     では動態は
+       dx_i/dt ＝ SPEED_eff × [ E/R_i·(1 − x_i/S_i) − P·x_i ]
+       E ＝ E0 ＋ k·Σ w_i·x_i（汚染個体そのものが発生源）
+     で、均衡 x*_i ＝ S_i·E/(E＋P·R_i·S_i) は比率形と同一の
+     内側均衡（較正・物差しは不変）。新しく増えた個体は未染
+     で入るため、個体急増の瞬間は比率 x/S が自然に下がる
+     （希釈は実挙動）が、x 自体は減らず、均衡は規模に比例
+     して上がる——個体増は燃料のまま。影響は実効規模に連動
+     する絶対量 I_i ＝ (kA·S_eff,i)·r_i^γ（r_i ＝ x_i/S_eff,i）
+     で計算し、表示からは固定分母「/245」を消した（Φmax の
+     固定リテラルは廃止。天井は現在の個体数そのもの）。
+     セーブ移行：rv=4 の印を新設し、rv=3 の r を設計規模
+     PP_S との積で x に読み替える（汚染の実態は保存される。
+     ppState、移行ラッチは持たず冪等。旧形の組み替えも同じ
+     経路で通す）。
      ================================================================ */
   var PP_NAMES = ['精霊', '蔦', '蜂', '果樹園株', '鳥', '地底', '土壌'];
   var PP_COLORS = ['#9d8bd0', '#4caf7d', '#e0a92e', '#a3b18a', '#5aa9e6', '#b08968', '#8a6d4f'];
   var PP_S = [50, 100, 120, 150, 200, 150, 400];       /* 規模（設計値）：経路ごとの個体数の錨（alpha.263：精霊50を先頭に追加、ΣS = 1170）。実効規模は連動バンドで丸める（ppScaleEff） */
-  var PP_A = [10.4701, 20.9402, 25.1282, 31.4103, 41.8803, 31.4103, 83.7607]; /* 影響の天井（倍率軸）。alpha.263：A = k·S（k = 245/1170）で7経路に組み直し、ΣA = 245（Φmax）は維持。精霊が最小、土壌が最大 */
+  var PP_KA = 245 / 1170; /* 影響の比例係数 kA：I_i ＝ (kA·S_eff,i)·r_i^γ。alpha.266 で絶対数化——天井は設計規模で固定せず実効規模に連動させる（満ちたときの影響は kA·S_eff で、森が育てば天井も上がる）。設計規模では Σ kA·S ＝ 245（旧 Φmax と同値だが、もはや固定分母ではない） */
   var PP_GAMMA = 3; /* Φ（表示・生産仮配線）の r 冪。コア入れ替え（alpha.265）でも仮配線は不変 */
-  var PP_PHI_MAX = 245; /* = Σ PP_A（7経路でも維持。alpha.263 注記参照） */
   /* ---- ラフ式コアの定数（alpha.265、較正の正本は
      primal-core-sim-2026-12-14 §2） ---- */
   var PP_R0 = [0.25, 0.50, 1.00, 1.20, 2.00, 1.50, 3.00]; /* 耐性の初期値 R0（精霊が最低でカスケードの先頭、土壌が最大）。実効抵抗は R0 × ppCapsPow()（C型曲線） */
@@ -254,37 +277,46 @@
   /* ---------- 状態（防御的に読み直す：保存形が崩れても 0 に戻す） ---------- */
   function ppState(){
     var p = state.proto;
-    if(!p || typeof p !== 'object') p = state.proto = { r: [0, 0, 0, 0, 0, 0, 0], magic: 0, lastT: 0, dbgStage: 0, rv: 3 };
+    if(!p || typeof p !== 'object') p = state.proto = { x: [0, 0, 0, 0, 0, 0, 0], magic: 0, lastT: 0, dbgStage: 0, rv: 4 };
     /* 経路の同一性での対応付け（alpha.261 で導入、263 で7経路形、
-       265 で充填率形へ拡張）。インデックスではなく経路の同一性で
-       引き継ぐ。印 rv=3 が現行形（7経路の充填率 r）。
-       rv=2（alpha.261〜264）の x は現行順の充填量なので、そのまま
-       r ＝ x / S に読み替える。印が無い旧形は2段で組み替える：
+       265 で充填率形、266 で絶対数形へ拡張）。インデックスでは
+       なく経路の同一性で引き継ぐ。印 rv=4 が現行形（7経路の
+       汚染個体数 x＝絶対数）。
+       rv=3（alpha.265）の r は設計規模 PP_S との積で x に読み
+       替える（x ＝ r × PP_S。汚染の実態はそのまま保存される）。
+       rv=2（alpha.261〜264）の x は現行順の充填量なので絶対量
+       としてそのまま引き継げる。印が無い旧形は2段で組み替える：
        旧々形（長さ7・パッシブ込み）は [2]（果樹園パッシブ）を
        取り除いて6経路形にし、6経路形は先頭に精霊（新規＝0）を
-       足して7経路の充填量にしてから r へ読み替える。移行ラッチは
-       持たず、読み直しのたびに冪等に効く（組み替え後は rv=3 が
-       立つので再適用されない）。 */
-    if(p.rv !== 3){
-      var amt = null;
-      if(Array.isArray(p.x)){
-        if(p.rv === 2) amt = p.x.slice(0, 7);
-        else if(p.x.length === 7) amt = [0, p.x[0], p.x[1], p.x[3], p.x[4], p.x[5], p.x[6]];
-        else if(p.x.length === 6) amt = [0, p.x[0], p.x[1], p.x[2], p.x[3], p.x[4], p.x[5]];
+       足して7経路の充填量にする（充填量は絶対量なので、その
+       まま現行形の x になる）。移行ラッチは持たず、読み直しの
+       たびに冪等に効く（組み替え後は rv=4 が立つので再適用
+       されない）。 */
+    if(p.rv !== 4){
+      var nx = null, i;
+      if(p.rv === 3 && Array.isArray(p.r)){
+        nx = [0, 0, 0, 0, 0, 0, 0];
+        for(i = 0; i < 7; i++){
+          var rv3 = Number(p.r[i]);
+          nx[i] = isFinite(rv3) ? Math.min(Math.max(rv3, 0), 1) * PP_S[i] : 0;
+        }
+      } else if(Array.isArray(p.x)){
+        if(p.rv === 2) nx = p.x.slice(0, 7);
+        else if(p.x.length === 7) nx = [0, p.x[0], p.x[1], p.x[3], p.x[4], p.x[5], p.x[6]];
+        else if(p.x.length === 6) nx = [0, p.x[0], p.x[1], p.x[2], p.x[3], p.x[4], p.x[5]];
       }
-      var nr = [0, 0, 0, 0, 0, 0, 0], i;
-      if(amt) for(i = 0; i < 7; i++){
-        var av = Number(amt[i]);
-        nr[i] = isFinite(av) ? Math.min(Math.max(av / PP_S[i], 0), 1) : 0;
+      p.x = [0, 0, 0, 0, 0, 0, 0];
+      if(nx) for(i = 0; i < 7; i++){
+        var av = Number(nx[i]);
+        p.x[i] = isFinite(av) && av > 0 ? av : 0;
       }
-      p.r = nr;
-      delete p.x;
-      p.rv = 3;
+      delete p.r;
+      p.rv = 4;
     }
-    if(!Array.isArray(p.r) || p.r.length !== 7) p.r = [0, 0, 0, 0, 0, 0, 0];
+    if(!Array.isArray(p.x) || p.x.length !== 7) p.x = [0, 0, 0, 0, 0, 0, 0];
     for(var j = 0; j < 7; j++){
-      var v = Number(p.r[j]);
-      p.r[j] = isFinite(v) ? Math.min(Math.max(v, 0), 1) : 0;
+      var v = Number(p.x[j]);
+      p.x[j] = isFinite(v) && v > 0 ? v : 0;
     }
     if(!(typeof p.magic === 'number' && isFinite(p.magic) && p.magic >= 0)) p.magic = 0;
     if(!(typeof p.lastT === 'number' && isFinite(p.lastT) && p.lastT >= 0)) p.lastT = 0;
@@ -320,16 +352,24 @@
   }
 
   /* ---------- 派生値 ---------- */
-  /* Φ（表示・生産仮配線）：Σ A_i·r_i^γ。コア入れ替え
-     （alpha.265）でも仮配線の定義は不変——変わるのは r の
-     軌道だけ。魔力生成は Φ でなく圧力 E 側へ移った。 */
-  function ppInfluence(p){
+  /* Φ（表示・生産仮配線）：Σ (kA·S_eff,i)·r_i^γ、ただし
+     r_i ＝ x_i / S_eff,i（alpha.266 で絶対数化：影響の天井は
+     実効規模に連動し、固定分母は持たない）。仮配線 (1+Φ) の
+     形自体は不変——変わるのは影響の読み方だけ。魔力生成は
+     Φ でなく圧力 E 側。 */
+  function ppInfluence(p, Se){
+    if(!Se) Se = ppScaleEff();
     var I = [], phi = 0;
     for(var i = 0; i < 7; i++){
-      var v = PP_A[i] * Math.pow(p.r[i], PP_GAMMA);
+      var r = Se[i] > 0 ? Math.min(Math.max(p.x[i] / Se[i], 0), 1) : 0;
+      var v = PP_KA * Se[i] * Math.pow(r, PP_GAMMA);
       I.push(v); phi += v;
     }
     return { I: I, phi: phi };
+  }
+  /* 比率の読み（表示のバー・補助表示用）：r_i ＝ x_i / S_eff,i */
+  function ppRatio(p, Se, i){
+    return Se[i] > 0 ? Math.min(Math.max(p.x[i] / Se[i], 0), 1) : 0;
   }
   function primalProtoPhi(){
     if(ppStage() < 2) return 0;
@@ -384,13 +424,13 @@
   }
 
   /* ---------- ラフ式コア（alpha.265） ---------- */
-  /* 圧力 E：汚染個体（w·S·r の加重和）が発生源で、精霊の床
+  /* 圧力 E：汚染個体（w·x の加重和。265 の w·S·r と同一）が発生源で、精霊の床
      E0 が種になる。E0 は必ず導出形（k × S_精霊（実効） × G0）
      ——定数直置きは一律伸縮での r* 不変性を壊す（較正メモ §5）。 */
   function ppPressure(p, Se){
     var kEff = PP_CORE_K * ppKMult();
     var e = kEff * Se[0] * PP_FLOOR_G0 * ppG0Mult();
-    for(var i = 0; i < 7; i++) e += kEff * PP_WGT[i] * Se[i] * p.r[i];
+    for(var i = 0; i < 7; i++) e += kEff * PP_WGT[i] * p.x[i];
     return e;
   }
   /* 雪だるま係数 κ の読み出し口：将来は原初掌握ツリーが
@@ -419,17 +459,22 @@
   function ppStepCore(p, dtH, Se, capsPow, kappa){
     var E = ppPressure(p, Se);
     p.magic += PP_GEN_K * E * dtH;
-    var sSum = 0, wSum = 0, i;
-    for(i = 0; i < 7; i++){ sSum += Se[i]; wSum += Se[i] * p.r[i]; }
-    var phiFill = sSum > 0 ? wSum / sSum : 0;
+    var sSum = 0, xSum = 0, i;
+    for(i = 0; i < 7; i++){ sSum += Se[i]; xSum += p.x[i]; }
+    var phiFill = sSum > 0 ? Math.min(Math.max(xSum / sSum, 0), 1) : 0;
     var se = PP_SPEED_CORE * (1 + kappa * phiFill);
     var pEff = PP_P * ppPMult();
     for(i = 0; i < 7; i++){
-      var a = se * E / (PP_R0[i] * capsPow * ppResistMult(i) * Se[i]);
-      var bq = se * pEff;
-      var eq = a / (a + bq);
-      var nv = eq + (p.r[i] - eq) * Math.exp(-(a + bq) * dtH);
-      p.r[i] = nv < 0 ? 0 : (nv > 1 ? 1 : nv);
+      /* dx/dt ＝ se × [ E/R_i·(1 − x/S_i) − P·x ] は x の線形
+         ODE：定数項 a ＝ se·E/R_i、減衰 b ＝ se·(E/(R_i·S_i)＋P)。
+         固定点 eq ＝ a/b ＝ S_i·E/(E＋P·R_i·S_i) は比率形の
+         均衡 r* に規模を掛けたもので、内側（< S_i）に立つ。 */
+      var Ri = PP_R0[i] * capsPow * ppResistMult(i);
+      var a = se * E / Ri;
+      var bq = se * (E / (Ri * Se[i]) + pEff);
+      var eq = a / bq;
+      var nv = eq + (p.x[i] - eq) * Math.exp(-bq * dtH);
+      p.x[i] = isFinite(nv) && nv > 0 ? nv : 0;
     }
   }
   function ppIntegrate(p, hours){
@@ -479,30 +524,32 @@
      リセットするかは未定のため、doAscend には結線しない。 */
   function primalProtoOnCap(){
     var p = ppState();
-    p.r = [0, 0, 0, 0, 0, 0, 0];
+    p.x = [0, 0, 0, 0, 0, 0, 0];
     p.magic = 0;
     p.lastT = Date.now();
     ppRender();
   }
 
   /* ---------- 注ぐ（プレイヤー操作） ---------- */
-  /* 写像は α 仮置き（alpha.265）：ストック全量を局所圧として
-     攻撃項と同じ効き方で Δr ＝ ストック × PP_POUR_ETA /
-     (R_i·S_i) × (1−r_i) に変換する。(1−r) を掛けるため
-     注いでも 1 未満で止まり、均衡を超えた分は浄化が引き
-     戻す。E のフィードバックで全体も持ち上がる前提
-     （較正メモ §5 の Q の読みと同じ）。 */
+  /* 写像は α 仮置き（alpha.265、266 で絶対数形）：ストック
+     全量を局所圧として攻撃項と同じ効き方で
+     Δx ＝ ストック × PP_POUR_ETA / R_i × (1 − x_i/S_i) に
+     変換する（265 の Δr 形に規模を掛けた等価形）。(1 − x/S)
+     を掛けるため注いでも規模未満で止まり、均衡を超えた分は
+     浄化が引き戻す。E のフィードバックで全体も持ち上がる
+     前提（較正メモ §5 の Q の読みと同じ）。 */
   function ppPour(i){
     var p = ppState();
     if(ppStage() < 2) return;
-    if(p.r[i] >= 0.999){ toast('その経路はもう満ちているわ'); return; }
-    if(!(p.magic > 0)){ toast('原初の魔力がまだ溜まっていないわ'); return; }
     var Se = ppScaleEff();
-    var before = p.r[i];
-    var dr = p.magic * PP_POUR_ETA / (PP_R0[i] * ppCapsPow() * ppResistMult(i) * Se[i]) * (1 - p.r[i]);
+    var r = ppRatio(p, Se, i);
+    if(r >= 0.999){ toast('その経路はもう満ちているわ'); return; }
+    if(!(p.magic > 0)){ toast('原初の魔力がまだ溜まっていないわ'); return; }
+    var before = p.x[i];
+    var dx = p.magic * PP_POUR_ETA / (PP_R0[i] * ppCapsPow() * ppResistMult(i)) * (1 - r);
     p.magic = 0;
-    p.r[i] = Math.min(p.r[i] + dr, 0.999999);
-    toast('🧪 原初：' + PP_NAMES[i] + ' へ魔力を注いだ（充填 +' + ppFmt((p.r[i] - before) * 100, 1) + '%）');
+    p.x[i] = Math.min(p.x[i] + dx, Se[i] * 0.999999);
+    toast('🧪 原初：' + PP_NAMES[i] + ' へ魔力を注いだ（汚染 +' + ppNum(p.x[i] - before) + '）');
     ppRender();
     if(typeof saveGame === 'function') saveGame(true);
   }
@@ -611,7 +658,7 @@
     });
     document.getElementById('ppDbgReset').addEventListener('click', function(){
       var p = ppState();
-      p.r = [0, 0, 0, 0, 0, 0, 0]; p.magic = 0; p.lastT = Date.now();
+      p.x = [0, 0, 0, 0, 0, 0, 0]; p.magic = 0; p.lastT = Date.now();
       ppRender();
       if(typeof saveGame === 'function') saveGame(true);
       toast('🧪 原初プロトタイプ：充填と魔力をリセットしたわ');
@@ -621,6 +668,11 @@
   function ppFmt(v, d){
     var m = Math.pow(10, d);
     return String(Math.round(v * m) / m);
+  }
+  /* 絶対数の表示（汚染個体数・規模用）：桁で小数桁を落とす */
+  function ppNum(v){
+    if(!(v > 0)) return '0';
+    return ppFmt(v, v < 10 ? 2 : (v < 100 ? 1 : 0));
   }
   function ppRender(){
     var pane = document.getElementById('pane-primalproto');
@@ -642,14 +694,15 @@
     var dbgStage = document.getElementById('ppDbgStage');
     if(dbgStage) dbgStage.textContent = ['自動', '？？？に固定', '解放に固定', '隠す'][p.dbgStage || 0] + '（現在：' + ['未発見', '？？？', '解放'][st] + '）';
     if(st < 1) return;
-    var inf = ppInfluence(p);
+    var Se = ppScaleEff();
+    var inf = ppInfluence(p, Se);
     document.getElementById('ppMagic').textContent = ppFmt(p.magic, 2);
-    document.getElementById('ppGen').textContent = '生成 ' + ppFmt(PP_GEN_K * ppPressure(p, ppScaleEff()), 2) + ' /時（広がりとともに加速している）';
-    document.getElementById('ppPhi').textContent = ppFmt(inf.phi, 2) + ' / ' + PP_PHI_MAX;
+    document.getElementById('ppGen').textContent = '生成 ' + ppFmt(PP_GEN_K * ppPressure(p, Se), 2) + ' /時（広がりとともに加速している）';
+    document.getElementById('ppPhi').textContent = ppFmt(inf.phi, 2);
     document.getElementById('ppMult').textContent = '仮配線：全生産 ×' + ppFmt(1 + inf.phi, 2);
     ppEls.rows.forEach(function(row, i){
-      var r = p.r[i];
-      row.nums.textContent = '充填 ' + ppFmt(r * 100, 1) + '% ／ 影響 ' + ppFmt(inf.I[i], 1);
+      var r = ppRatio(p, Se, i);
+      row.nums.textContent = '汚染 ' + ppNum(p.x[i]) + ' ／ 規模 ' + ppNum(Se[i]) + '（充填 ' + ppFmt(r * 100, 1) + '%）／ 影響 ' + ppFmt(inf.I[i], 1);
       row.fill.style.width = (r * 100) + '%';
       row.bar.classList.toggle('pbar-done', r >= 0.999);
       row.btn.disabled = fogged || !(p.magic > 0) || r >= 0.999;
