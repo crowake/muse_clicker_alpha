@@ -598,7 +598,7 @@
     var dx = p.magic * PP_POUR_ETA / (PP_R0[i] * ppCapsPow() * ppResistMult(i)) * (1 - r);
     p.magic = 0;
     p.x[i] = Math.min(p.x[i] + dx, Se[i] * 0.999999);
-    toast('🧪 原初：' + PP_NAMES[i] + ' へ魔力を注いだ（汚染 +' + ppNum(p.x[i] - before) + '）');
+    toast('🧪 原初：' + PP_NAMES[i] + ' へ魔力を注いだ（共鳴 +' + ppNum(p.x[i] - before) + '）');
     ppRender();
     if(typeof saveGame === 'function') saveGame(true);
   }
@@ -644,7 +644,7 @@
             '<p class="note" id="ppGen"></p>' +
             '<div class="proto-magicrow"><span>総影響 Φ</span><b id="ppPhi">0</b></div>' +
             '<p class="note" id="ppMult"></p>' +
-            '<div class="proto-magicrow"><span>汚染個体数</span><b id="ppPop">0</b></div>' +
+            '<div class="proto-magicrow"><span>共鳴個体数</span><b id="ppPop">0</b></div>' +
             '<p class="note" id="ppPopNote"></p>' +
             '<div id="ppPaths"></div>' +
           '</div>' +
@@ -762,7 +762,7 @@
     document.getElementById('ppPopNote').textContent = '全体の充填 ' + ppFmt(sSum > 0 ? xSum / sSum * 100 : 0, 1) + '%（規模は森の個体数に連動している）';
     ppEls.rows.forEach(function(row, i){
       var r = ppRatio(p, Se, i);
-      row.nums.textContent = '汚染 ' + ppNum(p.x[i]) + ' ／ 規模 ' + ppNum(Se[i]) + '（充填 ' + ppFmt(r * 100, 1) + '%）／ 影響 ' + ppFmt(inf.I[i], 1);
+      row.nums.textContent = '共鳴 ' + ppNum(p.x[i]) + ' ／ 規模 ' + ppNum(Se[i]) + '（充填 ' + ppFmt(r * 100, 1) + '%）／ 影響 ' + ppFmt(inf.I[i], 1);
       row.link.textContent = '連動：' + PP_LINK_LABEL[i] + ' ' + ppLinkSource(i) + ' → 規模 ×' + ppFmt(band[i], 2);
       row.fill.style.width = (r * 100) + '%';
       row.bar.classList.toggle('pbar-done', r >= 0.999);
