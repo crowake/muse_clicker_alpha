@@ -543,26 +543,104 @@
      the same site as the 花 harvest passive — so a family's
      bonus lifts only its own layer's contribution. Missing or
      broken state reads as 0 and never throws. */
-  function vine2LayerLog(key){
+  /* alpha.270: the RAW banked layer log — the stored value
+     itself, exactly as banked. The store is the player's
+     permanent accumulation and is never rewritten by a read;
+     the conversion below lives on the read side only, so
+     removing it restores the raw accumulation's full effect
+     with no save migration (the beta.54 / alpha.215 house
+     shape: raw store, converted read). Kept for investigation
+     snapshots and as the cap-removal path. */
+  function vine2LayerLogRaw(key){
     var v2 = state.vine2;
     if(!v2 || !v2.layerLog || typeof v2.layerLog !== 'object') return 0;
     var v = Number(v2.layerLog[key]);
     return (isFinite(v) && v > 0) ? v : 0;
   }
+  /* alpha.270: the EFFECTIVE layer log — the raw value read
+     through the house log tail (softCapLogTail's shape; the
+     knee / tail are the passiveLog constants' values, pinned
+     here as vine2's own so a passive retune never silently
+     retunes the vine). The layer logs feed production as log
+     additions — the exponential side of the 2026-12-16
+     soft-cap grammar — so they take the sleep-leaning form:
+     at and below the knee the read IS the raw value, bit for
+     bit; past it the increments decay towards zero without
+     ever reaching a ceiling. Every effect reader (the layer
+     boost logs, flowerBonus, the pane breakdown, the stats)
+     shares this one accessor, as before. */
+  var VINE2_LAYERLOG_KNEE = 150;
+  var VINE2_LAYERLOG_TAIL = 50;
+  function vine2LayerLog(key){
+    return softCapLogTailRelaxed(vine2LayerLogRaw(key), VINE2_LAYERLOG_KNEE, VINE2_LAYERLOG_TAIL);
+  }
   /* beta.16 thin-and-wide channels: vine2.chan[layer][id] holds
      each non-production channel's permanent accumulation, banked
      by vine2ApplyEnvReward and read at the layer's existing
-     aggregation points through these two accessors (the raw
-     additive value, and the (1 + acc) factor the 'mult' / 'add'
-     sites use). Missing or broken state reads as 0 / x1 and
-     never throws — the same contract as vine2LayerLog. */
-  function vine2Chan(layer, id){
+     aggregation points through these two accessors (the
+     effective additive value, and the (1 + acc) factor the
+     'mult' / 'add' sites use; alpha.270: the stored value is
+     vine2ChanRaw, the read is band-converted — see below).
+     Missing or broken state reads as 0 / x1 and never
+     throws — the same contract as vine2LayerLog. */
+  /* alpha.270: the RAW banked channel accumulation — the
+     stored value itself, under the same read-side-only
+     contract as vine2LayerLogRaw: the store is never
+     rewritten, and removing the conversion below restores
+     the raw accumulation's full effect with no migration. */
+  function vine2ChanRaw(layer, id){
     var v2 = state.vine2;
     if(!v2 || !v2.chan || typeof v2.chan !== 'object') return 0;
     var lc = v2.chan[layer];
     if(!lc || typeof lc !== 'object') return 0;
     var v = Number(lc[id]);
     return (isFinite(v) && v > 0) ? v : 0;
+  }
+  /* alpha.270: band A over log10(1 + acc) — the channels'
+     read conversion. Channels are plain (1 + acc) factors
+     and additive frames — the multiplicative / additive side
+     of the 2026-12-16 soft-cap grammar — so they take the
+     banded form whose final slope is a chosen constant rate:
+     at and below the knee (log10 2.0, a x100 factor) the read
+     is the raw value itself; past it, each further decade of
+     the raw factor counts at 4/5, then 1/2, then 1/4, and
+     past log10 5 at 1/8 forever — the accumulation keeps
+     working at that rate, with no ceiling. The table is
+     constants with each band's entry value precomputed, so
+     evaluation is comparisons and one multiply-add. */
+  var VINE2_CHAN_BAND_KNEE = 2.0;
+  var VINE2_CHAN_BANDS = (function(){
+    var edges = [3.0, 4.0, 5.0, Infinity];
+    var slopes = [4 / 5, 1 / 2, 1 / 4, 1 / 8];
+    var out = [], from = VINE2_CHAN_BAND_KNEE, base = VINE2_CHAN_BAND_KNEE;
+    for(var i = 0; i < edges.length; i++){
+      out.push({ to: edges[i], slope: slopes[i], base: base });
+      if(isFinite(edges[i])){ base += (edges[i] - from) * slopes[i]; from = edges[i]; }
+    }
+    return out;
+  })();
+  function vine2ChanBandLog(v){
+    if(!(v > VINE2_CHAN_BAND_KNEE)) return v;
+    var from = VINE2_CHAN_BAND_KNEE;
+    for(var i = 0; i < VINE2_CHAN_BANDS.length; i++){
+      var b = VINE2_CHAN_BANDS[i];
+      if(v <= b.to) return b.base + (v - from) * b.slope;
+      from = b.to;
+    }
+    return v; /* unreachable: the last band is open-ended */
+  }
+  /* The EFFECTIVE channel accumulation: the raw value whose
+     (1 + acc) factor, read in log10, passes band A — that is,
+     10^band(log10(1 + raw)) - 1. At and below the knee this
+     returns the raw value itself, bit for bit. The 'add'
+     channels (bird craft / improve) read the same effective
+     accumulation into their additive frames. */
+  function vine2Chan(layer, id){
+    var raw = vine2ChanRaw(layer, id);
+    if(!(raw > 0)) return 0;
+    var v = Math.log10(1 + raw);
+    if(!(v > VINE2_CHAN_BAND_KNEE)) return raw;
+    return pow10Sat(vine2ChanBandLog(v)) - 1;
   }
   function vine2ChanMult(layer, id){ return 1 + vine2Chan(layer, id); }
   /* beta.19: evtBoost holds the named-event boosts banked by the
