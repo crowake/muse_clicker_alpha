@@ -779,6 +779,7 @@
   function closePtree(){
     var sc = $('ptreeScreen');
     if(!sc || !sc.classList.contains('open')) return;
+    closePtreeList();
     sc.classList.remove('open');
     document.body.classList.remove('tree-open');
     document.body.style.overflow = '';
@@ -833,8 +834,125 @@
   var ptzOutBtn = $('ptzOut'); if(ptzOutBtn) ptzOutBtn.addEventListener('click', function(){ zoomPtree(0.8); });
   var ptzCenterBtn = $('ptzCenter'); if(ptzCenterBtn) ptzCenterBtn.addEventListener('click', function(){ var ep = PRIMAL_POS.ptree_entry; centerPtreeOn(ep.x, ep.y); });
   document.addEventListener('keydown', function(e){
-    if(e.key === 'Escape') closePtree();
+    if(e.key === 'Escape'){ if(ptreeListOpen){ closePtreeList(); } else closePtree(); }
   });
+  /* ---- alpha.271: the reachable list (drawer) ----
+     A reading aid over the SAME judgments the map itself
+     makes. A node is listed as acquirable exactly when the map
+     renders it as unowned-but-reachable: ptreeDispState 'ready'
+     or 'short' (prerequisites met under the tree's OR mode —
+     the purchase side's own reqsMet judgment — with the price
+     split into ready / short the way the detail panel splits
+     it), intersected with ptreeVisibleSet, so the list can
+     never name what the fog hides: a node whose prerequisites
+     are unmet is 'fogged', is not rendered anywhere on the map,
+     and appears here neither — name, price and existence stay
+     behind the fog (the alpha.93 rule, applied to the list).
+     A repeat node is listed for levelling exactly while it is
+     owned and uncapped by the purchase side's own repeatCapped
+     (maxLevel unset means uncapped, so the current fourteen
+     keep listing). Aura landmarks are glows without names and
+     are never listed. Display only: nothing here writes state,
+     and the sets are rebuilt on every open, so a purchase made
+     from the detail panel is reflected the next time the
+     drawer opens. Tapping a row closes the drawer, selects the
+     node and centres the map on it, where the existing detail
+     panel takes over (purchase included). */
+  var ptreeListOpen = false;
+  function ptreeListSets(){
+    var vis = ptreeVisibleSet();
+    var bal = state.mystery || 0;
+    var acq = [], lvup = [];
+    PRIMAL.forEach(function(n){
+      if(!vis[n.id]) return; /* fog: never name what the map hides */
+      var st = ptreeDispState(n);
+      if(st === 'ready' || st === 'short'){
+        acq.push({ n:n, st:st, cost:(n.repeat ? repeatCostAt(n, primalLevel(n.id)) : n.cost) });
+      }
+      if(n.repeat && ptreeOwned(n.id) && !repeatCapped(n)){
+        var nc = repeatCostAt(n, primalLevel(n.id));
+        lvup.push({ n:n, st:(bal >= nc ? 'ready' : 'short'), cost:nc });
+      }
+    });
+    return { acq:acq, lvup:lvup };
+  }
+  function renderPtreeList(){
+    var sets = ptreeListSets();
+    var label = ptreeCurrencyLabel();
+    var bal = state.mystery || 0;
+    $('ptreeListAcqTitle').textContent = '獲得可能（' + sets.acq.length + '）';
+    $('ptreeListLvTitle').textContent = 'レベルアップ可能（' + sets.lvup.length + '）';
+    function row(r, sub){
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'ptl-item ' + r.st;
+      b.setAttribute('data-id', r.n.id);
+      var g = document.createElement('span');
+      g.className = 'ptl-glyph';
+      g.textContent = PRIMAL_GLYPH[r.n.id] || '✦';
+      var main = document.createElement('span');
+      main.className = 'ptl-main';
+      var nm = document.createElement('span');
+      nm.className = 'ptl-name';
+      nm.textContent = named(r.n.name) + (r.lv != null ? ' Lv.' + r.lv : '');
+      var sb = document.createElement('span');
+      sb.className = 'ptl-sub';
+      sb.textContent = sub;
+      main.appendChild(nm); main.appendChild(sb);
+      b.appendChild(g); b.appendChild(main);
+      (function(id){ b.addEventListener('click', function(){ jumpToPtreeNode(id); }); })(r.n.id);
+      return b;
+    }
+    function priceText(r){
+      var t = label + ' ' + fmt(r.cost) + ' 個';
+      if(r.st === 'short') t += '（あと ' + fmt(r.cost - bal) + ' 個足りない）';
+      return t;
+    }
+    var acqBox = $('ptreeListAcq');
+    acqBox.innerHTML = '';
+    if(!sets.acq.length){
+      var e1 = document.createElement('p'); e1.className = 'ptl-empty'; e1.textContent = '今は、ないわ。'; acqBox.appendChild(e1);
+    }
+    sets.acq.forEach(function(r){
+      acqBox.appendChild(row(r, (r.n.repeat ? '次のレベル：' : '価格：') + priceText(r)));
+    });
+    var lvBox = $('ptreeListLv');
+    lvBox.innerHTML = '';
+    if(!sets.lvup.length){
+      var e2 = document.createElement('p'); e2.className = 'ptl-empty'; e2.textContent = '今は、ないわ。'; lvBox.appendChild(e2);
+    }
+    sets.lvup.forEach(function(r){
+      r.lv = primalLevel(r.n.id);
+      lvBox.appendChild(row(r, '次のレベル：' + priceText(r)));
+    });
+  }
+  function jumpToPtreeNode(id){
+    if(!PRIMAL_BY_ID[id]) return;
+    closePtreeList();
+    selectPtreeNode(id);
+    var p = PRIMAL_POS[id];
+    if(p) centerPtreeOn(p.x, p.y);
+  }
+  function openPtreeList(){
+    renderPtreeList();
+    ptreeListOpen = true;
+    var d = $('ptreeList'), s = $('ptreeListScrim');
+    if(d) d.classList.add('open');
+    if(s) s.classList.add('open');
+  }
+  function closePtreeList(){
+    if(!ptreeListOpen) return;
+    ptreeListOpen = false;
+    var d = $('ptreeList'), s = $('ptreeListScrim');
+    if(d) d.classList.remove('open');
+    if(s) s.classList.remove('open');
+  }
+  var ptreeListBtn = $('ptreeListBtn');
+  if(ptreeListBtn) ptreeListBtn.addEventListener('click', openPtreeList);
+  var ptreeListCloseBtn = $('ptreeListClose');
+  if(ptreeListCloseBtn) ptreeListCloseBtn.addEventListener('click', closePtreeList);
+  var ptreeListScrim = $('ptreeListScrim');
+  if(ptreeListScrim) ptreeListScrim.addEventListener('click', closePtreeList);
   /* ---- Radial map tree: nodes sit at fixed coordinates, joined by
      SVG lines to their prerequisites. Tapping a node selects it; the
      detail panel at the bottom of the full-screen tree view shows its

@@ -1302,7 +1302,7 @@ if ('serviceWorker' in navigator) {
         </div>
 <!-- ALPHA-CHEAT:END -->
 <!-- LINE-BUILDVER:BEGIN -->
-                <p class="build-ver" id="buildVer">森のミューズ クリッカー α v3.6.6-alpha.270</p>
+                <p class="build-ver" id="buildVer">森のミューズ クリッカー α v3.6.6-alpha.271</p>
 <!-- LINE-BUILDVER:END -->
       </div>
     </section>
@@ -1360,6 +1360,7 @@ if ('serviceWorker' in navigator) {
     <span class="ts-title" id="ptreeScreenTitle">？？？</span>
     <span class="ts-cores" id="ptreeCores"></span>
     <span class="sp"></span>
+    <button class="btn" id="ptreeListBtn" type="button">一覧</button>
     <button class="btn" id="ptzOut" type="button" aria-label="縮小">－</button>
     <button class="btn" id="ptzIn" type="button" aria-label="拡大">＋</button>
     <button class="btn" id="ptzCenter" type="button">入口</button>
@@ -1387,6 +1388,20 @@ if ('serviceWorker' in navigator) {
     <p class="td-req" id="ptdReq"></p>
     <button class="btn primary td-buy" id="ptreeBuyBtn" type="button">解放する</button>
   </div>
+  <div class="ptree-list-scrim" id="ptreeListScrim"></div>
+  <aside class="ptree-list" id="ptreeList" aria-label="獲得できるものの一覧">
+    <div class="ptl-head">
+      <span class="ptl-title">一覧</span>
+      <span class="sp"></span>
+      <button class="btn" id="ptreeListClose" type="button">閉じる</button>
+    </div>
+    <div class="ptl-body">
+      <h3 class="ptl-sec" id="ptreeListAcqTitle">獲得可能</h3>
+      <div class="ptl-items" id="ptreeListAcq"></div>
+      <h3 class="ptl-sec" id="ptreeListLvTitle">レベルアップ可能</h3>
+      <div class="ptl-items" id="ptreeListLv"></div>
+    </div>
+  </aside>
 </div>
 
 <div class="calc-wrap" id="offlineCalc" role="status" aria-label="オフライン計算中">
